@@ -15,6 +15,7 @@ pub mod cli;
 pub mod compare_builds;
 pub mod compilations;
 pub mod corpus_paths;
+pub mod diff;
 pub mod discover;
 pub mod dist;
 pub mod dist_verify;
