@@ -475,3 +475,37 @@ fn a_dated_compilation_without_an_end_is_refused() {
         "{err}"
     );
 }
+
+#[test]
+fn copies_differing_in_one_field_are_refused() {
+    for (field, value) in [
+        ("section", json!("3-2")),
+        ("heading", json!("Levy rate")),
+        ("text", json!("The rate is 11%.")),
+        ("retrieved", json!("2026-11-19")),
+    ] {
+        let (_dir, root) = corpus();
+        let mut rows = [
+            row(
+                &EARLIER,
+                1,
+                "1",
+                "Short title",
+                "This Act is the Sample Levy Act 2099.",
+            ),
+            row(&EARLIER, 2, "3-1", "Rate", OLD_RATE),
+        ];
+        if field == "retrieved" {
+            rows.iter_mut().for_each(|r| r[field] = value.clone());
+        } else {
+            rows[1][field] = value;
+        }
+        write_rows(&root.join("compilations").join("2026-01-01"), &rows);
+        let (code, _, err) = run(&root, &[RID, "1", "2025-07-01", "2026-07-01"]);
+        assert_eq!(code, 1, "{field}");
+        assert!(
+            err.ends_with("from 2025-03-28 until 2026-07-01 differ\n"),
+            "{field}: {err}"
+        );
+    }
+}

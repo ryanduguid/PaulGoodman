@@ -128,7 +128,10 @@ fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
             .find(|c| c.start == held.start && c.end == held.end)
         {
             None => found.push(held),
-            Some(copy) if copy.number == held.number && content(copy) == content(&held) => {}
+            Some(copy)
+                if copy.number == held.number
+                    && copy.retrieved == held.retrieved
+                    && content(copy) == content(&held) => {}
             Some(copy) => {
                 return Err(Exc::value(format!(
                     "2 copies of the compilation of {rid} {} differ",
@@ -148,7 +151,8 @@ fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
     Ok(found)
 }
 
-/// Each row's section, heading and text: what 2 copies of a compilation must share.
+/// Each row's section, heading and text: what 2 copies of a compilation must share,
+/// with its number and retrieval date.
 fn content(compilation: &Compilation) -> Vec<[&Json; 3]> {
     compilation
         .rows
