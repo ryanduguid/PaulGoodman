@@ -61,13 +61,25 @@ fn corpus() -> (tempfile::TempDir, PathBuf) {
     write_rows(
         &root,
         &[
-            row(&CURRENT, 1, "1", "Short title", "This Act is the Sample Levy Act 2099."),
+            row(
+                &CURRENT,
+                1,
+                "1",
+                "Short title",
+                "This Act is the Sample Levy Act 2099.",
+            ),
             row(&CURRENT, 2, "3-1", "Rate of levy", NEW_RATE),
             row(&CURRENT, 3, "3-5", "Exemption", "A gadget is exempt."),
         ],
     );
     let earlier = [
-        row(&EARLIER, 1, "1", "Short title", "This Act is the Sample Levy Act 2099."),
+        row(
+            &EARLIER,
+            1,
+            "1",
+            "Short title",
+            "This Act is the Sample Levy Act 2099.",
+        ),
         row(&EARLIER, 2, "3-1", "Rate", OLD_RATE),
     ];
     let dated = root.join("compilations");
@@ -75,9 +87,18 @@ fn corpus() -> (tempfile::TempDir, PathBuf) {
     write_rows(&dated.join("2026-01-01"), &earlier);
     write_rows(
         &dated.join("2024-07-01"),
-        &[row(&OLDEST, 1, "1", "Short title", "This Act is the Sample Levy Act 2099.")],
+        &[row(
+            &OLDEST,
+            1,
+            "1",
+            "Short title",
+            "This Act is the Sample Levy Act 2099.",
+        )],
     );
-    write_rows(&dated.join("notes"), &[json!({"text": "not a compilation"})]);
+    write_rows(
+        &dated.join("notes"),
+        &[json!({"text": "not a compilation"})],
+    );
     (dir, root)
 }
 
@@ -193,11 +214,26 @@ fn json_names_each_side_the_held_windows_and_every_line() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|line| format!("{}{}", line["op"].as_str().unwrap(), line["text"].as_str().unwrap()))
+        .map(|line| {
+            format!(
+                "{}{}",
+                line["op"].as_str().unwrap(),
+                line["text"].as_str().unwrap()
+            )
+        })
         .collect();
     assert_eq!(
         ops,
-        [" a", " b", " c", "-The rate is 9%.", "+The rate is 10%.", " e", " f", " g"]
+        [
+            " a",
+            " b",
+            " c",
+            "-The rate is 9%.",
+            "+The rate is 10%.",
+            " e",
+            " f",
+            " g"
+        ]
     );
     let (_, out, _) = run(&root, &[RID, "3-5", "2025-07-01", "2026-07-01", "--json"]);
     let report: Value = serde_json::from_str(&out).unwrap();
@@ -215,12 +251,30 @@ fn json_names_each_side_the_held_windows_and_every_line() {
 fn unusable_requests_are_refused_with_the_reason() {
     let (_dir, root) = corpus();
     for (args, message) in [
-        (vec![RID, "3-1", "2025-7-1", "2026-07-01"], "dates must be YYYY-MM-DD, not 2025-7-1"),
-        (vec![RID, "3-1", "2026-07-01", "2026-07-01"], "FROM_DATE must be before TO_DATE"),
-        (vec![RID, "3-1", "2026-07-02", "2026-07-01"], "FROM_DATE must be before TO_DATE"),
-        (vec!["C2099", "3-1", "2025-07-01", "2026-07-01"], "invalid Federal Register identifier"),
-        (vec!["C2099A00002", "3-1", "2025-07-01", "2026-07-01"], "C2099A00002 is not in this corpus"),
-        (vec![RID, "9-9", "2025-07-01", "2026-07-01"], "s 9-9 is in neither compilation of C2099A00001"),
+        (
+            vec![RID, "3-1", "2025-7-1", "2026-07-01"],
+            "dates must be YYYY-MM-DD, not 2025-7-1",
+        ),
+        (
+            vec![RID, "3-1", "2026-07-01", "2026-07-01"],
+            "FROM_DATE must be before TO_DATE",
+        ),
+        (
+            vec![RID, "3-1", "2026-07-02", "2026-07-01"],
+            "FROM_DATE must be before TO_DATE",
+        ),
+        (
+            vec!["C2099", "3-1", "2025-07-01", "2026-07-01"],
+            "invalid Federal Register identifier",
+        ),
+        (
+            vec!["C2099A00002", "3-1", "2025-07-01", "2026-07-01"],
+            "C2099A00002 is not in this corpus",
+        ),
+        (
+            vec![RID, "9-9", "2025-07-01", "2026-07-01"],
+            "s 9-9 is in neither compilation of C2099A00001",
+        ),
     ] {
         let (code, out, err) = run(&root, &args);
         assert_eq!((code, out.as_str()), (1, ""), "{args:?}");
@@ -256,7 +310,9 @@ fn a_repeated_label_overlapping_windows_and_undated_rows_are_refused() {
     assert_eq!(code, 1);
     assert_eq!(
         err,
-        format!("error: 2 compilations of {RID} overlap: the one from 2025-01-01 starts inside the window of the one from 2023-07-01\n")
+        format!(
+            "error: 2 compilations of {RID} overlap: the one from 2025-01-01 starts inside the window of the one from 2023-07-01\n"
+        )
     );
 
     for (field, value) in [
@@ -271,7 +327,10 @@ fn a_repeated_label_overlapping_windows_and_undated_rows_are_refused() {
         let (code, _, err) = run(&root, &[RID, "1", "2025-07-01", "2026-07-01"]);
         assert_eq!(code, 1);
         assert!(
-            err.starts_with("error: ") && err.ends_with(&format!("sections.jsonl: {field} is not a YYYY-MM-DD date\n")),
+            err.starts_with("error: ")
+                && err.ends_with(&format!(
+                    "sections.jsonl: {field} is not a YYYY-MM-DD date\n"
+                )),
             "{err}"
         );
     }
@@ -283,12 +342,18 @@ fn an_empty_title_file_holds_no_compilation_and_a_bad_row_stops_the_run() {
     write_rows(&root.join("compilations").join("2024-07-01"), &[]);
     let (code, _, err) = run(&root, &[RID, "1", "2023-07-01", "2026-07-01"]);
     assert_eq!(code, 1);
-    assert!(err.contains("in force on 2023-07-01; it holds compilations from 2025-03-28"), "{err}");
+    assert!(
+        err.contains("in force on 2023-07-01; it holds compilations from 2025-03-28"),
+        "{err}"
+    );
     let file = root.join("markdown").join(RID).join("sections.jsonl");
     std::fs::write(&file, "{\"text\": 1}\n").unwrap();
     let (code, _, err) = run(&root, &[RID, "1", "2025-07-01", "2026-07-01"]);
     assert_eq!(code, 1);
-    assert!(err.ends_with("sections.jsonl:1 is not a sections.jsonl row\n"), "{err}");
+    assert!(
+        err.ends_with("sections.jsonl:1 is not a sections.jsonl row\n"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -308,7 +373,14 @@ fn help_names_the_arguments() {
     let (_dir, root) = corpus();
     let (code, out, _) = run(&root, &["-h"]);
     assert_eq!(code, 0);
-    for word in ["corpus_root", "register_id", "section", "from_date", "to_date", "--json"] {
+    for word in [
+        "corpus_root",
+        "register_id",
+        "section",
+        "from_date",
+        "to_date",
+        "--json",
+    ] {
         assert!(out.contains(word), "{word}");
     }
 }

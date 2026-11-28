@@ -54,7 +54,10 @@ impl Compilation {
         obj(vec![
             ("compilation_number", self.number.clone()),
             ("compilation_date", Json::str(&self.start)),
-            ("superseded_from", self.end.as_deref().map_or(Json::Null, Json::str)),
+            (
+                "superseded_from",
+                self.end.as_deref().map_or(Json::Null, Json::str),
+            ),
             ("retrieved", Json::str(&self.retrieved)),
         ])
     }
@@ -79,7 +82,10 @@ fn compilation(file: &str, rows: Vec<Json>) -> Result<Compilation, Exc> {
         start: date("compilation_date")?,
         end,
         retrieved: date("retrieved")?,
-        number: first.get("compilation_number").cloned().unwrap_or(Json::Null),
+        number: first
+            .get("compilation_number")
+            .cloned()
+            .unwrap_or(Json::Null),
         rows,
     })
 }
@@ -190,7 +196,10 @@ fn parser() -> Parser {
         )
         .arg(Action::positional("corpus_root").help("corpus root built by quick or dist"))
         .arg(Action::positional("register_id").help("the title's Register id"))
-        .arg(Action::positional("section").help("section label as the build writes it, such as 104-10"))
+        .arg(
+            Action::positional("section")
+                .help("section label as the build writes it, such as 104-10"),
+        )
         .arg(Action::positional("from_date").help("earlier date, YYYY-MM-DD"))
         .arg(Action::positional("to_date").help("later date, YYYY-MM-DD"))
         .arg(Action::flag("--json").help("print one JSON object"))
@@ -264,7 +273,11 @@ fn diff(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
         )));
     }
     let (old, new) = (lines(rows[0]), lines(rows[1]));
-    let ops = if same { Vec::new() } else { line_diff(&old, &new) };
+    let ops = if same {
+        Vec::new()
+    } else {
+        line_diff(&old, &new)
+    };
     let heading = |row: Option<&Json>| row.map_or(Json::Null, |row| row.at("heading").clone());
     let headings = [heading(rows[0]), heading(rows[1])];
     if request.json {
@@ -277,7 +290,10 @@ fn diff(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
                     "superseded_from",
                     compilation.end.as_deref().map_or(Json::Null, Json::str),
                 ),
-                ("row_id", rows[i].map_or(Json::Null, |row| row.at("row_id").clone())),
+                (
+                    "row_id",
+                    rows[i].map_or(Json::Null, |row| row.at("row_id").clone()),
+                ),
                 ("heading", headings[i].clone()),
             ])
         };
@@ -287,7 +303,10 @@ fn diff(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
             ("from", side(0, from)),
             ("to", side(1, to)),
             ("same_compilation", Json::Bool(same)),
-            ("held", Json::Array(held.iter().map(Compilation::listing).collect())),
+            (
+                "held",
+                Json::Array(held.iter().map(Compilation::listing).collect()),
+            ),
             ("heading_changed", Json::Bool(headings[0] != headings[1])),
             (
                 "lines",
