@@ -63,9 +63,15 @@ impl Compilation {
     }
 }
 
-/// The compilation `rows` belong to, refusing a window its first row cannot give.
-fn compilation(file: &str, rows: Vec<Json>) -> Result<Compilation, Exc> {
+/// The compilation `rows` belong to, refusing rows that disagree on its window and
+/// a dated folder's compilation with no end, which only the root may hold.
+fn compilation(file: &str, rows: Vec<Json>, dated: bool) -> Result<Compilation, Exc> {
     let first = &rows[0];
+    for name in ["superseded_from", "retrieved"] {
+        if rows.iter().any(|row| row.get(name) != first.get(name)) {
+            return Err(Exc::value(format!("{file}: rows disagree on {name}")));
+        }
+    }
     let date = |name: &str| {
         first
             .get(name)
@@ -78,6 +84,11 @@ fn compilation(file: &str, rows: Vec<Json>) -> Result<Compilation, Exc> {
         None | Some(Json::Null) => None,
         Some(_) => Some(date("superseded_from")?),
     };
+    if dated && end.is_none() {
+        return Err(Exc::value(format!(
+            "{file}: superseded_from is missing; a dated folder holds only earlier compilations"
+        )));
+    }
     Ok(Compilation {
         start: date("compilation_date")?,
         end,
@@ -91,8 +102,8 @@ fn compilation(file: &str, rows: Vec<Json>) -> Result<Compilation, Exc> {
 }
 
 /// Every compilation of `rid` the root and its dated folders hold, oldest first;
-/// a compilation held in more than one place is listed once, and overlapping
-/// windows are refused.
+/// a compilation held in more than one place is listed once, its copies agreeing,
+/// and overlapping windows are refused.
 fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
     let mut bases = vec![root.to_string()];
     let folder = child(root, &[FOLDER])?;
@@ -111,12 +122,19 @@ fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
         if rows.is_empty() {
             continue;
         }
-        let held = compilation(&file, rows)?;
-        if !found
+        let held = compilation(&file, rows, base != root)?;
+        match found
             .iter()
-            .any(|c| c.start == held.start && c.end == held.end)
+            .find(|c| c.start == held.start && c.end == held.end)
         {
-            found.push(held);
+            None => found.push(held),
+            Some(copy) if copy.number == held.number && content(copy) == content(&held) => {}
+            Some(copy) => {
+                return Err(Exc::value(format!(
+                    "2 copies of the compilation of {rid} {} differ",
+                    copy.span()
+                )));
+            }
         }
     }
     let windows = found
@@ -128,6 +146,15 @@ fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
     }
     found.sort_by(|a, b| a.start.cmp(&b.start));
     Ok(found)
+}
+
+/// Each row's section, heading and text: what 2 copies of a compilation must share.
+fn content(compilation: &Compilation) -> Vec<[&Json; 3]> {
+    compilation
+        .rows
+        .iter()
+        .map(|row| ["section", "heading", "text"].map(|name| row.at(name)))
+        .collect()
 }
 
 /// The row holding section `label`, refusing a label the compilation repeats.
@@ -258,98 +285,133 @@ pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
 
 fn diff(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
     let request = request(args)?;
-    let (rid, label) = (&request.rid, &request.label);
-    let held = held(&request.root, rid)?;
+    let held = held(&request.root, &request.rid)?;
     if held.is_empty() {
-        return Err(Exc::value(format!("{rid} is not in this corpus")));
+        return Err(Exc::value(format!("{} is not in this corpus", request.rid)));
     }
-    let [from, to] = [0, 1].map(|i| in_force(&held, rid, &request.dates[i]));
-    let (from, to) = (from?, to?);
-    let same = std::ptr::eq(from, to);
+    let found = find(&request, &held)?;
+    let [old, new] = found.rows.map(lines);
+    let ops = if found.same() {
+        Vec::new()
+    } else {
+        line_diff(&old, &new)
+    };
+    if request.json {
+        print_json(run, &found, &ops)
+    } else {
+        print_text(run, &found, &ops)
+    }
+}
+
+/// What `diff` found: the compilation in force on each date and its section row.
+struct Found<'a> {
+    request: &'a Request,
+    held: &'a [Compilation],
+    sides: [&'a Compilation; 2],
+    rows: [Option<&'a Json>; 2],
+    headings: [Json; 2],
+}
+
+impl Found<'_> {
+    fn same(&self) -> bool {
+        std::ptr::eq(self.sides[0], self.sides[1])
+    }
+}
+
+fn find<'a>(request: &'a Request, held: &'a [Compilation]) -> Result<Found<'a>, Exc> {
+    let (rid, label) = (&request.rid, &request.label);
+    let from = in_force(held, rid, &request.dates[0])?;
+    let to = in_force(held, rid, &request.dates[1])?;
     let rows = [section(from, label)?, section(to, label)?];
     if rows.iter().all(Option::is_none) {
         return Err(Exc::value(format!(
             "s {label} is in neither compilation of {rid}"
         )));
     }
-    let (old, new) = (lines(rows[0]), lines(rows[1]));
-    let ops = if same {
-        Vec::new()
-    } else {
-        line_diff(&old, &new)
+    let headings = rows.map(|row| row.map_or(Json::Null, |row| row.at("heading").clone()));
+    Ok(Found {
+        request,
+        held,
+        sides: [from, to],
+        rows,
+        headings,
+    })
+}
+
+fn print_json(run: &mut Run, found: &Found<'_>, ops: &[(char, &[u32])]) -> Result<(), Exc> {
+    let side = |i: usize| {
+        let compilation = found.sides[i];
+        obj(vec![
+            ("date", Json::str(&found.request.dates[i])),
+            ("compilation_number", compilation.number.clone()),
+            ("compilation_date", Json::str(&compilation.start)),
+            (
+                "superseded_from",
+                compilation.end.as_deref().map_or(Json::Null, Json::str),
+            ),
+            (
+                "row_id",
+                found.rows[i].map_or(Json::Null, |row| row.at("row_id").clone()),
+            ),
+            ("heading", found.headings[i].clone()),
+        ])
     };
-    let heading = |row: Option<&Json>| row.map_or(Json::Null, |row| row.at("heading").clone());
-    let headings = [heading(rows[0]), heading(rows[1])];
-    if request.json {
-        let side = |i: usize, compilation: &Compilation| {
+    let lines = ops
+        .iter()
+        .map(|(op, text)| {
             obj(vec![
-                ("date", Json::str(&request.dates[i])),
-                ("compilation_number", compilation.number.clone()),
-                ("compilation_date", Json::str(&compilation.start)),
-                (
-                    "superseded_from",
-                    compilation.end.as_deref().map_or(Json::Null, Json::str),
-                ),
-                (
-                    "row_id",
-                    rows[i].map_or(Json::Null, |row| row.at("row_id").clone()),
-                ),
-                ("heading", headings[i].clone()),
+                ("op", Json::str(&op.to_string())),
+                ("text", text_json(text.to_vec())),
             ])
-        };
-        let report = obj(vec![
-            ("register_id", Json::str(rid)),
-            ("section", Json::str(label)),
-            ("from", side(0, from)),
-            ("to", side(1, to)),
-            ("same_compilation", Json::Bool(same)),
-            (
-                "held",
-                Json::Array(held.iter().map(Compilation::listing).collect()),
-            ),
-            ("heading_changed", Json::Bool(headings[0] != headings[1])),
-            (
-                "lines",
-                Json::Array(
-                    ops.iter()
-                        .map(|(op, text)| {
-                            obj(vec![
-                                ("op", Json::str(&op.to_string())),
-                                ("text", text_json(text.to_vec())),
-                            ])
-                        })
-                        .collect(),
-                ),
-            ),
-        ]);
-        return run.print_points(&dumps_line(&report, false));
-    }
+        })
+        .collect();
+    let report = obj(vec![
+        ("register_id", Json::str(&found.request.rid)),
+        ("section", Json::str(&found.request.label)),
+        ("from", side(0)),
+        ("to", side(1)),
+        ("same_compilation", Json::Bool(found.same())),
+        (
+            "held",
+            Json::Array(found.held.iter().map(Compilation::listing).collect()),
+        ),
+        (
+            "heading_changed",
+            Json::Bool(found.headings[0] != found.headings[1]),
+        ),
+        ("lines", Json::Array(lines)),
+    ]);
+    run.print_points(&dumps_line(&report, false))
+}
+
+fn print_text(run: &mut Run, found: &Found<'_>, ops: &[(char, &[u32])]) -> Result<(), Exc> {
+    let (rid, label) = (&found.request.rid, &found.request.label);
     run.print(&format!("{rid} s {label}"));
-    for (i, compilation) in [from, to].into_iter().enumerate() {
-        let row = match rows[i] {
+    for (i, compilation) in found.sides.into_iter().enumerate() {
+        let row = match found.rows[i] {
             Some(row) => format!("row {}", py_str(row.at("row_id"))),
             None => format!("which does not hold s {label}"),
         };
         run.print(&format!(
             "  {}: compilation {} in force {}, {row}",
-            request.dates[i],
+            found.request.dates[i],
             py_str(&compilation.number),
             compilation.span()
         ));
     }
-    if same {
-        let spans: Vec<String> = held.iter().map(Compilation::span).collect();
+    if found.same() {
+        let spans: Vec<String> = found.held.iter().map(Compilation::span).collect();
         run.print(&format!(
             "Both dates fall in one compilation; this corpus holds no other between them, so it shows no change. It holds compilations {}.",
             spans.join("; ")
         ));
     } else {
-        if headings[0] != headings[1] {
-            for (mark, heading) in ['-', '+'].into_iter().zip(&headings) {
+        if found.headings[0] != found.headings[1] {
+            for (mark, heading) in ['-', '+'].into_iter().zip(&found.headings) {
                 run.print(&format!("  heading {mark} {}", py_str(heading)));
             }
         }
-        print_ops(run, &ops)?;
+        print_ops(run, ops)?;
         let count = |mark: char| ops.iter().filter(|(op, _)| *op == mark).count();
         run.print(&format!(
             "{} lines removed, {} added.",

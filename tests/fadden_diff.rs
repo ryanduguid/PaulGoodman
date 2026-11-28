@@ -384,3 +384,94 @@ fn help_names_the_arguments() {
         assert!(out.contains(word), "{word}");
     }
 }
+
+#[test]
+fn the_day_one_compilation_ends_the_next_applies() {
+    let (_dir, root) = corpus();
+    let (code, out, _) = run(&root, &[RID, "1", "2025-03-27", "2025-03-28"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("  2025-03-27: compilation 60 in force from 2023-07-01 until 2025-03-28"));
+    assert!(out.contains("  2025-03-28: compilation 65 in force from 2025-03-28 until 2026-07-01"));
+}
+
+#[test]
+fn rows_disagreeing_on_their_window_are_refused() {
+    for (field, value) in [
+        ("superseded_from", json!("2026-08-01")),
+        ("retrieved", json!("2026-11-19")),
+    ] {
+        let (_dir, root) = corpus();
+        let mut second = row(&EARLIER, 2, "3-1", "Rate", OLD_RATE);
+        second[field] = value;
+        let earlier = row(&EARLIER, 1, "1", "Short title", "x");
+        write_rows(
+            &root.join("compilations").join("2025-07-01"),
+            &[earlier, second],
+        );
+        let (code, _, err) = run(&root, &[RID, "3-1", "2025-07-01", "2026-07-01"]);
+        assert_eq!(code, 1);
+        assert!(
+            err.ends_with(&format!("sections.jsonl: rows disagree on {field}\n")),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn copies_of_one_compilation_that_differ_are_refused() {
+    let differ = format!(
+        "error: 2 copies of the compilation of {RID} from 2025-03-28 until 2026-07-01 differ\n"
+    );
+    let (_dir, root) = corpus();
+    write_rows(
+        &root.join("compilations").join("2026-01-01"),
+        &[row(
+            &EARLIER,
+            1,
+            "1",
+            "Short title",
+            "This Act is the Sample Levy Act 2099.",
+        )],
+    );
+    let (code, _, err) = run(&root, &[RID, "3-1", "2025-07-01", "2026-07-01"]);
+    assert_eq!((code, err.as_str()), (1, differ.as_str()));
+    let renumbered = Window {
+        number: "66",
+        ..EARLIER
+    };
+    let (_dir, root) = corpus();
+    write_rows(
+        &root.join("compilations").join("2026-01-01"),
+        &[
+            row(
+                &renumbered,
+                1,
+                "1",
+                "Short title",
+                "This Act is the Sample Levy Act 2099.",
+            ),
+            row(&renumbered, 2, "3-1", "Rate", OLD_RATE),
+        ],
+    );
+    let (code, _, err) = run(&root, &[RID, "3-1", "2025-07-01", "2026-07-01"]);
+    assert_eq!((code, err.as_str()), (1, differ.as_str()));
+}
+
+#[test]
+fn a_dated_compilation_without_an_end_is_refused() {
+    let (_dir, root) = corpus();
+    let open = Window {
+        end: None,
+        ..OLDEST
+    };
+    write_rows(
+        &root.join("compilations").join("2024-07-01"),
+        &[row(&open, 1, "1", "Short title", "x")],
+    );
+    let (code, _, err) = run(&root, &[RID, "1", "2024-01-01", "2026-07-01"]);
+    assert_eq!(code, 1);
+    assert!(
+        err.ends_with("sections.jsonl: superseded_from is missing; a dated folder holds only earlier compilations\n"),
+        "{err}"
+    );
+}
