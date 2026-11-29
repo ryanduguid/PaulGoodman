@@ -482,6 +482,7 @@ fn copies_differing_in_one_field_are_refused() {
         ("section", json!("3-2")),
         ("heading", json!("Levy rate")),
         ("text", json!("The rate is 11%.")),
+        ("row_id", json!("C2099A00001:0009:3-1")),
         ("retrieved", json!("2026-11-19")),
     ] {
         let (_dir, root) = corpus();

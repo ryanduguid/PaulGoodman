@@ -102,7 +102,7 @@ fn compilation(file: &str, rows: Vec<Json>, dated: bool) -> Result<Compilation, 
 }
 
 /// Every compilation of `rid` the root and its dated folders hold, oldest first;
-/// a compilation held in more than one place is listed once, its copies agreeing,
+/// a compilation held in more than one place is listed once, its copies' rows identical,
 /// and overlapping windows are refused.
 fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
     let mut bases = vec![root.to_string()];
@@ -128,10 +128,7 @@ fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
             .find(|c| c.start == held.start && c.end == held.end)
         {
             None => found.push(held),
-            Some(copy)
-                if copy.number == held.number
-                    && copy.retrieved == held.retrieved
-                    && content(copy) == content(&held) => {}
+            Some(copy) if copy.rows == held.rows => {}
             Some(copy) => {
                 return Err(Exc::value(format!(
                     "2 copies of the compilation of {rid} {} differ",
@@ -149,16 +146,6 @@ fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
     }
     found.sort_by(|a, b| a.start.cmp(&b.start));
     Ok(found)
-}
-
-/// Each row's section, heading and text: what 2 copies of a compilation must share,
-/// with its number and retrieval date.
-fn content(compilation: &Compilation) -> Vec<[&Json; 3]> {
-    compilation
-        .rows
-        .iter()
-        .map(|row| ["section", "heading", "text"].map(|name| row.at(name)))
-        .collect()
 }
 
 /// The row holding section `label`, refusing a label the compilation repeats.
