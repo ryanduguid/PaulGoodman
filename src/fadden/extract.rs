@@ -318,11 +318,7 @@ fn to_markdown(blocks: &[Block], meta: &Json, force_bare: bool) -> Result<Markdo
             let t = py::strip(&cut);
             let n = py::char_len(t);
             if 2 < n && n < 120 {
-                // to_lowercase stands in for str.lower: both apply Unicode's full
-                // lowercase mapping with Final_Sigma, and the same mapping builds
-                // and probes this set, so a match could differ from Python's only
-                // where the 2 Unicode versions or Final_Sigma contexts disagree.
-                toc_titles.insert(t.to_lowercase());
+                toc_titles.insert(py::lowercase(t));
             }
         }
         let paras: Vec<usize> = blocks
@@ -466,7 +462,7 @@ fn to_markdown(blocks: &[Block], meta: &Json, force_bare: bool) -> Result<Markdo
         }
 
         if bare_mode && !out.state.in_endnotes && !matches(crate::static_re!(SKIP_CLASS, I), cls) {
-            let normal = py::split_whitespace(text).join(" ").to_lowercase();
+            let normal = py::lowercase(&py::split_whitespace(text).join(" "));
             if toc_titles.contains(&normal) || classless_heads.contains(&bi) {
                 out.lines.push(String::new());
                 out.lines.push(format!("## {text}"));
@@ -1377,12 +1373,15 @@ mod tests {
 
     #[test]
     fn lowercase_uses_cpythons_unicode_version() {
-        // Bare-mode contents titles match by to_lowercase standing in for
-        // str.lower, which is exact only on the same Unicode tables: CPython
-        // 3.15 has 17.0.0. Recheck this when the pinned toolchain changes.
-        assert_eq!(char::UNICODE_VERSION, (17, 0, 0));
         // Unicode 17's Beria Erfe pair, which CPython 3.15 lowercases.
-        assert_eq!("\u{16EA0}".to_lowercase(), "\u{16EBB}");
+        assert_eq!(py::lowercase("\u{16EA0}"), "\u{16EBB}");
+        // This Unicode 18 letter is unassigned in CPython 3.15.
+        assert_eq!(py::lowercase("ΑΣ \u{A7DD}"), "ας \u{A7DD}");
+        // Full lowercase differs from case-folding, and sigma skips combining marks.
+        assert_eq!(
+            py::lowercase("ẞİ A\u{301}Σ AΣ\u{301}B"),
+            "ßi\u{307} a\u{301}ς aσ\u{301}b"
+        );
     }
 
     #[test]
@@ -1718,9 +1717,9 @@ mod tests {
     fn bare_mode_rows_match_python() {
         let blocks = [
             Block::File,
-            p("Authority ........ 2", "TOC1", false),
+            p("ΑΣΧΟΣ ........ 2", "TOC1", false),
             p("No", "TOC1", false),
-            p("Authority", "", false),
+            p("ασχος", "", false),
             p("This standard is made under the Act.", "BodyText1", false),
             p("Application", "", false),
             p("It applies to every entity.", "BodyText1", false),
@@ -1736,7 +1735,7 @@ mod tests {
             [
                 (
                     "container",
-                    Json::str("Authority"),
+                    Json::str("ασχος"),
                     vec!["This standard is made under the Act."]
                 ),
                 (
