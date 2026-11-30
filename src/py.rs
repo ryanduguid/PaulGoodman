@@ -121,9 +121,51 @@ pub fn ignorecase_letter(letter: char) -> String {
 pub fn casefold(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
-        match tables::CASEFOLD.binary_search_by_key(&(c as u32), |&(k, _)| k) {
-            Ok(i) => out.push_str(tables::CASEFOLD[i].1),
-            Err(_) => out.push(c),
+        match case_mapping(c.into(), tables::CASEFOLD) {
+            Some(mapped) => out.push_str(mapped),
+            None => out.push(c),
+        }
+    }
+    out
+}
+
+fn case_mapping(cp: u32, table: &'static [(u32, &str)]) -> Option<&'static str> {
+    table
+        .binary_search_by_key(&cp, |&(key, _)| key)
+        .ok()
+        .map(|index| table[index].1)
+}
+
+/// `str.lower()` with CPython 3.15's Unicode tables.
+pub(crate) fn lowercase(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+
+    let mut out = String::with_capacity(s.len());
+    let has_sigma = s.contains('Σ');
+    let mut preceded_by_cased = false;
+    for (index, ch) in s.char_indices() {
+        let cp = u32::from(ch);
+        if ch == 'Σ'
+            && preceded_by_cased
+            && !s[index + ch.len_utf8()..]
+                .chars()
+                .map(u32::from)
+                .find(|&next| !in_table(next, tables::CASE_IGNORABLE))
+                .is_some_and(|next| in_table(next, tables::CASED))
+        {
+            out.push('ς');
+        } else {
+            let lowered = case_mapping(cp, tables::LOWERCASE_OVERRIDES)
+                .or_else(|| case_mapping(cp, tables::CASEFOLD));
+            match lowered {
+                Some(lowered) => out.push_str(lowered),
+                None => out.push(ch),
+            }
+        }
+        if has_sigma && !in_table(cp, tables::CASE_IGNORABLE) {
+            preceded_by_cased = in_table(cp, tables::CASED);
         }
     }
     out
