@@ -1378,10 +1378,9 @@ mod tests {
         // This Unicode 18 letter is unassigned in CPython 3.15.
         assert_eq!(py::lowercase("ΑΣ \u{A7DD}"), "ας \u{A7DD}");
         // Full lowercase differs from case-folding, and sigma skips combining marks.
-        assert_eq!(
-            py::lowercase("ẞİ A\u{301}Σ AΣ\u{301}B"),
-            "ßi\u{307} a\u{301}ς aσ\u{301}b"
-        );
+        let title = "ẞİ A\u{301}Σ AΣ\u{301}B";
+        assert_eq!(py::lowercase(title), "ßi\u{307} a\u{301}ς aσ\u{301}b");
+        assert_eq!(py::casefold(title), "ssi\u{307} a\u{301}σ aσ\u{301}b");
     }
 
     #[test]
