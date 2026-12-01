@@ -80,9 +80,25 @@ For Claude Desktop and other hosts that read a JSON file, add this entry with th
 
 To check the folders before asking anything, run the server's `doctor` with the same settings: `AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" uvx --from 'aus-accounting-mcp==0.12.0' aus-accounting-mcp doctor` (in PowerShell, set `$env:AUS_ACCOUNTING_CORPUS_ROOT` and `$env:AUS_ACCOUNTING_RULINGS_ROOT` first). It reports `9439 section rows in 9 title indexes, 1664 rate rows` and `535 paragraph rows from 8 documents in 1 runs, 0 documents withheld`. `search_tax_legislation`, `read_tax_legislation_section`, `define_tax_term`, `search_tax_rates`, `search_ato_rulings` and `read_ato_ruling` then answer from those folders ([evidence](docs/build-evidence.md#published-snapshot-as-an-mcp-corpus)).
 
-Without the server, an agent that can run commands uses this repository's own `fadden` binary ([Build from source](#build-from-source)): `fadden search build dist --out law.sqlite` indexes the snapshot's Acts once, then `fadden search query`, `define`, `refs` and `cite-check` answer from `law.sqlite`, each with `--json`. `cite-check` is the check for another assistant's answer: it reports whether each cited section is held and whether each quotation is in it.
+Without the server, an agent that can run commands uses this repository's own `fadden` binary ([Install a release binary](#install-a-release-binary) or [Build from source](#build-from-source)): `fadden search build dist --out law.sqlite` indexes the snapshot's Acts once, then `fadden search query`, `define`, `refs` and `cite-check` answer from `law.sqlite`, each with `--json`. `cite-check` is the check for another assistant's answer: it reports whether each cited section is held and whether each quotation is in it.
 
 The snapshot is a finding aid derived from the Register's EPUB reading view and the ATO's Legal Database, not authorised text or tax advice. It holds no instruments or cases, only the rulings listed in the release notes, and a later amendment can outdate it; [`quick`](#search-real-law-from-an-empty-folder) builds the current compilations instead. Its legislation is licensed CC BY 4.0 by the Federal Register of Legislation, and its rulings rows are reproduced under the ATO's copyright notice, with the attribution and notices in the release notes and the archive.
+
+### Install a release binary
+
+Releases after `v0.9.0` carry the `fadden` builder and the `tax-radar-au` review queue as executables for Linux, macOS and Windows on x86_64 and arm64, beside the source archives, with `SHA256SUMS` and provenance attestations. The installer verifies both against the attestation before it installs anything, and needs the [GitHub CLI](https://cli.github.com/) (no sign-in). Replace `<tag>` with the release's full tag, such as the newest `v*` tag on the [releases page](https://github.com/ryanduguid/PaulGoodman/releases). On Linux or macOS:
+
+```bash
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/ryanduguid/release-policy/f760e0b67a55acf230d74d95c28d565f943562dc/scripts/install.sh | sh -s -- ryanduguid/PaulGoodman <tag>
+```
+
+In PowerShell on Windows:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/ryanduguid/release-policy/f760e0b67a55acf230d74d95c28d565f943562dc/scripts/install.ps1))) ryanduguid/PaulGoodman <tag>
+```
+
+The command pins the installer to a reviewed [release-policy](https://github.com/ryanduguid/release-policy/blob/f760e0b67a55acf230d74d95c28d565f943562dc/docs/binary-consumers.md#installing-a-release) commit, installs into `~/.local/share/au-tax-legislation-corpus-builder` on Linux and macOS (or `%LOCALAPPDATA%\Programs\au-tax-legislation-corpus-builder` on Windows) by default and prints the directory to add to `PATH`. The executables hold no corpus. `fadden search` (including `fadden search cite-check`) and `tax-radar-au` run from any folder; the pipeline build stages still read the `fadden` folder of a [source clone](#build-from-source) (or `FADDEN_MODULE_DIR`), so run those from the checkout.
 
 ### Build from source
 
@@ -138,7 +154,7 @@ To answer for a past date or income year from the text of the time, add `--in-fo
 
 The corpus builder (`python -m fadden`) produces retrieval material from Commonwealth legislation. Its `rulings` stage derives paragraph JSONL from named ATO rulings and related documents under the ATO's reuse notice ([docs/rulings.md](docs/rulings.md)). The change-review queue (`tax-radar-au`) consumes a reviewed observation contract and raises items for a person to assess. Documented network access is 7 builder stages that reach the Federal Register, `quick`, which runs some of them, and `rulings`, which reaches the ATO Legal Database; the review queue itself makes no network request.
 
-**Package lifecycle:** source-only. The builder is not published to PyPI; code releases carry source archives, not a builder wheel. Corpus snapshots are separate `corpus-` releases, such as [`corpus-2026-11-23`](#give-an-agent-the-law-from-the-published-snapshot). The queue has its own package identity; this source install does not download legislation.
+**Package lifecycle:** source-only. The builder is not published to PyPI; code releases carry source archives and, after `v0.9.0`, [executables](#install-a-release-binary), not a builder wheel. Corpus snapshots are separate `corpus-` releases, such as [`corpus-2026-11-23`](#give-an-agent-the-law-from-the-published-snapshot). The queue has its own package identity; this source install does not download legislation.
 
 ## Guides and reference
 

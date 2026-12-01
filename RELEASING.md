@@ -48,10 +48,12 @@ Before tagging:
     ```
 
     Do not push the tag unless the output is exactly `true`. The Actions `GITHUB_TOKEN` cannot be granted repository Administration read access, so the tag workflow cannot perform this preflight itself.
-4. Confirm `VERSION`, the `version` in `pyproject.toml` and `Cargo.toml` (with both `Cargo.lock` files) and the first line of `RELEASE_NOTES.md` match the intended tag.
+4. Confirm `VERSION`, the `version` in `pyproject.toml` and `Cargo.toml` (with both `Cargo.lock` files) and the first line of `RELEASE_NOTES.md` match the intended tag, that `rust-toolchain.toml` pins an exact `MAJOR.MINOR.PATCH` channel and `Cargo.toml` sets `publish = false`, and that both `fadden --version` and `tax-radar-au --version` exit 0 with a first line ending in that version.
 5. Create an annotated tag on current remote `main`, for example `git tag -a v0.1.2 -m "v0.1.2"` (or `-s` when signing is configured), then push only that tag.
 
 The workflow compiles and tests the builder, then creates deterministic source archives directly from Git. The archive helper fixes the timezone to UTC and Git text conversion to LF so the same tagged tree produces the same archive bytes on Linux and Windows. It adds an SPDX 2.3 SBOM, `SHA256SUMS`, GitHub provenance and an SBOM attestation before publishing the completed draft. Existing releases are refused rather than overwritten.
+
+Releases after `v0.9.0` call release-policy's `release-binary.yml` (pinned to `f760e0b67a55acf230d74d95c28d565f943562dc`, v0.7.0) instead of `release-archive.yml`. The same tag also builds `fadden` and `tax-radar-au` for 6 targets (Linux musl, macOS and Windows MSVC, each on x86_64 and arm64), running `cargo test --locked` on each, and publishes one archive and SPDX 2.3 SBOM per target beside the source archives and their SBOM, with one `SHA256SUMS` and one provenance bundle. Every target must build and pass, or no release is made. These releases are signed by `release-binary.yml`, not `publish-archives.yml`: verify one with the [installer](README.md#install-a-release-binary) or the [release-policy steps](https://github.com/ryanduguid/release-policy/blob/f760e0b67a55acf230d74d95c28d565f943562dc/docs/verify-a-release.md), and use the signer-digest loop below only for the earlier source-archive releases.
 
 Before future publication, compare each workflow package's SBOM `versionInfo`
 and package URL version with the `uses` ref in the archived workflow. A matching
