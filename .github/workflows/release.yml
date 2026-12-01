@@ -18,15 +18,14 @@ jobs:
     # reusable workflow with `uses` accepts only name, uses, with, secrets,
     # needs, if, permissions, strategy and concurrency; timeout-minutes on this
     # job fails workflow validation and would break every release. The bound
-    # lives where the work does: all three jobs in the pinned release-policy
-    # workflow, checks, consumer-tests and the publish-archives call it needs,
-    # set timeout-minutes: 15, the same cap verify.yml uses.
+    # lives where the work does: every job in the pinned release-policy
+    # workflow sets its own timeout-minutes.
     permissions:
       actions: read # Read this repository's own runs to require the mandatory checks.
       attestations: write # Record provenance and SBOM attestations for release assets.
       contents: write # Create the draft release, upload assets and publish it.
       id-token: write # Obtain the OIDC identity required to sign attestations.
-    uses: ryanduguid/release-policy/.github/workflows/release-archive.yml@ca5492bd09693be9e1fd47d980e2740ef8daf023 # source-archive construction owner
+    uses: ryanduguid/release-policy/.github/workflows/release-binary.yml@f760e0b67a55acf230d74d95c28d565f943562dc # v0.7.0, the source archives and the Rust executables
     with:
       # Every mandatory check a push to main actually reports, which the policy
       # requires to have succeeded for the exact release commit before anything
@@ -55,3 +54,6 @@ jobs:
         .github/workflows/codeql.yml: Analyze (rust)
         .github/workflows/codeql.yml: codeql-gates
       artifact-stem: au-tax-legislation-corpus-builder
+      # Both Cargo binaries ship in each target's archive; the stem keeps the
+      # source archives' names from earlier releases.
+      binary: fadden tax-radar-au

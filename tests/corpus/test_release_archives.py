@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-POLICY_REF = "ryanduguid/release-policy/.github/workflows/release-archive.yml@"
+POLICY_REF = "ryanduguid/release-policy/.github/workflows/release-binary.yml@"
 # Set in the simulated preflight run below so the simulation does not nest.
 PREFLIGHT_SIMULATION = "AU_TAX_RELEASE_PREFLIGHT_SIMULATION"
 
@@ -17,7 +19,7 @@ class ReleaseArchiveTests(unittest.TestCase):
     def test_release_archive_construction_has_one_owner(self) -> None:
         self.assertFalse((ROOT / "tools" / "build_release_archives.py").exists())
 
-    def test_release_workflow_uses_the_shared_archive_policy(self) -> None:
+    def test_release_workflow_uses_the_shared_binary_policy(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(
             encoding="utf-8",
         )
@@ -29,8 +31,30 @@ class ReleaseArchiveTests(unittest.TestCase):
         self.assertEqual(len(pin), 40, pin)
         self.assertTrue(set(pin) <= set("0123456789abcdef"), pin)
         self.assertIn("artifact-stem: au-tax-legislation-corpus-builder", workflow)
+        self.assertIn("binary: fadden tax-radar-au", workflow)
         self.assertNotIn("build_release_archives.py", workflow)
         self.assertNotIn("\n          git archive ", workflow)
+
+    def test_binary_release_manifest_toolchain_and_docs_align_with_workflow(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        pin = workflow.split(POLICY_REF, 1)[1].split()[0]
+
+        toolchain = tomllib.loads((ROOT / "rust-toolchain.toml").read_text(encoding="utf-8"))
+        channel = toolchain["toolchain"]["channel"]
+        self.assertRegex(channel, r"^[1-9][0-9]*\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z")
+
+        manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+        self.assertIs(manifest["package"]["publish"], False)
+        self.assertIn(manifest["profile"]["release"]["strip"], (True, "symbols", "debuginfo"))
+        declared = {manifest["package"]["name"], *(b["name"] for b in manifest.get("bin", []))}
+        self.assertTrue({"fadden", "tax-radar-au"} <= declared)
+
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        releasing = (ROOT / "RELEASING.md").read_text(encoding="utf-8")
+        self.assertIn(f"release-policy/{pin}/scripts/install.sh", readme)
+        self.assertIn(f"release-policy/{pin}/scripts/install.ps1", readme)
+        self.assertIn(f"release-policy/blob/{pin}/docs/verify-a-release.md", releasing)
+        self.assertIsNone(re.search(r"release-policy/(?!%s)[0-9a-f]{40}/" % pin, readme))
 
     def test_release_requires_each_check_once(self) -> None:
         # The release policy refuses a check listed twice, but only once a tag
