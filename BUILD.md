@@ -233,8 +233,10 @@ kept; admitting it changes the markdown for one title.
 ## Timing
 
 `download` sleeps 10 seconds between titles, honouring the Crawl-delay in
-https://www.legislation.gov.au/robots.txt. All 946 titles take about 2 hours
-40 minutes. It skips any EPUB already present whose sidecar `.meta.json`
+https://www.legislation.gov.au/robots.txt. The 944 principal titles take about
+3 hours: on 27 November 2026 a run fetched the 660 titles not yet held in
+7,921 seconds, about 12 seconds each
+([build evidence](docs/build-evidence.md#full-staged-build)). It skips any EPUB already present whose sidecar `.meta.json`
 records the same version, so re-runs cost only the new titles.
 
 `discover` waits 3 seconds after each keyword/collection query and 2 seconds
