@@ -39,6 +39,17 @@ fn help_prints_the_usage_and_exits_0() {
 }
 
 #[test]
+fn version_prints_the_crate_version_and_exits_0() {
+    let out = fadden(&["--version"]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(
+        text(&out.stdout),
+        concat!("fadden ", env!("CARGO_PKG_VERSION"), "\n")
+    );
+    assert!(out.stderr.is_empty());
+}
+
+#[test]
 fn a_missing_or_unknown_stage_names_the_stages_and_exits_2() {
     for args in [&[][..], &["nonsense", "--help"][..]] {
         let out = fadden(args);

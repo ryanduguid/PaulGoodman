@@ -137,6 +137,11 @@ fn status_code(status: &Json) -> i32 {
 
 /// Run the command line; the result is the exit status.
 pub fn main(argv: &[String]) -> i32 {
+    if argv == ["--version"] {
+        let version = format!("{PROG} {}\n", env!("CARGO_PKG_VERSION"));
+        let _ = std::io::stdout().write_all(&text(&version));
+        return 0;
+    }
     let args = match build_parser().parse(argv) {
         Ok(args) => args,
         Err(Exit::Help(help)) => {

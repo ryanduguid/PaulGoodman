@@ -104,6 +104,10 @@ pub fn main(argv: &[String]) -> i32 {
         Some((stage, rest)) if stage == "export_publication_bundles" => {
             publication_bundles::main(rest, &mut run)
         }
+        Some((flag, _)) if flag == "--version" => Err(Exit::Help(format!(
+            "fadden {}\n",
+            env!("CARGO_PKG_VERSION")
+        ))),
         Some((flag, _)) if flag == "-h" || flag == "--help" => Err(Exit::Help(format!(
             "{USAGE}\nRun one ported corpus-builder stage; `python -m fadden` forwards these stages here.\n"
         ))),
