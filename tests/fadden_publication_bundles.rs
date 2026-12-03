@@ -236,6 +236,17 @@ fn refuses_mismatched_collection_or_missing_content_evidence() {
         refused(|_, o| o["observations"][0]["collection"] = json!("LegislativeInstrument")),
         "observation 1 collection does not match the baseline."
     );
+    assert_eq!(
+        refused(|b, _| b["titles"][0]["collection"] = json!(1)),
+        "observation 1 collection does not match the baseline."
+    );
+    let unsafe_id = refused(|_, o| {
+        o["observations"][0]["observed_register_document_id"] = json!("../C2099C00003");
+    });
+    assert!(
+        unsafe_id.ends_with("observed_register_document_id is not a safe identifier."),
+        "{unsafe_id}"
+    );
     for field in ["content_sha256", "content_kind", "content_media_type"] {
         assert_eq!(
             refused(|_, o| {

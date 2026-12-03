@@ -39,10 +39,8 @@ pub fn snapshot_paths(paths: &[&str]) -> Result<Snapshot, Exc> {
 }
 
 fn copy_file(source: &str, destination: &str) -> Result<(), Exc> {
-    std::fs::copy(source, destination).map_err(|e| OsError::new(&e, Some(source), Style::Errno))?;
-    if let Ok(meta) = std::fs::metadata(source) {
-        let _ = std::fs::set_permissions(destination, meta.permissions());
-    }
+    // `shutil.copy`: `fs::copy` copies the permission bits as `copymode` does.
+    std::fs::copy(source, destination).map_err(OsError::with(Some(source), Style::Errno))?;
     Ok(())
 }
 

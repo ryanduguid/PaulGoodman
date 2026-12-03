@@ -307,3 +307,25 @@ fn an_appended_int_is_kept_and_a_bad_one_refused() {
         "{error}"
     );
 }
+
+#[test]
+fn a_long_program_name_keeps_short_usage_on_one_line() {
+    let prog = "a-program-name-long-enough-that-the-whole-usage-cannot-fit-x";
+    let parser = Parser::new(prog).arg(Action::positional("target"));
+    assert_eq!(
+        outcome(&parser, &[]).unwrap_err(),
+        (
+            2,
+            format!(
+                "usage: {prog}\n       [-h] target\n{prog}: error: \
+                 the following arguments are required: target\n"
+            )
+        )
+    );
+}
+
+#[test]
+fn a_sub_parser_without_a_subcommands_action_is_ignored() {
+    let parser = Parser::new("c").sub("run", None, |p| p);
+    assert!(outcome(&parser, &[]).is_ok());
+}

@@ -445,3 +445,15 @@ fn write_index_refuses_a_title_listed_twice() {
     .unwrap();
     assert!(error.to_string().contains("UNIQUE"), "{error}");
 }
+
+#[test]
+fn a_rulings_run_that_is_not_utf8_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = |name: &str| dir.path().join(name);
+    std::fs::write(path("LICENCE-NOTICE.md"), crate::fadden::rulings::NOTICE).unwrap();
+    std::fs::write(path("rulings.jsonl"), b"\xff\n").unwrap();
+    let error = check_rulings_run(dir.path().to_str().unwrap())
+        .err()
+        .unwrap();
+    assert!(raised(error).contains("rulings.jsonl is not UTF-8"));
+}

@@ -802,6 +802,8 @@ struct RulingsRun {
     rulings_sha256: String,
     notice: String,
     excluded: Vec<String>,
+    /// `rulings.jsonl` as text.
+    jsonl: String,
 }
 
 fn read_run_file(dir: &str, name: &str) -> Result<Vec<u8>, Exc> {
@@ -822,10 +824,11 @@ fn read_rulings_run(dir: &str) -> Result<RulingsRun, Exc> {
             ))
         })?;
     let data = read_run_file(dir, "rulings.jsonl")?;
-    let text = std::str::from_utf8(&data)
+    let rulings_sha256 = hex(&data);
+    let text = String::from_utf8(data)
         .map_err(|_| refused(format!("{dir}: rulings.jsonl is not UTF-8")))?;
     let mut rows = Vec::new();
-    for (number, line) in crate::py::splitlines(text).into_iter().enumerate() {
+    for (number, line) in crate::py::splitlines(&text).into_iter().enumerate() {
         if crate::py::strip(line).is_empty() {
             continue;
         }
@@ -836,15 +839,17 @@ fn read_rulings_run(dir: &str) -> Result<RulingsRun, Exc> {
     Ok(RulingsRun {
         excluded,
         rows,
-        rulings_sha256: hex(&data),
+        rulings_sha256,
         notice,
+        jsonl: text,
     })
 }
 
 /// Refuse a `rulings` run directory the stage could not have written, as
 /// `search build --rulings` does; `dist` publishes only a run that passes.
-pub(super) fn check_rulings_run(dir: &str) -> Result<(), Exc> {
-    read_rulings_run(dir).map(|_| ())
+/// The text of its `rulings.jsonl` as checked.
+pub(super) fn check_rulings_run(dir: &str) -> Result<String, Exc> {
+    read_rulings_run(dir).map(|run| run.jsonl)
 }
 
 /// One line of `rulings.jsonl`, at `place`, as the stage writes it.

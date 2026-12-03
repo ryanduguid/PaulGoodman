@@ -15,7 +15,7 @@ use super::monitor::{QUEUE_FIELDS, verify_queue_integrity, verify_queue_markdown
 use super::persist::{output_paths, refuse_input_overwrite, write_queue_files};
 use super::util::{SourceSnapshot, load_json_exact, safe_markdown, sha256_json};
 use super::{Error, Result};
-use crate::pyjson::{Json, Layout, PyStr, dumps};
+use crate::pyjson::{Json, Layout, PyStr, dumps, set_field};
 use crate::pypath::PyPath;
 
 const PROFILES_SCHEMA: &str = "au-tax-client-profiles.v1";
@@ -311,9 +311,7 @@ pub fn exposure(queue_path: &PyPath, profiles_path: &PyPath) -> Result<Json> {
         ),
     ]);
     let digest = format!("sha256:{}", sha256_json(&report));
-    if let Json::Object(pairs) = &mut report {
-        pairs.push((PyStr::Text("exposure_digest".into()), Json::str(&digest)));
-    }
+    set_field(&mut report, "exposure_digest", Json::str(&digest));
     Ok(report)
 }
 

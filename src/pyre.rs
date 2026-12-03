@@ -922,4 +922,22 @@ mod tests {
     fn a_comment_group_is_refused() {
         translate("a(?#note)", 0);
     }
+
+    #[test]
+    #[should_panic(expected = "truncated \"a\\\\\"")]
+    fn a_trailing_backslash_is_refused() {
+        translate(r"a\", 0);
+    }
+
+    #[test]
+    #[should_panic(expected = "pattern \"a)\"")]
+    fn an_unbalanced_group_is_refused() {
+        re("a)", 0);
+    }
+
+    #[test]
+    fn a_lookahead_finds_on_the_backtracking_engine() {
+        let found: Vec<&str> = re("a(?=b)", 0).find_iter("ab ac ab").collect();
+        assert_eq!(found, ["a", "a"]);
+    }
 }

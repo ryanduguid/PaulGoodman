@@ -310,10 +310,8 @@ fn copy_run(
             "rulings/{name}/{stray} is not a file the rulings stage writes"
         )));
     }
-    check_rulings_run(source)?;
+    let jsonl = check_rulings_run(source)?;
     let mut manifest = load(&child(source, &["manifest.json"])?)?;
-    let jsonl = String::from_utf8(read(&child(source, &["rulings.jsonl"])?)?)
-        .map_err(|_| Exc::value(format!("rulings/{name}/rulings.jsonl is not UTF-8")))?;
     let lines: Vec<&str> = jsonl.lines().filter(|l| !l.trim().is_empty()).collect();
     let rows = lines
         .iter()

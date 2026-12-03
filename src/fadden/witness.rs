@@ -497,4 +497,31 @@ mod tests {
         assert!(listing_rows(&obj.to_string_lossy()).is_err());
         assert!(volume_files(&dir.path().join("missing").to_string_lossy(), &[]).is_err());
     }
+
+    #[test]
+    fn a_word_row_without_a_volume_number_is_refused() {
+        let row = Json::obj([
+            ("titleId", Json::str("C2004A00001")),
+            ("format", Json::str("Word")),
+        ]);
+        let error = version_document(&row, "p", "C2004A00001", &[])
+            .err()
+            .unwrap();
+        assert_eq!(error.to_string(), "p: a Word row has no volumeNumber");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_volume_name_that_is_not_unicode_is_refused() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = tempfile::tempdir().unwrap();
+        let name = std::ffi::OsStr::from_bytes(b"v\xff.docx");
+        std::fs::write(dir.path().join(name), "").unwrap();
+        let shown = dir.path().to_string_lossy();
+        let error = volume_files(&shown, &[]).err().unwrap();
+        assert_eq!(
+            error.to_string(),
+            format!("{shown}: a file name is not valid Unicode")
+        );
+    }
 }

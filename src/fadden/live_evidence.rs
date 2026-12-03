@@ -2250,8 +2250,7 @@ pub fn export_live_evidence_bundles(
             "live evidence output would replace a capture input.",
         ));
     }
-    let cleanup_failed = || live_error("live evidence snapshot cleanup failed.");
-    let temporary = temporary_directory().map_err(|_| cleanup_failed())?;
+    let temporary = temporary_directory().map_err(cleanup_failed)?;
     let snapshot = pypath::join(&temporary, "capture");
     let built = (|| -> Result<(String, Vec<(String, Json)>), Exc> {
         snapshot_capture_graph(&source, &snapshot)?;
@@ -2272,13 +2271,17 @@ pub fn export_live_evidence_bundles(
     finish_export(release_tag, publish_candidates(&output, candidates))
 }
 
+/// The refusal when the private snapshot cannot be made or removed.
+fn cleanup_failed<E>(_: E) -> Exc {
+    live_error("live evidence snapshot cleanup failed.")
+}
+
 fn resolve_snapshot_outcome<T>(
     built: Result<T, Exc>,
     removed: std::io::Result<()>,
 ) -> Result<T, Exc> {
-    let cleanup_failed = || live_error("live evidence snapshot cleanup failed.");
     match (built, removed) {
-        (_, Err(_)) | (Err(Exc::Os(_)), Ok(())) => Err(cleanup_failed()),
+        (_, Err(_)) | (Err(Exc::Os(_)), Ok(())) => Err(cleanup_failed(())),
         (outcome, Ok(())) => outcome,
     }
 }
@@ -2386,6 +2389,62 @@ mod tests {
             std::fs::write(src_dir.join(name), "{}\n").unwrap();
         }
         src_dir
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_directory_or_file_is_refused_while_pinned() {
+        let dir = tempfile::tempdir().unwrap();
+        let src_dir = make_stub_capture_dir(dir.path());
+        let mut chain = PinnedChain::new();
+        let gone = PyPath::new(dir.path().join("gone").to_str().unwrap());
+        let error = chain.pin(&gone, "cap", None).err().unwrap();
+        assert_eq!(live_message(&error), Some("cap could not be pinned."));
+        let idx = chain
+            .pin(&PyPath::new(src_dir.to_str().unwrap()), "cap", None)
+            .unwrap();
+        let missing = PyPath::new(src_dir.join("missing.json").to_str().unwrap());
+        let error = child_details(&chain, &missing, idx).err().unwrap();
+        assert_eq!(
+            live_message(&error),
+            Some("capture snapshot source file is unavailable.")
+        );
+        let real = PyPath::new(src_dir.join("monitor-baseline.json").to_str().unwrap());
+        let stat = child_details(&chain, &real, idx).unwrap();
+        let target = dir.path().join("t");
+        let error = copy_regular_file(&chain, &missing, target.to_str().unwrap(), idx, stat)
+            .err()
+            .unwrap();
+        assert_eq!(
+            live_message(&error),
+            Some("capture snapshot source file could not be copied.")
+        );
+        let _ = chain.close();
+    }
+
+    #[test]
+    fn a_superseded_observation_without_capture_data_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let baseline = br#"{"titles": []}"#;
+        let capture = format!(
+            r#"{{"schema_version": "au-tax-register-capture.v1", "mode": "live", "baseline_sha256": "{}", "results": []}}"#,
+            sha256_id(baseline)
+        );
+        let observation = format!(
+            r#"{{"schema_version": "au-tax-register-observation.v4", "mode": "live", "scope_id": "au-primary-tax-legislation.v4", "complete": true, "run_status": "VERIFIED", "baseline_sha256": "{}", "capture_sha256": "{}", "observations": [{{"state": "SUPERSEDED", "register_id": "C2004A00001"}}]}}"#,
+            sha256_id(baseline),
+            sha256_id(capture.as_bytes())
+        );
+        std::fs::write(dir.path().join("monitor-baseline.json"), baseline).unwrap();
+        std::fs::write(dir.path().join("register-capture.json"), capture).unwrap();
+        std::fs::write(dir.path().join("register-observation.json"), observation).unwrap();
+        let error = build_validated_snapshot(dir.path().to_str().unwrap())
+            .err()
+            .unwrap();
+        assert_eq!(
+            live_message(&error),
+            Some("SUPERSEDED observation is missing its capture data.")
+        );
     }
 
     #[cfg(unix)]

@@ -11,7 +11,7 @@ use super::util::{
 };
 use super::{Error, Result};
 use crate::py;
-use crate::pyjson::{Json, Layout, PyStr, dumps};
+use crate::pyjson::{Json, Layout, PyStr, dumps, set_field};
 use crate::pypath::PyPath;
 use crate::pyurl;
 
@@ -994,9 +994,7 @@ pub fn compare(
         ("items", Json::Array(items)),
     ]);
     let digest = format!("sha256:{}", sha256_json(&queue));
-    if let Json::Object(pairs) = &mut queue {
-        pairs.push((PyStr::Text("queue_digest".into()), Json::str(&digest)));
-    }
+    set_field(&mut queue, "queue_digest", Json::str(&digest));
     Ok(queue)
 }
 

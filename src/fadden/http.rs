@@ -660,7 +660,7 @@ impl Net {
         stream
             .write_all(&message)
             .and_then(|()| stream.flush())
-            .map_err(|_| url_error())?;
+            .map_err(as_url_error)?;
         let mut wire = BufReader::with_capacity(1 << 16, stream);
         let head = begin(&mut wire)?;
         Ok(Opened {
@@ -685,14 +685,14 @@ impl Net {
         port: i64,
         tunnel: Option<&Tunnel>,
     ) -> Result<Stream, Failure> {
-        let port = u16::try_from(port).map_err(|_| url_error())?;
-        let addresses = (host, port).to_socket_addrs().map_err(|_| url_error())?;
+        let port = u16::try_from(port).map_err(as_url_error)?;
+        let addresses = (host, port).to_socket_addrs().map_err(as_url_error)?;
         let mut socket = addresses
             .into_iter()
             .find_map(|address| TcpStream::connect_timeout(&address, TIMEOUT).ok())
             .ok_or_else(url_error)?;
         let _ = socket.set_nodelay(true);
-        set_timeouts(&socket, TIMEOUT).map_err(|_| url_error())?;
+        set_timeouts(&socket, TIMEOUT).map_err(as_url_error)?;
         if let Some(tunnel) = tunnel {
             open_tunnel(&mut socket, tunnel).map_err(in_request)?;
         }
@@ -713,7 +713,7 @@ impl Net {
         let mut config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .and_then(BuilderVerifierExt::with_platform_verifier)
-            .map_err(|_| url_error())?
+            .map_err(as_url_error)?
             .with_no_client_auth();
         // _create_https_context offers HTTP/1.1 by ALPN.
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
@@ -730,9 +730,9 @@ fn handshake_tls(
     timeout: Duration,
 ) -> Result<Stream, Failure> {
     let name = rustls::pki_types::ServerName::try_from(server_name)
-        .map_err(|_| url_error())?
+        .map_err(as_url_error)?
         .to_owned();
-    let mut session = rustls::ClientConnection::new(config, name).map_err(|_| url_error())?;
+    let mut session = rustls::ClientConnection::new(config, name).map_err(as_url_error)?;
     // wrap_socket's handshake has one 90-second deadline: each blocking
     // read or write may take only what is left of it.
     let deadline = Instant::now() + timeout;
@@ -742,9 +742,8 @@ fn handshake_tls(
             return Err(url_error());
         }
         if session.wants_write() {
-            session.write_tls(&mut socket).map_err(|_| url_error())?;
-        } else if !session.wants_read()
-            || session.read_tls(&mut socket).map_err(|_| url_error())? == 0
+            session.write_tls(&mut socket).map_err(as_url_error)?;
+        } else if !session.wants_read() || session.read_tls(&mut socket).map_err(as_url_error)? == 0
         {
             return Err(url_error());
         } else if session.process_new_packets().is_err() {
@@ -753,7 +752,7 @@ fn handshake_tls(
             return Err(url_error());
         }
     }
-    set_timeouts(&socket, TIMEOUT).map_err(|_| url_error())?;
+    set_timeouts(&socket, TIMEOUT).map_err(as_url_error)?;
     Ok(Stream::Tls(Box::new(rustls::StreamOwned::new(
         session, socket,
     ))))
@@ -1656,6 +1655,11 @@ fn transport(name: &str) -> Failure {
 
 fn url_error() -> Failure {
     transport("URLError")
+}
+
+/// `url_error` for `map_err`: the cause is dropped, as urllib raises a bare `URLError`.
+fn as_url_error<E>(_: E) -> Failure {
+    url_error()
 }
 
 fn value_error(message: String) -> Failure {

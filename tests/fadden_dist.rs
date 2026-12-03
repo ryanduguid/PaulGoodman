@@ -4155,3 +4155,21 @@ fn copyxattr_copies_and_ignores_unsupported_target_on_ext4() {
         dist::copyxattr(&s(&src), "/dev/null").unwrap();
     }
 }
+
+#[test]
+fn a_rulings_row_split_only_by_a_form_feed_is_refused() {
+    let f = fixture();
+    let source = rulings_run(
+        &f,
+        vec![
+            (RULING, ruling_page(RULING, "")),
+            (LCR, ruling_page(LCR, "")),
+        ],
+    );
+    let path = source.join("rulings.jsonl");
+    let text = std::fs::read_to_string(&path).unwrap();
+    // The run check splits lines as Python does; the copy splits only at newlines.
+    std::fs::write(&path, text.replacen('\n', "\u{c}", 1)).unwrap();
+    let error = publish_in_process(&f).unwrap_err();
+    assert!(error.contains("Extra data"), "{error}");
+}

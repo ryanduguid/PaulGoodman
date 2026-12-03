@@ -1810,8 +1810,11 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     let table_block =
         count_where(&|t| pyvalue::py_eq(field(t, "granularity"), &Json::str("table_block")));
     let mut not_current = Vec::new();
+    let mut not_current_listed = 0;
     if let Some(items) = get(&src, "titles_not_current_version")? {
-        for t in iterate(items)? {
+        let items = iterate(items)?;
+        not_current_listed = items.len();
+        for t in items {
             if !in_removed(get(&t, "register_id")?.unwrap_or(&Json::Null))? {
                 not_current.push(t);
             }
@@ -1976,16 +1979,12 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     write_text(&child(staging, &["INDEX.md"])?, &pts(&txt))?;
 
     let mut rd = crate::pyio::read_text(&child(&paths.root, &["README.md"])?)?;
-    let not_current_count = get(&src, "titles_not_current_version")?
-        .map(iterate)
-        .transpose()?
-        .map_or(0, |titles| titles.len());
     // Compare original sections before global rewrites can erase custom text.
     rd = replace_sections(
         &rd,
         README_TITLE,
         &README_SECTIONS,
-        &super::finalize::distribution_readme_source(source_titles.len(), not_current_count),
+        &super::finalize::distribution_readme_source(source_titles.len(), not_current_listed),
         "README.md",
         run,
     )?;
@@ -2378,6 +2377,39 @@ mod tests {
                 "{source}"
             );
         }
+    }
+
+    #[test]
+    fn a_verifier_os_error_passes_through_title_tree() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.txt"), "x").unwrap();
+        let mut seen = 0usize;
+        // Probes 1 and 2 are this gate's own link check; 3 is the verifier's.
+        crate::fadden::corpus_paths::set_probe_hook(move |_| {
+            seen += 1;
+            (seen == 3).then(|| {
+                OsError::new(
+                    &std::io::Error::from(std::io::ErrorKind::NotFound),
+                    None,
+                    Style::Native,
+                )
+            })
+        });
+        let tree = title_tree(dir.path().to_str().unwrap());
+        crate::fadden::corpus_paths::set_probe_hook(|_| None);
+        assert!(matches!(tree, Err(Exc::Os(_))));
+    }
+
+    #[test]
+    fn a_repeated_stale_title_is_listed_once() {
+        let row = Json::obj([
+            ("version_is_current", Json::Bool(false)),
+            ("register_id", Json::str("C2004A00001")),
+        ]);
+        let once = stale_source_lines(std::slice::from_ref(&row))
+            .unwrap()
+            .len();
+        assert_eq!(stale_source_lines(&[row.clone(), row]).unwrap().len(), once);
     }
 
     #[test]
