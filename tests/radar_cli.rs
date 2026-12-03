@@ -376,6 +376,17 @@ fn help_lists_every_command() {
 }
 
 #[test]
+fn version_prints_the_crate_version_and_exits_0() {
+    let done = cli(&["--version"], None);
+    assert_eq!(done.status.code(), Some(0));
+    assert_eq!(
+        stdout(&done),
+        concat!("tax-radar-au ", env!("CARGO_PKG_VERSION"), "\n")
+    );
+    assert!(done.stderr.is_empty());
+}
+
+#[test]
 fn cli_exposure_exit_status_follows_the_queue() {
     let dir = tempdir().unwrap();
     let root = dir.path();
