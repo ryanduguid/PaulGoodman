@@ -121,7 +121,7 @@ fn socket_errors_take_the_names_python_gives_them() {
         (InvalidData, "SSLError"),
         (NotFound, "OSError"),
     ] {
-        assert_eq!(os_error(&io::Error::from(kind)), failure(name));
+        assert_eq!(os_error(io::Error::from(kind)), failure(name));
     }
     assert_eq!(fail_name(failure("X")), "X");
     assert_eq!(fail_name(Failure::Status(503)), "HTTP503");

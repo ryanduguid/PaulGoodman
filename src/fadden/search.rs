@@ -1454,11 +1454,8 @@ fn write_index(
             }
         }
         for (key, value) in meta {
-            run(
-                &connection,
-                "INSERT INTO meta VALUES (?, ?)",
-                params_from_iter(bind_all(&[Json::str(&key), value])?),
-            )?;
+            let params = params_from_iter(bind_all(&[Json::str(&key), value])?);
+            run(&connection, "INSERT INTO meta VALUES (?, ?)", params)?;
         }
         Ok(())
     })();

@@ -279,6 +279,12 @@ fn search_read_corpus_and_build_cover_error_paths() {
     assert_eq!(main(&argv, &mut Run::default()).unwrap(), 1);
     std::fs::write(root.join("sources.json"), "{bad").unwrap();
     assert!(read_corpus(root.to_str().unwrap()).is_err());
+    std::fs::write(
+        root.join("sources.json"),
+        r#"{"titles":[{"register_id":5}]}"#,
+    )
+    .unwrap();
+    assert!(read_corpus(root.to_str().unwrap()).is_err());
     std::fs::write(root.join("sources.json"), r#"{"titles":[]}"#).unwrap();
     let bad_md = root.join("markdown");
     #[cfg(unix)]
@@ -395,4 +401,45 @@ fn read_all_reports_a_directory_it_cannot_read() {
     let dir = tempfile::tempdir().unwrap();
     let file = std::fs::File::open(dir.path()).unwrap();
     assert!(read_all(file, "d").is_err());
+}
+
+#[test]
+fn write_index_refuses_a_title_listed_twice() {
+    let title = || Title {
+        title: pyjson::loads_standard(r#"{"name": "Act"}"#).unwrap(),
+        rid: "C2004A00001".into(),
+        rows: Vec::new(),
+        markdown: String::new(),
+        sections_sha256: String::new(),
+        markdown_sha256: String::new(),
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("index.sqlite");
+    let error = write_index(
+        path.to_str().unwrap(),
+        &[title(), title()],
+        &Json::Object(Vec::new()),
+        b"",
+        &[],
+        &[],
+        None,
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("UNIQUE"), "{error}");
+    let mut twice = title();
+    let row =
+        |text: &str| pyjson::loads_standard(&format!(r#"{{"row_id": "r", "text": "{text}"}}"#));
+    twice.rows = vec![row("a").unwrap(), row("b").unwrap()];
+    let path = dir.path().join("rows.sqlite");
+    let error = write_index(
+        path.to_str().unwrap(),
+        &[twice],
+        &Json::Object(Vec::new()),
+        b"",
+        &[],
+        &[],
+        None,
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("UNIQUE"), "{error}");
 }
