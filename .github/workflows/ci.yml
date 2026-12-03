@@ -264,6 +264,14 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      # Type-check the release targets this job cannot build, so a platform-width
+      # mismatch (a stat field is 16, 32 or 64 bits by target) fails here and not on
+      # the tag. A no-op C compiler and archiver stand in for the cross toolchain
+      # because nothing is linked or run. Windows on arm64 is the one release target
+      # left unchecked.
+      - name: type-check the other Unix release targets
+        if: matrix.os == 'ubuntu-latest'
+        run: for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do rustup target add "$t" && env "CC_${t//-/_}=true" "AR_${t//-/_}=true" cargo check --locked --target "$t" --lib --bins --tests || exit 1; done
       - run: cargo test --locked
       # The Python-parity fixtures and the download, retry13 and quick tests that
       # fetch need the scripted responses; the default run covers the rest.

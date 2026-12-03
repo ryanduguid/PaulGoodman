@@ -670,12 +670,15 @@ fn fstat_fd(fd: std::os::fd::RawFd) -> std::io::Result<Stat> {
 }
 
 #[cfg(unix)]
+// `st_mode`, `st_dev` and `st_nlink` are 16 to 64 bits and signed or not by target, so
+// each cast is an identity on some targets only.
+#[allow(clippy::unnecessary_cast)]
 fn raw_stat(details: &libc::stat) -> Stat {
     Stat {
-        mode: details.st_mode,
-        dev: details.st_dev,
+        mode: details.st_mode as u32,
+        dev: details.st_dev as u64,
         ino: details.st_ino,
-        nlink: details.st_nlink,
+        nlink: details.st_nlink as u64,
         size: details.st_size as u64,
         reparse: false,
     }
