@@ -2525,6 +2525,30 @@ mod tests {
             Err(Exc::Recursion(_))
         ));
     }
+
+    #[test]
+    fn missing_members_responses_and_nul_paths_are_refused() {
+        let missing =
+            project_members(&Json::Object(Vec::new()), &["sha256"], "capture").unwrap_err();
+        assert!(
+            missing.to_string().contains("capture is missing sha256."),
+            "{missing}"
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let absent = dir.path().join("absent");
+        let unread = read_response(absent.to_str().unwrap()).unwrap_err();
+        assert!(
+            unread
+                .to_string()
+                .contains("retained response could not be read."),
+            "{unread}"
+        );
+        #[cfg(unix)]
+        assert_eq!(
+            cstring("a\0b").unwrap_err().raw_os_error(),
+            Some(libc::EINVAL)
+        );
+    }
 }
 
 #[cfg(test)]
