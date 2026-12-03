@@ -660,20 +660,19 @@ pub fn check_positions(data: &[u8]) -> Result<(), String> {
         return Ok(());
     };
     for convert_charrefs in [true, false] {
-        in_order(&parse(text, convert_charrefs))
-            .map_err(|error| format!("{error} (convert_charrefs {convert_charrefs})"))?;
+        in_order(&parse(text, convert_charrefs), convert_charrefs)?;
     }
     Ok(())
 }
 
 /// Each event's position is no earlier than the one before.
-fn in_order(events: &[Positioned]) -> Result<(), String> {
+fn in_order(events: &[Positioned], convert_charrefs: bool) -> Result<(), String> {
     for pair in events.windows(2) {
         let before = (pair[0].line, pair[0].offset);
         let after = (pair[1].line, pair[1].offset);
         if after < before {
             return Err(format!(
-                "{:?} at {after:?} follows {:?} at {before:?}",
+                "{:?} at {after:?} follows {:?} at {before:?} (convert_charrefs {convert_charrefs})",
                 pair[1].event, pair[0].event
             ));
         }
@@ -890,8 +889,11 @@ mod tests {
             offset,
         };
         assert_eq!(
-            in_order(&[at(2, 0), at(1, 5)]),
-            Err(r#"Data("x") at (1, 5) follows Data("x") at (2, 0)"#.to_string())
+            in_order(&[at(2, 0), at(1, 5)], false),
+            Err(
+                r#"Data("x") at (1, 5) follows Data("x") at (2, 0) (convert_charrefs false)"#
+                    .to_string()
+            )
         );
     }
 }

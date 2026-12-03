@@ -2078,6 +2078,17 @@ pub fn main_with(
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_request_url_that_does_not_split_is_refused() {
+        let error = check_request_url("https://[api.prod.legislation.gov.au/v1")
+            .err()
+            .unwrap();
+        assert_eq!(
+            capture_message(&error),
+            Some("Register request URL is invalid.")
+        );
+    }
+
     struct UncaughtHttp;
     impl Http for UncaughtHttp {
         fn get(

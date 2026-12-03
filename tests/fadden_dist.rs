@@ -4173,3 +4173,14 @@ fn a_rulings_row_split_only_by_a_form_feed_is_refused() {
     let error = publish_in_process(&f).unwrap_err();
     assert!(error.contains("Extra data"), "{error}");
 }
+
+#[test]
+fn a_distribution_without_excluded_titles_is_still_checked() {
+    let f = fixture();
+    let dist = publish(&f);
+    edit_json(&dist.join("sources.json"), |sources| {
+        sources.as_object_mut().unwrap().remove("excluded_titles");
+    });
+    let (_, out) = verify(&f);
+    assert!(out.contains("PASS"), "{out}");
+}

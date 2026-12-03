@@ -401,6 +401,12 @@ mod tests {
     const NUMBER: &str = "<w:r><w:rPr><w:rStyle w:val=\"CharSectno\"/></w:rPr><w:t>";
 
     #[test]
+    fn a_number_hyphen_outside_any_paragraph_numbers_nothing() {
+        let xml = body(&format!("{NUMBER}</w:t><w:noBreakHyphen/></w:r>"));
+        assert!(word_sections(&xml).unwrap().is_empty());
+    }
+
+    #[test]
     fn a_split_number_and_its_word_hyphen_join() {
         let xml = body(&format!(
             "<w:p><w:pPr><w:pStyle w:val=\"ActHead5\"/></w:pPr>\

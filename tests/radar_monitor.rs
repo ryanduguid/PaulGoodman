@@ -1462,6 +1462,10 @@ fn v2_observation_scope_and_evidence_rules() {
             "scope_id must be a non-empty string",
         ),
         (
+            |o| o["expected_register_ids"][0] = json!("   "),
+            "expected_register_ids item must be a non-empty string",
+        ),
+        (
             |o| o["observations"][1]["evidence_id"] = o["observations"][0]["evidence_id"].clone(),
             "duplicate evidence_id",
         ),

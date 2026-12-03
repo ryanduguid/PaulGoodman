@@ -372,10 +372,7 @@ fn decode(text: &str, reject_duplicates: bool) -> Result<Json, DecodeError> {
                             comma,
                         ));
                     }
-                    let next_key = read_key(&mut idx)?;
-                    if let Some(Frame::Object(_, key)) = stack.last_mut() {
-                        *key = next_key;
-                    }
+                    *key = read_key(&mut idx)?;
                     continue 'value;
                 }
             }
@@ -576,10 +573,11 @@ pub fn check_round_trip(data: &[u8]) -> Result<(), String> {
         let Ok(value) = decoded else {
             continue;
         };
+        // ensure_ascii: every code point written is ASCII.
         let once: String = crate::pyvalue::dumps_with(&value, None, true, false)
             .into_iter()
-            .map(|cp| char::from_u32(cp).ok_or("json.dumps wrote a lone surrogate"))
-            .collect::<Result<_, _>>()?;
+            .map(|cp| char::from_u32(cp).expect("ensure_ascii output"))
+            .collect();
         let again =
             loads_standard(&once).map_err(|e| format!("{once:?} does not decode: {e:?}"))?;
         let twice = crate::pyvalue::dumps_with(&again, None, true, false);

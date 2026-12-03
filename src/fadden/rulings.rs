@@ -1009,6 +1009,16 @@ pub fn main(argv: &[String], run_state: &mut Run) -> Result<i32, Exit> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_final_url_that_does_not_split_is_refused() {
+        let response = http::Response {
+            url: "https://[www.ato.gov.au/law".into(),
+            content_type: "text/html".into(),
+            body: Vec::new(),
+        };
+        assert!(verify("TXR/TR20991/NAT/ATO/00001", response).is_err());
+    }
+
     struct UncaughtHttp;
     impl Http for UncaughtHttp {
         fn get(

@@ -166,9 +166,8 @@ fn earlier_titles(path: &str) -> Result<Option<Vec<(Json, bool)>>, String> {
     for row in &rows {
         let id = getitem(row, "id").map_err(|e| e.to_string())?;
         set_key(id).map_err(|e| e.to_string())?;
-        let principal = get(row, "isPrincipal")
-            .map_err(|e| e.to_string())?
-            .is_some_and(Json::truthy);
+        // `getitem` has found an `id`, so the row is a dict.
+        let principal = row.get("isPrincipal").is_some_and(Json::truthy);
         titles.push((id.clone(), principal));
     }
     Ok(Some(titles))

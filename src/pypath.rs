@@ -470,11 +470,16 @@ pub fn realpath(path: &str) -> Result<String, crate::pyos::OsError> {
 #[cfg(not(windows))]
 pub fn realpath(filename: &str) -> Result<String, crate::pyos::OsError> {
     use std::collections::HashMap;
-    let mut rest: Vec<Option<String>> = filename
+    /// A name still to resolve, or the end of the link whose target precedes it.
+    enum Part {
+        Name(String),
+        LinkEnd(String),
+    }
+    let mut rest: Vec<Part> = filename
         .trim_end_matches('/')
         .split('/')
         .rev()
-        .map(|s| Some(s.to_string()))
+        .map(|s| Part::Name(s.to_string()))
         .collect();
     let mut part_count = rest.len();
     let mut path = if filename.starts_with('/') {
@@ -488,11 +493,12 @@ pub fn realpath(filename: &str) -> Result<String, crate::pyos::OsError> {
     let mut seen: HashMap<String, Option<String>> = HashMap::new();
     while part_count > 0 {
         let Some(entry) = rest.pop() else { break };
-        let Some(name) = entry else {
-            if let Some(Some(link)) = rest.pop() {
+        let name = match entry {
+            Part::Name(name) => name,
+            Part::LinkEnd(link) => {
                 seen.insert(link, Some(path.clone()));
+                continue;
             }
-            continue;
         };
         part_count -= 1;
         if name.is_empty() || name == "." {
@@ -534,11 +540,10 @@ pub fn realpath(filename: &str) -> Result<String, crate::pyos::OsError> {
             path = "/".into();
         }
         seen.insert(newpath.clone(), None);
-        rest.push(Some(newpath));
-        rest.push(None);
+        rest.push(Part::LinkEnd(newpath));
         let parts: Vec<&str> = target.split('/').collect();
         part_count += parts.len();
-        rest.extend(parts.into_iter().rev().map(|s| Some(s.to_string())));
+        rest.extend(parts.into_iter().rev().map(|s| Part::Name(s.to_string())));
     }
     Ok(path)
 }
@@ -622,6 +627,9 @@ mod tests {
         symlink(&target, &link).unwrap();
         // Second visit to `lnk` hits the resolved symlink cache.
         assert_eq!(realpath(&format!("{link}/../lnk")).unwrap(), target);
+        let relative = format!("{root}/rel");
+        symlink("real", &relative).unwrap();
+        assert_eq!(realpath(&relative).unwrap(), target);
         // Symlink loop hits the in-progress cycle entry in `seen`.
         let a = format!("{root}/a");
         let b = format!("{root}/b");

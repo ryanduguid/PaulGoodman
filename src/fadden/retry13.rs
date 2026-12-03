@@ -328,6 +328,7 @@ mod tests {
         assert!(id_text(&Json::Int(1.into())).is_err());
         let manifest = vec![Json::obj([("id", Json::Int(1.into()))])];
         assert!(retryable(&manifest, &HashMap::new()).unwrap().is_empty());
+        assert_eq!(merge_patches(&mut [], &[Json::obj([])]), 0);
 
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("m.json");

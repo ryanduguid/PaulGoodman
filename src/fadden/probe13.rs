@@ -60,20 +60,20 @@ pub fn run(http: &mut dyn Http, scratch: &str, run: &mut Run) -> Result<(), Exc>
             )));
         };
         let versions = version_rows(&response, &rid)?;
+        // retry13 ends the fallback's window where the current version starts,
+        // so a version starting after it is no fallback: it is not in force yet.
+        let mut current_start = None;
         for version in &versions {
-            version_date(version.get("start"))?;
+            let start = version_date(version.get("start"))?;
             compilation_id(version)?;
+            if current_start.is_none() && truthy(version.get("isCurrent")) {
+                current_start = Some(start);
+            }
         }
         let current: Vec<&Json> = versions
             .iter()
             .filter(|v| truthy(v.get("isCurrent")))
             .collect();
-        // retry13 ends the fallback's window where the current version starts,
-        // so a version starting after it is no fallback: it is not in force yet.
-        let current_start = current
-            .first()
-            .map(|c| version_date(c.get("start")))
-            .transpose()?;
         let with_document: Vec<&Json> = versions
             .iter()
             .filter(|v| truthy(v.get("registerId")))

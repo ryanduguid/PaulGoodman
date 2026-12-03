@@ -1660,6 +1660,15 @@ pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_listed_markdown_title_without_a_name_is_refused() {
+        let markdown = Json::Array(vec![Json::obj([("markdown", Json::Bool(true))])]);
+        let error = assemble(&Json::Array(vec![]), &markdown, ".")
+            .err()
+            .unwrap();
+        assert!(matches!(error, Exc::Key(_)), "{error}");
+    }
+
     fn int_json(text: &str) -> Json {
         Json::Int(text.parse().unwrap())
     }

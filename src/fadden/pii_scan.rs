@@ -264,10 +264,8 @@ fn second_scan(run: &mut Run) -> Result<i32, Exc> {
     let flagged = load(&pypath::join(&scratch, "pii_flagged.json"))?;
     let mut known: Vec<Key> = Vec::new();
     for item in iterate(&flagged)? {
-        let key = dict_key(getitem(&item, "register_id")?, "set element")?;
-        if !known.contains(&key) {
-            known.push(key);
-        }
+        // Only asked `contains`, so a repeated id needs no set.
+        known.push(dict_key(getitem(&item, "register_id")?, "set element")?);
     }
     let approved =
         pii::load_contact_allowlist(&pypath::join(&scratch, "pii_contact_allowlist.json"))?;

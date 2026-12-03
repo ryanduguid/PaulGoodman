@@ -191,6 +191,12 @@ impl Lines {
 mod tests {
     use super::*;
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_read_that_fails_after_opening_is_an_os_error() {
+        assert!(matches!(read_text("/proc/self/mem"), Err(ReadError::Os(_))));
+    }
+
     fn err_text(error: ReadError) -> String {
         match error {
             ReadError::Decode(m) => m,

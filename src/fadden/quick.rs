@@ -566,4 +566,14 @@ mod tests {
         );
         assert!(rr.run_inprocess("probe13", &d, &[]).is_err());
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn stage_output_that_is_not_utf8_is_refused() {
+        let mut run = Run::default();
+        let error = run_subprocess("printf", ".", &[r"\377"], true, &mut run)
+            .err()
+            .unwrap();
+        assert_eq!(error.to_string(), "stage output is not valid UTF-8");
+    }
 }

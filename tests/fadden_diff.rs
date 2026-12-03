@@ -510,3 +510,12 @@ fn copies_differing_in_one_field_are_refused() {
         );
     }
 }
+
+#[test]
+fn a_corpus_without_dated_compilations_holds_only_the_current_one() {
+    let (_dir, root) = corpus();
+    std::fs::remove_dir_all(root.join("compilations")).unwrap();
+    let (code, _, err) = run(&root, &[RID, "1", "2025-07-01", "2026-07-01"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("in force on 2025-07-01"), "{err}");
+}

@@ -632,6 +632,19 @@ mod tests {
     }
 
     #[test]
+    fn the_final_collapse_merges_a_shorter_middle_pair_first() {
+        // Natural runs of 136, 32, 48 and 40 leave three pending runs, the
+        // first shorter than the last.
+        let mut v: Vec<i64> = Vec::new();
+        for (start, len) in [(4000, 136), (3000, 32), (2000, 48), (1000, 40)] {
+            v.extend(start..start + len);
+        }
+        let mut want = v.clone();
+        want.sort();
+        assert_eq!(sorted(v), want);
+    }
+
+    #[test]
     fn sorts_like_a_stable_sort_at_every_size() {
         let mut seed = 0x2545_f491_4f6c_dd1du64;
         for len in (0..300).chain([1000, 4096]) {
