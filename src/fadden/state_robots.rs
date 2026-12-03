@@ -51,9 +51,8 @@ fn groups(text: &str) -> Vec<Group> {
                 });
                 open = true;
             }
-            if let Some(group) = groups.last_mut() {
-                group.agents.push(value.to_ascii_lowercase());
-            }
+            let top = groups.len() - 1;
+            groups[top].agents.push(value.to_ascii_lowercase());
             continue;
         }
         open = false;

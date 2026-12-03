@@ -551,9 +551,8 @@ impl<E, F: FnMut(usize, usize) -> Result<bool, E>> Sorter<'_, F> {
         while self.pending.len() > 1 && self.pending[self.pending.len() - 2].power > power {
             self.merge_at(self.pending.len() - 2)?;
         }
-        if let Some(last) = self.pending.last_mut() {
-            last.power = power;
-        }
+        let top = self.pending.len() - 1;
+        self.pending[top].power = power;
         Ok(())
     }
 

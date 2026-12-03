@@ -224,6 +224,11 @@ fn robots_rules_follow_the_longest_match_and_the_agents_own_group() {
     assert!(named.allows("/view/whole/xml/inforce/current/x"));
     assert!(!named.allows("/secret/x"));
     assert!(Robots::parse("").allows("/anything"));
+    // 2 agent lines share a group, and a shorter later match does not win.
+    let shared =
+        Robots::parse("User-agent: a\nUser-agent: *\nDisallow: /view/pdf/\nAllow: /view/\n");
+    assert!(!shared.allows("/view/pdf/x"));
+    assert!(shared.allows("/view/x"));
 }
 
 #[test]
