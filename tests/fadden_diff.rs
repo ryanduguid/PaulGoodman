@@ -519,3 +519,199 @@ fn a_corpus_without_dated_compilations_holds_only_the_current_one() {
     assert_eq!(code, 1);
     assert!(err.contains("in force on 2025-07-01"), "{err}");
 }
+
+fn run_title(root: &Path, args: &[&str]) -> (i32, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_fadden"))
+        .arg("diff_title")
+        .arg(root)
+        .args(args)
+        .output()
+        .unwrap();
+    let text = |x: &[u8]| String::from_utf8_lossy(x).replace("\r\n", "\n");
+    (
+        out.status.code().unwrap(),
+        text(&out.stdout),
+        text(&out.stderr),
+    )
+}
+
+/// A root whose current compilation adds a section, with a container and one without a
+/// label, drops one, changes a heading only and a text only, and leaves one alone.
+fn title_corpus() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("corpus");
+    let mut unlabelled = row(&CURRENT, 5, "x", "Preamble", "words");
+    unlabelled["section"] = Value::Null;
+    let mut contained = row(&CURRENT, 6, "7", "Penalty", "A fine.");
+    contained["container"] = json!("Part 2");
+    write_rows(
+        &root,
+        &[
+            row(&CURRENT, 1, "1", "Short title", "Same."),
+            row(&CURRENT, 2, "2", "Renamed", "Words."),
+            row(&CURRENT, 3, "3", "Kept", "New words."),
+            unlabelled,
+            contained,
+        ],
+    );
+    write_rows(
+        &root.join("compilations").join("2025-07-01"),
+        &[
+            row(&EARLIER, 1, "1", "Short title", "Same."),
+            row(&EARLIER, 2, "2", "Old name", "Words."),
+            row(&EARLIER, 3, "3", "Kept", "Old words."),
+            row(&EARLIER, 4, "9-9", "Repealed", "Gone."),
+        ],
+    );
+    (dir, root)
+}
+
+#[test]
+fn a_title_diff_lists_sections_added_removed_and_changed_without_their_text() {
+    let (_dir, root) = title_corpus();
+    let (code, out, err) = run_title(&root, &[RID, "2025-07-01", "2026-11-18"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    let expected = format!(
+        "{RID} sections\n\
+         \x20 2025-07-01: compilation 65 in force from 2025-03-28 until 2026-07-01\n\
+         \x20 2026-11-18: compilation 70 in force from 2026-07-01, retrieved 2026-11-18\n\
+         \x20 + (no section label)  Preamble\n\
+         \x20 + s 7  Penalty [in Part 2]\n\
+         \x20 - s 9-9  Repealed\n\
+         \x20 ~ s 2  Renamed (heading)\n\
+         \x20 ~ s 3  Kept (text)\n\
+         2 added, 1 removed, 2 changed.\n{CAVEAT}"
+    );
+    assert_eq!(out, expected);
+}
+
+#[test]
+fn a_title_in_one_compilation_says_so_and_lists_nothing() {
+    let (_dir, root) = corpus();
+    let (code, out, _) = run_title(&root, &[RID, "2025-04-01", "2025-05-01"]);
+    assert_eq!(code, 0);
+    assert!(out.contains(&format!("Both dates fall in one compilation; this corpus holds no other between them, so it shows no change. It holds compilations {HELD}.\n")));
+    assert!(!out.contains("added,"));
+    let (code, out, _) = run_title(&root, &[RID, "2025-04-01", "2025-05-01", "--json"]);
+    assert_eq!(code, 0);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(report["same_compilation"], true);
+    for list in ["added", "removed", "changed"] {
+        assert_eq!(report[list], json!([]));
+    }
+}
+
+#[test]
+fn a_section_only_the_later_compilation_holds_is_added() {
+    let (_dir, root) = corpus();
+    let (code, out, _) = run_title(&root, &[RID, "2024-01-01", "2025-07-01"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("  + s 3-1  Rate\n1 added, 0 removed, 0 changed.\n"));
+}
+
+#[test]
+fn title_json_names_each_side_the_held_windows_and_the_three_lists() {
+    let (_dir, root) = title_corpus();
+    let (code, out, _) = run_title(&root, &[RID, "2025-07-01", "2026-11-18", "--json"]);
+    assert_eq!(code, 0);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    let keys: Vec<&String> = report.as_object().unwrap().keys().collect();
+    assert_eq!(
+        keys,
+        [
+            "register_id",
+            "from",
+            "to",
+            "same_compilation",
+            "held",
+            "added",
+            "removed",
+            "changed"
+        ]
+    );
+    assert_eq!(
+        report["from"],
+        json!({"date": "2025-07-01", "compilation_number": "65", "compilation_date": "2025-03-28",
+               "superseded_from": "2026-07-01"})
+    );
+    assert_eq!(report["to"]["superseded_from"], Value::Null);
+    assert_eq!(report["same_compilation"], false);
+    assert_eq!(report["held"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        report["removed"],
+        json!([{"container": null, "section": "9-9", "heading": "Repealed"}])
+    );
+    assert_eq!(
+        report["changed"][1],
+        json!({"container": null, "section": "3", "heading": "Kept", "change": "text"})
+    );
+    assert_eq!(report["added"][1]["container"], "Part 2");
+}
+
+#[test]
+fn title_requests_are_refused_as_diff_refuses_them() {
+    let (_dir, root) = corpus();
+    for (args, message) in [
+        (
+            vec![RID, "2025-7-1", "2026-07-01"],
+            "dates must be YYYY-MM-DD, not 2025-7-1".to_string(),
+        ),
+        (
+            vec![RID, "2026-07-01", "2026-07-01"],
+            "FROM_DATE must be before TO_DATE".to_string(),
+        ),
+        (
+            vec!["C2099", "2025-07-01", "2026-07-01"],
+            "invalid Federal Register identifier".to_string(),
+        ),
+        (
+            vec!["C2099A00002", "2025-07-01", "2026-07-01"],
+            "C2099A00002 is not in this corpus".to_string(),
+        ),
+        (
+            vec![RID, "2022-01-01", "2026-07-01"],
+            format!(
+                "this corpus holds no compilation of {RID} in force on 2022-01-01; it holds compilations {HELD}"
+            ),
+        ),
+        (
+            vec![RID, "2025-07-01", "2027-01-01"],
+            format!(
+                "this corpus holds no compilation of {RID} in force on 2027-01-01; it holds compilations {HELD}"
+            ),
+        ),
+    ] {
+        let (code, out, err) = run_title(&root, &args);
+        assert_eq!((code, out.as_str()), (1, ""), "{args:?}");
+        assert_eq!(err, format!("error: {message}\n"));
+    }
+}
+
+#[test]
+fn a_title_with_overlapping_windows_is_refused_and_help_names_the_arguments() {
+    let (_dir, root) = corpus();
+    let overlapping = Window {
+        start: "2025-01-01",
+        end: Some("2025-06-01"),
+        number: "64",
+    };
+    write_rows(
+        &root.join("compilations").join("2025-02-01"),
+        &[row(&overlapping, 1, "1", "Short title", "x")],
+    );
+    let (code, _, err) = run_title(&root, &[RID, "2025-07-01", "2026-07-01"]);
+    assert_eq!(code, 1);
+    assert!(err.contains("overlap"), "{err}");
+    let (code, out, _) = run_title(&root, &["-h"]);
+    assert_eq!(code, 0);
+    for word in [
+        "corpus_root",
+        "register_id",
+        "from_date",
+        "to_date",
+        "--json",
+    ] {
+        assert!(out.contains(word), "{word}");
+    }
+    assert!(!out.contains("section "));
+}

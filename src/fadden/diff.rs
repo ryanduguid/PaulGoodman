@@ -3,6 +3,9 @@
 
 //! `fadden diff ROOT REGISTER_ID SECTION FROM_DATE TO_DATE`: which compilation of a
 //! title is in force on each of 2 dates, and a line diff of one section between them.
+//! `fadden diff_title ROOT REGISTER_ID FROM_DATE TO_DATE` names the same 2 compilations
+//! and lists the sections added, removed and changed between them, as `compare_builds`
+//! decides them (text or heading differs), without their text.
 //!
 //! Reads the root's `markdown/<id>/sections.jsonl` and each
 //! `compilations/<date>/markdown/<id>/sections.jsonl` that `quick --in-force-on` or
@@ -13,7 +16,7 @@
 //! derived reading view, not the authorised text, and is no finding about an
 //! amendment's legal effect.
 use super::as_at::is_date;
-use super::compare_builds::load_rows;
+use super::compare_builds::{compare_title, load_rows};
 use super::compilations::{FOLDER, names, overlaps};
 use super::corpus_paths::{child, register_id_str};
 use super::{Exc, Run};
@@ -144,6 +147,9 @@ fn held(root: &str, rid: &str) -> Result<Vec<Compilation>, Exc> {
     if let Some(problem) = overlaps(rid, windows).into_iter().next() {
         return Err(Exc::value(problem));
     }
+    if found.is_empty() {
+        return Err(Exc::value(format!("{rid} is not in this corpus")));
+    }
     found.sort_by(|a, b| a.start.cmp(&b.start));
     Ok(found)
 }
@@ -231,7 +237,8 @@ struct Request {
     json: bool,
 }
 
-fn request(args: &crate::argparse::Namespace) -> Result<Request, Exc> {
+/// The validated `from_date` and `to_date`, the earlier first.
+fn dates(args: &crate::argparse::Namespace) -> Result<[String; 2], Exc> {
     let arg = |name: &str| args.str(name).unwrap_or_default();
     let dates = [arg("from_date"), arg("to_date")];
     for date in &dates {
@@ -242,11 +249,16 @@ fn request(args: &crate::argparse::Namespace) -> Result<Request, Exc> {
     if dates[0] >= dates[1] {
         return Err(Exc::value("FROM_DATE must be before TO_DATE"));
     }
+    Ok(dates)
+}
+
+fn request(args: &crate::argparse::Namespace) -> Result<Request, Exc> {
+    let arg = |name: &str| args.str(name).unwrap_or_default();
     Ok(Request {
         root: arg("corpus_root"),
         rid: register_id_str(&arg("register_id"))?,
         label: arg("section"),
-        dates,
+        dates: dates(args)?,
         json: args.flag("json"),
     })
 }
@@ -264,7 +276,13 @@ fn in_force<'a>(held: &'a [Compilation], rid: &str, on: &str) -> Result<&'a Comp
 
 pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
     let args = parser().parse(argv)?;
-    match diff(&args, run) {
+    let result = diff(&args, run);
+    finish(run, result)
+}
+
+/// The exit status for a stage's result: a refusal prints its reason and exits 1.
+fn finish(run: &mut Run, result: Result<(), Exc>) -> Result<i32, Exit> {
+    match result {
         Ok(()) => Ok(0),
         Err(error @ (Exc::Os(_) | Exc::Value { .. })) => {
             run.eprint(&format!("error: {error}"));
@@ -277,9 +295,6 @@ pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
 fn diff(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
     let request = request(args)?;
     let held = held(&request.root, &request.rid)?;
-    if held.is_empty() {
-        return Err(Exc::value(format!("{} is not in this corpus", request.rid)));
-    }
     let found = find(&request, &held)?;
     let [old, new] = found.rows.map(lines);
     let ops = if found.same() {
@@ -329,23 +344,49 @@ fn find<'a>(request: &'a Request, held: &'a [Compilation]) -> Result<Found<'a>, 
     })
 }
 
+/// The JSON fields naming `compilation`, the one in force on `date`.
+fn side_fields(date: &str, compilation: &Compilation) -> Vec<(&'static str, Json)> {
+    vec![
+        ("date", Json::str(date)),
+        ("compilation_number", compilation.number.clone()),
+        ("compilation_date", Json::str(&compilation.start)),
+        (
+            "superseded_from",
+            compilation.end.as_deref().map_or(Json::Null, Json::str),
+        ),
+    ]
+}
+
+/// The text line naming `compilation`, the one in force on `date`.
+fn side_line(date: &str, compilation: &Compilation) -> String {
+    format!(
+        "  {date}: compilation {} in force {}",
+        py_str(&compilation.number),
+        compilation.span()
+    )
+}
+
+/// What to say when both dates fall in one compilation.
+fn same_notice(held: &[Compilation]) -> String {
+    let spans: Vec<String> = held.iter().map(Compilation::span).collect();
+    format!(
+        "Both dates fall in one compilation; this corpus holds no other between them, so it shows no change. It holds compilations {}.",
+        spans.join("; ")
+    )
+}
+
+const CAVEAT: &str = "This compares the derived reading view; read both compilations on the \
+                      Register before relying on a change.";
+
 fn print_json(run: &mut Run, found: &Found<'_>, ops: &[(char, &[u32])]) -> Result<(), Exc> {
     let side = |i: usize| {
-        let compilation = found.sides[i];
-        obj(vec![
-            ("date", Json::str(&found.request.dates[i])),
-            ("compilation_number", compilation.number.clone()),
-            ("compilation_date", Json::str(&compilation.start)),
-            (
-                "superseded_from",
-                compilation.end.as_deref().map_or(Json::Null, Json::str),
-            ),
-            (
-                "row_id",
-                found.rows[i].map_or(Json::Null, |row| row.at("row_id").clone()),
-            ),
-            ("heading", found.headings[i].clone()),
-        ])
+        let mut fields = side_fields(&found.request.dates[i], found.sides[i]);
+        fields.push((
+            "row_id",
+            found.rows[i].map_or(Json::Null, |row| row.at("row_id").clone()),
+        ));
+        fields.push(("heading", found.headings[i].clone()));
+        obj(fields)
     };
     let lines = ops
         .iter()
@@ -384,18 +425,12 @@ fn print_text(run: &mut Run, found: &Found<'_>, ops: &[(char, &[u32])]) -> Resul
             None => format!("which does not hold s {label}"),
         };
         run.print(&format!(
-            "  {}: compilation {} in force {}, {row}",
-            found.request.dates[i],
-            py_str(&compilation.number),
-            compilation.span()
+            "{}, {row}",
+            side_line(&found.request.dates[i], compilation)
         ));
     }
     if found.same() {
-        let spans: Vec<String> = found.held.iter().map(Compilation::span).collect();
-        run.print(&format!(
-            "Both dates fall in one compilation; this corpus holds no other between them, so it shows no change. It holds compilations {}.",
-            spans.join("; ")
-        ));
+        run.print(&same_notice(found.held));
     } else {
         if found.headings[0] != found.headings[1] {
             for (mark, heading) in ['-', '+'].into_iter().zip(&found.headings) {
@@ -410,10 +445,7 @@ fn print_text(run: &mut Run, found: &Found<'_>, ops: &[(char, &[u32])]) -> Resul
             count('+')
         ));
     }
-    run.print(
-        "This compares the derived reading view; read both compilations on the Register \
-         before relying on a change.",
-    );
+    run.print(CAVEAT);
     Ok(())
 }
 
@@ -438,4 +470,100 @@ fn print_ops(run: &mut Run, ops: &[(char, &[u32])]) -> Result<(), Exc> {
         run.print("  ...");
     }
     Ok(())
+}
+
+fn title_parser() -> Parser {
+    Parser::new("python -m fadden diff_title")
+        .description(
+            "Show which held compilation of a title is in force on each of 2 dates, and the \
+             sections added, removed and changed between them.",
+        )
+        .arg(Action::positional("corpus_root").help("corpus root built by quick or dist"))
+        .arg(Action::positional("register_id").help("the title's Register id"))
+        .arg(Action::positional("from_date").help("earlier date, YYYY-MM-DD"))
+        .arg(Action::positional("to_date").help("later date, YYYY-MM-DD"))
+        .arg(Action::flag("--json").help("print one JSON object"))
+}
+
+pub fn title_main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
+    let args = title_parser().parse(argv)?;
+    let result = title(&args, run);
+    finish(run, result)
+}
+
+/// The items of the report's `name` list.
+fn items(report: &Json, name: &str) -> Vec<Json> {
+    let Json::Array(items) = report.at(name).clone() else {
+        unreachable!()
+    };
+    items
+}
+
+fn title(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
+    let dates = dates(args)?;
+    let rid = register_id_str(&args.str("register_id").unwrap_or_default())?;
+    let held = held(&args.str("corpus_root").unwrap_or_default(), &rid)?;
+    let sides = [
+        in_force(&held, &rid, &dates[0])?,
+        in_force(&held, &rid, &dates[1])?,
+    ];
+    // One compilation on both dates compares with itself: nothing is added, removed or changed.
+    let report = compare_title(&sides[0].rows, &sides[1].rows)?;
+    let same = std::ptr::eq(sides[0], sides[1]);
+    if args.flag("json") {
+        let mut pairs = vec![("register_id", Json::str(&rid))];
+        for (name, i) in [("from", 0), ("to", 1)] {
+            pairs.push((name, obj(side_fields(&dates[i], sides[i]))));
+        }
+        pairs.push(("same_compilation", Json::Bool(same)));
+        pairs.push((
+            "held",
+            Json::Array(held.iter().map(Compilation::listing).collect()),
+        ));
+        for name in ["added", "removed", "changed"] {
+            pairs.push((name, report.at(name).clone()));
+        }
+        return run.print_points(&dumps_line(&obj(pairs), false));
+    }
+    run.print(&format!("{rid} sections"));
+    for i in 0..2 {
+        run.print(&side_line(&dates[i], sides[i]));
+    }
+    if same {
+        run.print(&same_notice(&held));
+    } else {
+        for (name, mark) in [("added", '+'), ("removed", '-'), ("changed", '~')] {
+            for item in items(&report, name) {
+                run.print(&place_line(mark, &item));
+            }
+        }
+        let count = |name: &str| items(&report, name).len();
+        run.print(&format!(
+            "{} added, {} removed, {} changed.",
+            count("added"),
+            count("removed"),
+            count("changed")
+        ));
+    }
+    run.print(CAVEAT);
+    Ok(())
+}
+
+/// One listed section: its mark, label and heading, then its container and, for a
+/// changed one, what changed.
+fn place_line(mark: char, item: &Json) -> String {
+    let section = item.at("section");
+    let label = if section.truthy() {
+        format!("s {}", py_str(section))
+    } else {
+        "(no section label)".to_string()
+    };
+    let mut line = format!("  {mark} {label}  {}", py_str(item.at("heading")));
+    if item.at("container").truthy() {
+        line.push_str(&format!(" [in {}]", py_str(item.at("container"))));
+    }
+    if let Some(change) = item.get("change").and_then(Json::as_str) {
+        line.push_str(&format!(" ({change})"));
+    }
+    line
 }
