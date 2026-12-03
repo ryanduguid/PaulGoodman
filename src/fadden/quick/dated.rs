@@ -296,6 +296,11 @@ mod tests {
             ("current_version_start", Json::Int(1.into())),
         ])];
         assert!(check_windows(&bad_end).is_err());
+        let one = || Json::Int(1.into());
+        assert!(check_windows(&[Json::obj([("id", one())])]).is_err());
+        let bad_start = Json::obj([("id", Json::str("A")), ("versionStart", one())]);
+        assert!(check_windows(&[bad_start]).is_err());
+        assert!(text_field(&Json::obj([("id", one())]), "id").is_err());
         let dir = tempfile::tempdir().unwrap();
         let scratch = dir.path().to_string_lossy().into_owned();
         std::fs::write(dir.path().join("dated_resolution.json"), "{}").unwrap();

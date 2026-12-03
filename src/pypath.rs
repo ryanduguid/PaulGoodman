@@ -273,9 +273,8 @@ impl PyPath {
             return Err(format!("{} has an empty name", self.repr()));
         }
         let mut out = self.clone();
-        if let Some(last) = out.tail.last_mut() {
-            *last = format!("{stem}{suffix}");
-        }
+        out.tail.pop();
+        out.tail.push(format!("{stem}{suffix}"));
         Ok(out)
     }
 
@@ -612,6 +611,7 @@ mod tests {
         assert_eq!(join("a", "/b"), "/b");
         assert_eq!(join("a/", "b"), "a/b");
         assert_eq!(normpath("a/b/../c"), "a/c");
+        assert_eq!(normpath("/../a"), "/a");
         assert_eq!(normpath("//a/b"), "//a/b");
         assert_eq!(realpath("/..").unwrap(), "/");
         let dir = tempfile::tempdir().unwrap();
