@@ -16,12 +16,13 @@ use crate::argparse::Exit;
 /// `capture_register` and `export_live_evidence_bundles` are here for
 /// verification only: `python -m fadden` still runs their Python stages,
 /// which the publication workflow uses.
-pub const STAGES: [&str; 26] = [
+pub const STAGES: [&str; 27] = [
     "as_at",
     "authorities",
     "capture_register",
     "compare_builds",
     "diff",
+    "diff_title",
     "discover",
     "dist",
     "dist_verify",
@@ -45,7 +46,7 @@ pub const STAGES: [&str; 26] = [
     "witness",
 ];
 
-const USAGE: &str = "usage: fadden {as_at,authorities,capture_register,compare_builds,diff,discover,dist,dist_verify,download,export_live_evidence_bundles,export_monitor_contract,export_publication_bundles,extract,finalize,pii_scan,pii_scan2,probe13,quick,rates,retry13,rulings,rulings_targets,search,state,versions,witness} [arguments ...]\n";
+const USAGE: &str = "usage: fadden {as_at,authorities,capture_register,compare_builds,diff,diff_title,discover,dist,dist_verify,download,export_live_evidence_bundles,export_monitor_contract,export_publication_bundles,extract,finalize,pii_scan,pii_scan2,probe13,quick,rates,retry13,rulings,rulings_targets,search,state,versions,witness} [arguments ...]\n";
 
 /// Text-mode output: newlines become the platform's line separator.
 #[cfg(windows)]
@@ -77,6 +78,7 @@ pub fn main(argv: &[String]) -> i32 {
         }
         Some((stage, rest)) if stage == "compare_builds" => compare_builds::main(rest, &mut run),
         Some((stage, rest)) if stage == "diff" => diff::main(rest, &mut run),
+        Some((stage, rest)) if stage == "diff_title" => diff::title_main(rest, &mut run),
         Some((stage, rest)) if stage == "download" => download::main(rest, &mut run),
         Some((stage, rest)) if stage == "quick" => quick::main(rest, &mut run),
         Some((stage, rest)) if stage == "rates" => rates::main(rest, &mut run),

@@ -139,6 +139,7 @@ class FaddenCliTests(unittest.TestCase):
                 "as_at",
                 "compare_builds",
                 "diff",
+                "diff_title",
                 "search",
                 "authorities",
                 "witness",
