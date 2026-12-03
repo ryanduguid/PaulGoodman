@@ -2570,7 +2570,8 @@ mod tests {
         assert_eq!(report_export(Err(Exc::Os(os())), &mut r), 1);
         assert_eq!(report_export(Err(Exc::Runtime("boom".into())), &mut r), 1);
         let dir = tempfile::tempdir().unwrap();
-        let cap = dir.path().join("deep_cap");
+        let root = dir.path().canonicalize().unwrap();
+        let cap = root.join("deep_cap");
         std::fs::create_dir_all(cap.join("evidence")).unwrap();
         std::fs::write(
             cap.join("monitor-baseline.json"),
@@ -2580,10 +2581,7 @@ mod tests {
         std::fs::write(cap.join("register-capture.json"), "{}\n").unwrap();
         std::fs::write(cap.join("register-observation.json"), "{}\n").unwrap();
         assert!(matches!(
-            export_live_evidence_bundles(
-                cap.to_str().unwrap(),
-                dir.path().join("out").to_str().unwrap()
-            ),
+            export_live_evidence_bundles(cap.to_str().unwrap(), root.join("out").to_str().unwrap()),
             Err(Exc::Recursion(_))
         ));
     }

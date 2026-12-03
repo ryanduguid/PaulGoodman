@@ -267,8 +267,7 @@ jobs:
       # Type-check the release targets this job cannot build, so a platform-width
       # mismatch (a stat field is 16, 32 or 64 bits by target) fails here and not on
       # the tag. A no-op C compiler and archiver stand in for the cross toolchain
-      # because nothing is linked or run. Windows on arm64 is the one release target
-      # left unchecked.
+      # because nothing is linked or run. The release-targets job runs the tests.
       - name: type-check the other Unix release targets
         if: matrix.os == 'ubuntu-latest'
         run: for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do rustup target add "$t" && env "CC_${t//-/_}=true" "AR_${t//-/_}=true" cargo check --locked --target "$t" --lib --bins --tests || exit 1; done
@@ -312,6 +311,45 @@ jobs:
         run: cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
       - if: matrix.os == 'ubuntu-latest'
         run: cargo deny --locked check licenses sources
+
+  # The release workflow tests each target natively on its own runner with
+  # `cargo test --locked --target <target>`. Run the same command here, so a
+  # platform-only test fault fails the pull request and not the tag.
+  release-targets:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-24.04
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+          - target: aarch64-apple-darwin
+            os: macos-15
+          - target: x86_64-pc-windows-msvc
+            os: windows-2025
+            rustflags: -C target-feature=+crt-static
+          - target: aarch64-pc-windows-msvc
+            os: windows-11-arm
+            rustflags: -C target-feature=+crt-static
+    timeout-minutes: 45
+    runs-on: ${{ matrix.os }}
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install musl-tools
+        if: endsWith(matrix.target, '-linux-musl')
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
+      - run: rustup toolchain install
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo test --locked --target ${{ matrix.target }} --no-fail-fast
 
   # Line coverage of the Rust crate from the same two test runs the rust job
   # makes, so Codecov measures the radar and fadden binaries beside the Python.
@@ -382,7 +420,7 @@ jobs:
     # unless every job it needs succeeded, when a job in this file is missing
     # from needs, or when a pull request removes a job without adding a
     # "# removed-jobs: <job>" comment to this file.
-    needs: [test, coverage-merged, package, lint, rust, rust-coverage]
+    needs: [test, coverage-merged, package, lint, rust, release-targets, rust-coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

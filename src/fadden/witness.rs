@@ -510,7 +510,8 @@ mod tests {
         assert_eq!(error.to_string(), "p: a Word row has no volumeNumber");
     }
 
-    #[cfg(unix)]
+    // APFS refuses a file name that is not valid Unicode, so the case cannot be built there.
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn a_volume_name_that_is_not_unicode_is_refused() {
         use std::os::unix::ffi::OsStrExt;
