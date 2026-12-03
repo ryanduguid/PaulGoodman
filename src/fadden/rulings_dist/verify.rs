@@ -147,7 +147,12 @@ fn verify_run(directory: &str, name: &str, run: &Json, found: &mut Findings) -> 
     let files = verify_files(directory, name, run, found)?;
     if let Err(error) = check_rulings_run(directory) {
         // Coverage is read from a run that agrees with its manifest;
-        // check_rulings_run fails with Exc::Value on invalid run data.
+        // check_rulings_run fails with Exc::Value on invalid run data, and on
+        // Windows also with realpath's OSError, which stops the run.
+        #[cfg(windows)]
+        if !matches!(error, Exc::Value { .. }) {
+            return Err(error);
+        }
         found.runs.push(error.to_string());
         return Ok(());
     }

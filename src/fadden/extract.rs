@@ -1223,8 +1223,13 @@ pub fn run(scratch: &str, retrieved: Option<&str>, run: &mut Run) -> Result<(), 
         });
         let (rid, src) = match checked {
             Ok(pair) => pair,
-            // planned() and child() on a JSON object only fail with Exc::Key or Exc::Value.
+            // planned() and child() fail with Exc::Key or Exc::Value, and on
+            // Windows also with realpath's OSError, which stops the run.
             Err(error) => {
+                #[cfg(windows)]
+                if !matches!(error, Exc::Key(_) | Exc::Value { .. }) {
+                    return Err(error);
+                }
                 let id = a.get("id").cloned().unwrap_or(Json::str("?"));
                 failures.push((pyvalue::str_for_stderr(&id), error.to_string()));
                 continue;
