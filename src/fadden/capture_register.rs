@@ -641,9 +641,8 @@ fn project_baseline_source(index: usize, row: &Json, title_id: &str) -> Result<(
     Ok((compilation_date, source_url, compilation_number))
 }
 
-fn project_baseline_row(index: usize, row: &Json) -> Result<(String, P, Json), Exc> {
+fn project_baseline_row(index: usize, row: &Json, title_id: &str) -> Result<(P, Json), Exc> {
     let field = |name: &str| format!("manifest title {index} {name}");
-    let title_id = register_id(get(row, "id")).map_err(|e| capture_error(value_message(e)))?;
     let collection = required_text(get(row, "collection"), &field("collection"))?;
     if !COLLECTIONS.iter().any(|c| pts(c) == collection) {
         return Err(capture_error(format!(
@@ -651,12 +650,12 @@ fn project_baseline_row(index: usize, row: &Json) -> Result<(String, P, Json), E
         )));
     }
     let (compilation_date, source_url, compilation_number) =
-        project_baseline_source(index, row, &title_id)?;
+        project_baseline_source(index, row, title_id)?;
     let (current, current_start) = project_baseline_currency(index, row)?;
     let name = required_text(get(row, "name"), &field("name"))?;
     let retrieved = date(get(row, "retrieved"), &field("retrieved"))?;
     let entry = obj(vec![
-        ("register_id", Json::str(&title_id)),
+        ("register_id", Json::str(title_id)),
         ("name", text_json(name)),
         ("collection", text_json(collection)),
         ("compilation_number", compilation_number),
@@ -673,7 +672,7 @@ fn project_baseline_row(index: usize, row: &Json) -> Result<(String, P, Json), E
             Json::str(&format!("{REGISTER_SITE}/{title_id}/latest/text")),
         ),
     ]);
-    Ok((title_id, retrieved, entry))
+    Ok((retrieved, entry))
 }
 
 fn project_baseline_currency(index: usize, row: &Json) -> Result<(bool, Option<P>), Exc> {
@@ -704,12 +703,13 @@ fn project_baseline(rows: &[Json]) -> Result<(Json, Vec<Json>), Exc> {
     let mut titles: Vec<(String, Json)> = Vec::new();
     let mut retrieved_max: Option<P> = None;
     for (index, row) in rows.iter().enumerate() {
-        let (title_id, retrieved, entry) = project_baseline_row(index + 1, row)?;
+        let title_id = register_id(get(row, "id")).map_err(|e| capture_error(value_message(e)))?;
         if titles.iter().any(|(id, _)| *id == title_id) {
             return Err(capture_error(
                 "manifest contains duplicate Register identifiers.",
             ));
         }
+        let (retrieved, entry) = project_baseline_row(index + 1, row, &title_id)?;
         if retrieved_max.as_ref().is_none_or(|max| retrieved > *max) {
             retrieved_max = Some(retrieved);
         }
@@ -1373,7 +1373,9 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
             ));
         }
         let compilation_date = date(get(title, "compilation_date"), "baseline compilation date")?;
-        retrieved_dates.push(date(get(title, "retrieved"), "baseline title retrieved")?);
+        let retrieved = get(title, "retrieved");
+        date(retrieved, "baseline title retrieved")?;
+        retrieved_dates.push(pyvalue::str_points(retrieved));
         let Json::Bool(is_current) = get(title, "version_is_current") else {
             return Err(capture_error(
                 "staged capture baseline current flag is invalid",

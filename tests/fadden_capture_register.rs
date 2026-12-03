@@ -683,6 +683,13 @@ fn rejects_ambiguous_or_invalid_manifest_before_output_preflight() {
             "manifest contains duplicate Register identifiers.",
         ),
         (
+            json_bytes(&json!([
+                valid,
+                manifest_row(json!({"collection": "Regulation"}))
+            ])),
+            "manifest contains duplicate Register identifiers.",
+        ),
+        (
             json_bytes(&json!([manifest_row(json!({"collection": "Regulation"}))])),
             "manifest title 1 collection is unsupported.",
         ),
@@ -2428,6 +2435,15 @@ fn staged_graph_refusals() {
             &unchanged,
             baseline,
             Box::new(|d| d["retrieved"] = json!("2026-01-01")),
+            "staged capture baseline retrieval date is invalid",
+        ),
+        (
+            &unchanged,
+            baseline,
+            Box::new(|d| {
+                let padded = format!(" {}", d["retrieved"].as_str().unwrap());
+                d["titles"][0]["retrieved"] = json!(padded);
+            }),
             "staged capture baseline retrieval date is invalid",
         ),
         (
