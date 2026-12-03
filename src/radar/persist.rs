@@ -392,7 +392,8 @@ mod tests {
 
         let other = root.join("other.json");
         std::fs::write(other.fs(), "y").unwrap();
-        assert!(refuse_input_overwrite(&[other.clone()], &[file]).is_ok());
-        assert!(refuse_input_overwrite(&[other], &[root.join("absent.json")]).is_ok());
+        let absent = root.join("absent.json");
+        assert!(refuse_input_overwrite(std::slice::from_ref(&other), &[absent]).is_ok());
+        assert!(refuse_input_overwrite(&[other], &[file]).is_ok());
     }
 }
