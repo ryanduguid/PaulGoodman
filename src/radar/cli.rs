@@ -74,15 +74,22 @@ fn blocked(message: &str) -> i32 {
 /// example when stdout is a file opened only for reading. A descriptor 1 that
 /// is not open at all left Python with no `sys.stdout`, which prints nothing.
 #[cfg(unix)]
-fn write_stdout(bytes: &[u8]) -> std::io::Result<()> {
+fn write_fd(fd: std::os::fd::RawFd, bytes: &[u8]) -> std::io::Result<()> {
     use std::os::fd::FromRawFd;
-    // SAFETY: F_GETFD only queries descriptor 1.
-    if unsafe { libc::fcntl(1, libc::F_GETFD) } == -1 {
+    // SAFETY: F_GETFD only queries the descriptor.
+    // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
+    if unsafe { libc::fcntl(fd, libc::F_GETFD) } == -1 {
         return Ok(());
     }
-    // SAFETY: descriptor 1 is open; ManuallyDrop keeps this File from closing it.
-    let mut stdout = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(1) });
+    // SAFETY: descriptor is open; ManuallyDrop keeps this File from closing it.
+    // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
+    let mut stdout = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(fd) });
     stdout.write_all(bytes)
+}
+
+#[cfg(unix)]
+fn write_stdout(bytes: &[u8]) -> std::io::Result<()> {
+    write_fd(1, bytes)
 }
 
 #[cfg(not(unix))]
@@ -147,14 +154,6 @@ pub fn main(argv: &[String]) -> i32 {
     }
 }
 
-fn json_slice(value: &Json) -> &[Json] {
-    if let Json::Array(items) = value {
-        items
-    } else {
-        &[]
-    }
-}
-
 fn run(args: &crate::argparse::Namespace) -> super::Result<i32> {
     let write_failed = |what: &str, error: OsError| {
         Ok(blocked(&format!(
@@ -179,7 +178,7 @@ fn run(args: &crate::argparse::Namespace) -> super::Result<i32> {
                 Err(Error::Os(error)) => return write_failed("output directory", error),
                 Err(other) => return Err(other),
             };
-            let count = json_slice(queue.at("items")).len();
+            let count = super::json_array(queue.at("items")).len();
             let mut lines = vec![format!(
                 "{PROG}: {}; {count} item(s)",
                 monitor::py_format(queue.at("run_status"))
@@ -199,12 +198,12 @@ fn run(args: &crate::argparse::Namespace) -> super::Result<i32> {
                 Err(Error::Os(error)) => return write_failed("output directory", error),
                 Err(other) => return Err(other),
             };
-            let items = json_slice(result.at("items"));
+            let items = super::json_array(result.at("items"));
             let matched = items
                 .iter()
                 .filter(|item| item.at("matches").truthy())
                 .count();
-            let unmatched = json_slice(result.at("profiles_without_candidate_match")).len();
+            let unmatched = super::json_array(result.at("profiles_without_candidate_match")).len();
             let run_status = result.at("queue").at("run_status");
             let mut lines = vec![format!(
                 "{PROG}: exposure for a {} queue; {matched} item(s) with a profile match, \
@@ -239,5 +238,17 @@ fn run(args: &crate::argparse::Namespace) -> super::Result<i32> {
                 0,
             ))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn json_array_and_closed_fd_cover_fallback_paths() {
+        assert!(super::super::json_array(&Json::Null).is_empty());
+        #[cfg(unix)]
+        write_fd(-1, b"ignored").unwrap();
     }
 }

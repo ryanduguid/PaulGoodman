@@ -242,7 +242,16 @@ fn a_sub_command_after_dashes_is_still_parsed() {
 fn help_honours_colour_and_columns_environment_variables() {
     let run = |envs: &[(&str, &str)]| {
         let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_tax-radar-au"));
-        cmd.arg("--help").env_clear();
+        cmd.arg("--help");
+        for key in [
+            "PYTHON_COLORS",
+            "NO_COLOR",
+            "FORCE_COLOR",
+            "TERM",
+            "COLUMNS",
+        ] {
+            cmd.env_remove(key);
+        }
         for (k, v) in envs {
             cmd.env(k, v);
         }

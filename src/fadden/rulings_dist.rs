@@ -655,4 +655,25 @@ mod tests {
             .is_err()
         );
     }
+
+    #[test]
+    fn copy_refuses_sources_json_containing_contact_in_run_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let root3 = dir.path().join("r3");
+        let pii_run = root3.join("rulings").join("0412345678");
+        std::fs::create_dir_all(&pii_run).unwrap();
+        std::fs::write(pii_run.join("LICENCE-NOTICE.md"), licence_notice()).unwrap();
+        std::fs::write(pii_run.join("rulings.jsonl"), "").unwrap();
+        std::fs::write(
+            pii_run.join("manifest.json"),
+            r#"{"stage":"rulings","fetched_on":"2026-01-01","rows":0,"documents":[],"excluded":[]}"#,
+        )
+        .unwrap();
+        let s3 = dir.path().join("s3");
+        std::fs::create_dir(&s3).unwrap();
+        let err = copy(&root3.to_string_lossy(), &s3.to_string_lossy())
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("rulings/sources.json"), "{err}");
+    }
 }

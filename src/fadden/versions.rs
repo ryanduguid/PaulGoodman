@@ -274,11 +274,8 @@ pub fn run(http: &mut dyn Http, scratch: &str, run: &mut Run) -> Result<(), Exc>
                 let document = compilation_id(first)?;
                 Ok(Some((first.clone(), start, document)))
             })();
-            let found = match outcome {
-                Ok(found) => found,
-                Err(Exc::Value { .. }) => None,
-                Err(other) => return Err(other),
-            };
+            // version_rows, version_date and compilation_id only fail with Exc::Value.
+            let found = outcome.ok().flatten();
             match found {
                 Some((first, start, document)) => {
                     let mut record = title.clone();
@@ -646,7 +643,7 @@ pub fn run_cli(
 mod tests {
     use super::*;
 
-    struct UncaughtHttp;
+    struct UncaughtHttp(usize);
     impl Http for UncaughtHttp {
         fn get(
             &mut self,
@@ -654,8 +651,17 @@ mod tests {
             _: Option<usize>,
             _: &mut http::Request,
         ) -> Result<http::Response, http::Failure> {
+            self.0 += 1;
+            if self.0 == 1 {
+                return Ok(http::Response {
+                    url: String::new(),
+                    content_type: "application/json".into(),
+                    body: br#"{"value":[],"@odata.nextLink":"https://example.invalid/next"}"#
+                        .to_vec(),
+                });
+            }
             Err(http::Failure::Uncaught {
-                class: "RuntimeError",
+                class: "UnicodeEncodeError",
                 message: "boom".into(),
             })
         }
@@ -689,7 +695,9 @@ mod tests {
         ]);
         let dup = Json::obj([("value", Json::Array(vec![good.clone(), good]))]);
         assert_eq!(batch_rows(&dup, &ids).unwrap(), None);
-        let mut h = UncaughtHttp;
+        let mut h = UncaughtHttp(1);
+        h.sleep(0.0);
+        assert_eq!(h.today(), "2026-01-01");
         let mut r = Run::default();
         assert!(resolve_in_force_on(&mut h, ".", "bad", false, &mut r).is_err());
         assert!(run_cli(&mut h, ".", &["--report-omissions".into()], &mut r).is_err());
@@ -699,15 +707,19 @@ mod tests {
         let b = build.to_string_lossy().into_owned();
         std::fs::write(
             build.join("titles_all.json"),
-            r#"[{"id":"C2004A05138","name":"Act","isPrincipal":true,"collection":[]}]"#,
+            r#"[{"id":"C2004A05138","name":"Act","isPrincipal":true,"collection":[1]}]"#,
         )
         .unwrap();
-        assert!(run(&mut h, &b, &mut r).is_err());
+        assert!(matches!(run(&mut h, &b, &mut r), Err(Exc::Type(m)) if m.contains("unhashable")));
         std::fs::write(
             build.join("titles_all.json"),
             r#"[{"id":"C2004A05138","name":"Act","isPrincipal":true,"collection":"Act"}]"#,
         )
         .unwrap();
-        assert!(resolve_in_force_on(&mut h, &b, "2025-01-01", false, &mut r).is_err());
+        let mut dated_http = UncaughtHttp(0);
+        assert!(matches!(
+            resolve_in_force_on(&mut dated_http, &b, "2025-01-01", false, &mut r),
+            Err(Exc::UnicodeEncode(_))
+        ));
     }
 }

@@ -480,10 +480,14 @@ pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
 mod tests {
     use super::*;
 
-    struct TypeErrRunner;
-    impl Runner for TypeErrRunner {
-        fn stage(&mut self, _: &str, _: &[&str], _: bool) -> Result<String, Exc> {
-            Err(Exc::Type("boom".into()))
+    struct FailStageRunner(&'static str);
+    impl Runner for FailStageRunner {
+        fn stage(&mut self, _: &str, args: &[&str], _: bool) -> Result<String, Exc> {
+            if args.contains(&self.0) {
+                Err(Exc::Type("boom".into()))
+            } else {
+                Ok(String::new())
+            }
         }
         fn download(&mut self, _: &str, _: &str) -> Result<(), Exc> {
             Ok(())
@@ -494,45 +498,56 @@ mod tests {
         fn print(&mut self, _: &str) {}
     }
 
-    struct NoopHttp;
-    impl Http for NoopHttp {
-        fn get(
-            &mut self,
-            _: &str,
-            _: Option<usize>,
-            _: &mut http::Request,
-        ) -> Result<http::Response, http::Failure> {
-            Err(http::Failure::Transport("unused".into()))
-        }
-        fn sleep(&mut self, _: f64) {}
-        fn today(&mut self) -> String {
-            "2026-01-01".into()
-        }
-    }
-
     #[test]
     fn quick_runner_inprocess_and_unwrapped_error_paths() {
-        let mut tr = TypeErrRunner;
+        let mut tr = FailStageRunner("versions");
         assert_eq!(tr.monotonic(), 0.0);
+        tr.print("");
         let dir = tempfile::tempdir().unwrap();
         let out = dir.path().join("out");
         let mut r = Run::default();
         let argv = vec!["--out".into(), out.to_string_lossy().into()];
         assert_eq!(run_cli(&mut tr, &module_dir(), &argv, &mut r).unwrap(), 1);
         assert!(String::from_utf8_lossy(&r.stderr).contains("TypeError"));
-        let mut http = NoopHttp;
+
+        let staging = dir.path().join("stage");
+        std::fs::create_dir_all(staging.join("build")).unwrap();
+        std::fs::write(
+            staging.join("build").join("manifest_raw.json"),
+            r#"[{"status":"no_epub"}]"#,
+        )
+        .unwrap();
+        let conn = Connection::open(staging.join("index.sqlite")).unwrap();
+        conn.execute("CREATE TABLE rows (register_id TEXT)", [])
+            .unwrap();
+        for rid in PRESET {
+            conn.execute("INSERT INTO rows (register_id) VALUES (?1)", [rid])
+                .unwrap();
+        }
+        drop(conn);
+        let s = staging.to_string_lossy().into_owned();
+        assert!(matches!(
+            assemble(&mut FailStageRunner("build"), &s),
+            Err(Exc::Type(_))
+        ));
+        assert!(matches!(
+            assemble(&mut FailStageRunner("query"), &s),
+            Err(Exc::Type(_))
+        ));
+
+        let mut http = http::connect();
         let mut rr_run = Run::default();
         let mut rr = RealRunner {
             binary: "fadden".into(),
-            http: &mut http,
+            http: http.as_mut(),
             run: &mut rr_run,
         };
-        let s = dir.path().to_string_lossy().into_owned();
-        rr.run_inprocess("versions", &s, &["--help"]).unwrap();
+        let d = dir.path().to_string_lossy().into_owned();
+        rr.run_inprocess("versions", &d, &["--help"]).unwrap();
         assert!(
-            rr.run_inprocess("versions", &s, &["--no-such-flag"])
+            rr.run_inprocess("versions", &d, &["--no-such-flag"])
                 .is_err()
         );
-        assert!(rr.run_inprocess("probe13", &s, &[]).is_err());
+        assert!(rr.run_inprocess("probe13", &d, &[]).is_err());
     }
 }

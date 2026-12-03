@@ -1716,6 +1716,8 @@ mod tests {
             items.extend([1e100, 1.0, -1e100].map(Json::Float));
             items
         };
+        assert!(float(ints(&["1"])).is_nan());
+        assert_eq!(py_int(&Json::Bool(true)).unwrap(), BigInt::from(1));
         let p30 = (1i64 << 30).to_string();
         let p31 = (1i64 << 31).to_string();
         let p62 = (1i64 << 62).to_string();

@@ -998,7 +998,8 @@ mod tests {
         }
         let mut over = base.clone();
         over.extend([(0, 1), (0, 1)]);
-        emit_cl_zeros(&mut over, 254);
+        emit_cl_zeros(&mut over, 250);
+        emit_cl_zeros(&mut over, 4);
         over.extend([(0, 1), (0b01, 2)]);
         assert_bad_bits(&over);
         let mut bad_len = base.clone();

@@ -587,15 +587,26 @@ mod tests {
             .is_err()
         );
         assert!(validate_omissions(&om(Json::Array(vec![entry(Json::Null)]))).is_err());
+        assert!(!same_object(&Json::Null, &Json::obj([])));
+    }
+
+    #[test]
+    fn listed_dates_rejects_bad_and_duplicate_entries() {
+        let bad_comp = Json::obj([(
+            "compilations",
+            Json::Array(vec![Json::obj([("in_force_on", Json::str("2022-01-01"))])]),
+        )]);
+        assert!(listed_dates(&bad_comp).is_err());
         let dup_comp = Json::obj([(
             "compilations",
-            Json::Array(vec![
-                Json::obj([("in_force_on", Json::str("2022-01-01"))]),
-                Json::obj([("in_force_on", Json::str("2022-01-01"))]),
-            ]),
+            Json::Array(vec![Json::str("2022-01-01"), Json::str("2022-01-01")]),
         )]);
-        assert!(listed_dates(&dup_comp).is_err());
-        assert!(!same_object(&Json::Null, &Json::obj([])));
+        assert!(
+            listed_dates(&dup_comp)
+                .unwrap_err()
+                .to_string()
+                .contains("twice")
+        );
     }
 
     #[test]

@@ -439,6 +439,19 @@ mod tests {
         )
         .unwrap();
         assert!(String::from_utf8_lossy(&r.stdout).contains("compilation None"));
+        let json_args = parser()
+            .parse(&["--json".into(), "old".into(), "new".into()])
+            .unwrap();
+        let mut r_json = Run::default();
+        report(
+            &mut r_json,
+            &json_args,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+            &[("C".into(), Json::Null)],
+        )
+        .unwrap();
+        assert!(String::from_utf8_lossy(&r_json.stdout).contains("\"register_id\": \"C\""));
     }
 
     #[test]

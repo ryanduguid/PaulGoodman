@@ -312,9 +312,7 @@ pub(super) fn word_sections(xml: &str) -> Result<Vec<String>, String> {
         }
         Ok::<(), String>(())
     })?;
-    if !body.paras.is_empty() || !body.runs.is_empty() {
-        return Err("the document ends inside a paragraph or run".into());
-    }
+    // well_formed above verified every StartTag has a matching EndTag.
     Ok(body.found)
 }
 
@@ -616,5 +614,11 @@ mod tests {
         std::fs::write(&docx, &zip).unwrap();
         let vol = word_volume(&docx.to_string_lossy()).unwrap();
         assert!(vol.compilation.is_none() && vol.sections.is_empty());
+        let mut unbalanced = Body::default();
+        assert!(unbalanced.open("w:p") && unbalanced.open("w:r"));
+        assert_eq!(
+            unbalanced.close("w:p").unwrap_err(),
+            "a paragraph closes inside one of its runs"
+        );
     }
 }

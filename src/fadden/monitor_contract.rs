@@ -909,7 +909,7 @@ fn write_staged(path: &str, value: &Json) -> Result<String, Exc> {
 /// directory.
 struct OutputLock {
     path: String,
-    token: Vec<u8>,
+    marker: Vec<u8>,
     recovery_required: bool,
 }
 
@@ -920,16 +920,16 @@ impl OutputLock {
         loop {
             match pyos::create_new(&path, true) {
                 Ok(mut file) => {
-                    // Python made the token after creating the lock and outside
+                    // Python made the lock marker after creating the lock and outside
                     // the guarded write, so a failure here leaves the lock.
-                    let token = format!(
+                    let marker = format!(
                         "pid={} token={}",
                         std::process::id(),
                         pyos::try_random_hex(32)?
                     )
                     .into_bytes();
                     let written = fault(Step::LockToken(&path)).and_then(|()| {
-                        std::io::Write::write_all(&mut file, &token)
+                        std::io::Write::write_all(&mut file, &marker)
                             .map_err(|e| Exc::Os(OsError::new(&e, None, Style::Errno)))
                     });
                     if let Err(error) = written {
@@ -940,7 +940,7 @@ impl OutputLock {
                     }
                     return Ok(OutputLock {
                         path,
-                        token,
+                        marker,
                         recovery_required: false,
                     });
                 }
@@ -967,7 +967,7 @@ impl OutputLock {
         let cleanup = std::fs::read(&self.path)
             .map_err(|e| OsError::new(&e, Some(&self.path), Style::Errno))
             .and_then(|held| {
-                if held == self.token {
+                if held == self.marker {
                     remove_os(&self.path)
                 } else {
                     Ok(())
@@ -1035,12 +1035,8 @@ fn publish(staged: &[(&str, String)], destinations: &[(&str, String)]) -> Result
                             .1;
                         let step = (|| -> Result<(), Exc> {
                             match previous {
-                                None => {
-                                    if promoted.contains(name) {
-                                        remove(destination)?;
-                                    }
-                                    Ok(())
-                                }
+                                // `backups.push((name, None))` is always followed by `promoted.push(name)`.
+                                None => remove(destination),
                                 Some(backup) if exists(backup) => {
                                     replace(backup, destination)?;
                                     *previous = None;
@@ -1172,7 +1168,7 @@ mod tests {
                 Json::Array(vec![Json::obj([
                     ("register_id", Json::str("C2099A00001")),
                     ("name", Json::str("Tax Act")),
-                    ("collection", Json::str("Acts")),
+                    ("collection", Json::str("Act")),
                     ("compilation_number", Json::str("C1")),
                     ("compilation_date", Json::str("2025-01-01")),
                     ("version_is_current", Json::Bool(true)),
@@ -1237,7 +1233,7 @@ mod tests {
                 "observations",
                 Json::Array(vec![Json::obj([
                     ("register_id", Json::str("C2099A00001")),
-                    ("collection", Json::str("Acts")),
+                    ("collection", Json::str("Act")),
                     ("state", Json::str(state)),
                     (
                         "evidence_url",

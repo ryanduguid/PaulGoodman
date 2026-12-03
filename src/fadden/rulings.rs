@@ -690,16 +690,15 @@ pub fn load_targets(path: &str) -> Result<Vec<String>, TargetsError> {
     let data = pyjson::loads_standard(&text).map_err(|e| TargetsError::Uncaught(json_error(e)))?;
     let refuse = |m: String| TargetsError::Refused(refused(m));
     let items: Vec<Vec<u32>> = match &data {
-        Json::Array(items) if items.iter().all(|i| matches!(i, Json::Str(_))) => items
+        Json::Array(items) => items
             .iter()
-            .filter_map(|i| {
-                if let Json::Str(s) = i {
-                    Some(strip_points(&s.code_points()).to_vec())
-                } else {
-                    None
-                }
+            .map(|i| match i {
+                Json::Str(s) => Ok(strip_points(&s.code_points()).to_vec()),
+                _ => Err(refuse(
+                    "targets must be a JSON array of docid strings".into(),
+                )),
             })
-            .collect(),
+            .collect::<Result<Vec<_>, _>>()?,
         _ => {
             return Err(refuse(
                 "targets must be a JSON array of docid strings".into(),
@@ -1043,6 +1042,7 @@ mod tests {
         );
         assert!(doc.is_err());
         let mut h = UncaughtHttp;
+        h.sleep(0.0);
         assert!(get(&mut h, "https://www.ato.gov.au/x").is_err());
         let dir = tempfile::tempdir().unwrap();
         let file_parent = dir.path().join("f");

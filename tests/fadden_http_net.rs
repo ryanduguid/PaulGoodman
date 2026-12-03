@@ -248,6 +248,8 @@ fn redirects_are_followed_as_http_redirect_handler_does() {
         found("mailto:someone@example.invalid"),
         found("ftp://127.0.0.1:1/file"),
         found("http://[::1"),
+        found("/dl"),
+        reply("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi"),
     ]);
     let mut net = net(&[]);
     let response = get(&mut net, &format!("{base}/start"), None).unwrap();
@@ -278,6 +280,21 @@ fn redirects_are_followed_as_http_redirect_handler_does() {
             ..
         })
     ));
+    let dir = tempfile::tempdir().unwrap();
+    let part = dir.path().join("out.part");
+    let mut req = Request::default();
+    let tr = net
+        .download(
+            &format!("{base}/start-dl"),
+            part.to_str().unwrap(),
+            1024,
+            None,
+            false,
+            &mut req,
+        )
+        .unwrap();
+    assert_eq!(tr.status, 200);
+    assert_eq!(std::fs::read(&part).unwrap(), b"hi");
     let seen = server.join().unwrap();
     assert!(
         seen[1].starts_with("GET /next;p?q=a%20b HTTP/1.1\r\n"),

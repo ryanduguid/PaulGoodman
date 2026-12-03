@@ -292,7 +292,7 @@ mod tests {
     fn dated_validation_and_empty_folder_cleanup() {
         let bad_end = vec![Json::obj([
             ("id", Json::str("A")),
-            ("compilation_date", Json::str("2025-01-01")),
+            ("versionStart", Json::str("2025-01-01")),
             ("current_version_start", Json::Int(1.into())),
         ])];
         assert!(check_windows(&bad_end).is_err());
@@ -305,7 +305,7 @@ mod tests {
             current: vec![Json::obj([
                 ("id", Json::str("A")),
                 ("versionStart", Json::str("2026-01-01")),
-                ("compilationNumber", Json::str("C1")),
+                ("compilationRegisterId", Json::str("C1")),
             ])],
             skipped: Vec::new(),
         };
@@ -314,6 +314,8 @@ mod tests {
         std::fs::create_dir_all(build_dir.join("build")).unwrap();
         std::fs::write(build_dir.join("build").join("manifest_md.json"), "[]").unwrap();
         let mut runner = OkRunner;
+        runner.retry13("", "").unwrap();
+        runner.print("");
         let wanted = vec![Json::obj([("id", Json::str("A"))])];
         assert!(
             fetch_dated(

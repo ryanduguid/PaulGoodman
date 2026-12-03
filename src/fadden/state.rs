@@ -576,6 +576,7 @@ mod tests {
                 message: "bad".into(),
             }),
         ]);
+        assert_eq!(h.today(), "2026-01-01");
         assert!(matches!(
             get(&mut h, "https://www.legislation.qld.gov.au/x", 10),
             Err(Exc::Value { .. })

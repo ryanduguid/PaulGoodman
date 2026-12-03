@@ -1104,47 +1104,41 @@ fn copystat(src: &str, dst: &str) -> Result<(), OsError> {
 }
 
 #[cfg(target_os = "linux")]
-fn read_xattr_buf(
-    mut fill: impl FnMut(*mut libc::c_char, usize) -> isize,
-) -> Result<Vec<u8>, std::io::Error> {
+fn read_sized_buf(
+    mut query: impl FnMut(Option<&mut [u8]>) -> std::io::Result<usize>,
+) -> std::io::Result<Vec<u8>> {
     loop {
-        let size = fill(std::ptr::null_mut(), 0);
-        if size < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        let mut buffer = vec![0u8; size as usize];
-        let got = fill(buffer.as_mut_ptr().cast(), buffer.len());
-        if got >= 0 {
-            buffer.truncate(got as usize);
-            return Ok(buffer);
-        }
-        let error = std::io::Error::last_os_error();
-        if error.raw_os_error() != Some(libc::ERANGE) {
-            return Err(error);
+        let size = query(None)?;
+        let mut buffer = vec![0u8; size];
+        match query(Some(&mut buffer)) {
+            Ok(got) => {
+                buffer.truncate(got);
+                return Ok(buffer);
+            }
+            Err(error) if error.raw_os_error() == Some(libc::ERANGE) => continue,
+            Err(error) => return Err(error),
         }
     }
 }
 
-/// `shutil._copyxattr(src, dst)`: every extended attribute, ignoring the
-/// errors Python ignores (unsupported or absent attributes, and attributes
-/// this account may not read or write).
 #[cfg(target_os = "linux")]
-fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
-    use std::ffi::CString;
-    use std::io::Error;
-    let c = |p: &str| {
-        CString::new(p).map_err(|_| {
-            OsError::new(
-                &Error::from_raw_os_error(libc::EINVAL),
-                Some(p),
-                Style::Native,
-            )
-        })
-    };
-    let (s, d) = (c(src)?, c(dst)?);
-    // SAFETY (each call below): NUL-terminated paths and names, and a buffer
-    // of the length passed, or null with length 0 to query the size.
-    let names = match read_xattr_buf(|buf, len| unsafe { libc::listxattr(s.as_ptr(), buf, len) }) {
+fn xattr_res(n: isize) -> std::io::Result<usize> {
+    if n < 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(n as usize)
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn copyxattr_with(
+    src: &str,
+    dst: &str,
+    mut list: impl FnMut(Option<&mut [u8]>) -> std::io::Result<usize>,
+    mut get: impl FnMut(&std::ffi::CStr, Option<&mut [u8]>) -> std::io::Result<usize>,
+    mut set: impl FnMut(&std::ffi::CStr, &[u8]) -> std::io::Result<()>,
+) -> Result<(), OsError> {
+    let names = match read_sized_buf(&mut list) {
         Ok(names) => names,
         Err(e)
             if matches!(
@@ -1157,12 +1151,61 @@ fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
         Err(e) => return Err(OsError::new(&e, Some(src), Style::Native)),
     };
     for name in names.split(|&b| b == 0).filter(|n| !n.is_empty()) {
-        let name = CString::new(name).expect("split on NUL");
-        let copied = read_xattr_buf(|buf, len| unsafe {
-            libc::getxattr(s.as_ptr(), name.as_ptr(), buf.cast(), len)
+        let name = std::ffi::CString::new(name).expect("split on NUL");
+        let copied = read_sized_buf(|buf| get(&name, buf))
+            .map_err(|e| (e, src))
+            .and_then(|value| set(&name, &value).map_err(|e| (e, dst)));
+        if let Err((e, path)) = copied
+            && !matches!(
+                e.raw_os_error(),
+                Some(libc::EPERM | libc::ENOTSUP | libc::ENODATA | libc::EINVAL | libc::EACCES)
+            )
+        {
+            return Err(OsError::new(&e, Some(path), Style::Native));
+        }
+    }
+    Ok(())
+}
+
+/// `shutil._copyxattr(src, dst)`: every extended attribute, ignoring the
+/// errors Python ignores (unsupported or absent attributes, and attributes
+/// this account may not read or write).
+#[cfg(target_os = "linux")]
+#[doc(hidden)]
+pub fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
+    use std::ffi::CString;
+    use std::io::Error;
+    let c = |p: &str| {
+        CString::new(p).map_err(|_| {
+            OsError::new(
+                &Error::from_raw_os_error(libc::EINVAL),
+                Some(p),
+                Style::Native,
+            )
         })
-        .map_err(|e| (e, src))
-        .and_then(|value| {
+    };
+    let (s, d) = (c(src)?, c(dst)?);
+    let buf_arg = |buf: Option<&mut [u8]>| match buf {
+        Some(b) => (b.as_mut_ptr().cast(), b.len()),
+        None => (std::ptr::null_mut(), 0),
+    };
+    // SAFETY (each call below): NUL-terminated paths and names, and a buffer
+    // of the length passed, or null with length 0 to query the size.
+    copyxattr_with(
+        src,
+        dst,
+        |buf| {
+            let (ptr, len) = buf_arg(buf);
+            // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
+            xattr_res(unsafe { libc::listxattr(s.as_ptr(), ptr, len) })
+        },
+        |name, buf| {
+            let (ptr, len) = buf_arg(buf);
+            // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
+            xattr_res(unsafe { libc::getxattr(s.as_ptr(), name.as_ptr(), ptr.cast(), len) })
+        },
+        |name, value| {
+            // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
             let set = unsafe {
                 libc::setxattr(
                     d.as_ptr(),
@@ -1175,19 +1218,10 @@ fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
             if set == 0 {
                 Ok(())
             } else {
-                Err((Error::last_os_error(), dst))
+                Err(Error::last_os_error())
             }
-        });
-        if let Err((e, path)) = copied
-            && !matches!(
-                e.raw_os_error(),
-                Some(libc::EPERM | libc::ENOTSUP | libc::ENODATA | libc::EINVAL | libc::EACCES)
-            )
-        {
-            return Err(OsError::new(&e, Some(path), Style::Native));
-        }
-    }
-    Ok(())
+        },
+    )
 }
 
 /// `len(text.split())` on a row's text, or the AttributeError a non-str raises.
@@ -2351,11 +2385,21 @@ mod tests {
     #[test]
     fn copy_failure_title_tree_and_copytree_cover_edge_paths() {
         let dir = tempfile::tempdir().unwrap();
-        let missing = dir.path().join("missing");
-        assert!(matches!(
-            title_tree(missing.to_str().unwrap()),
-            Err(Exc::Os(_))
-        ));
+        let vanished = dir.path().join("vanished");
+        std::fs::create_dir(&vanished).unwrap();
+        std::fs::write(vanished.join("a.txt"), "x").unwrap();
+        let vanished_c = vanished.clone();
+        let mut seen = 0usize;
+        crate::fadden::corpus_paths::set_probe_hook(move |_| {
+            seen += 1;
+            if seen == 2 {
+                let _ = std::fs::remove_dir_all(&vanished_c);
+            }
+            None
+        });
+        let tree_err = title_tree(vanished.to_str().unwrap());
+        crate::fadden::corpus_paths::set_probe_hook(|_| None);
+        assert!(matches!(tree_err, Err(Exc::Os(_))));
         let os = OsError::new(
             &std::io::Error::from(std::io::ErrorKind::NotFound),
             None,
@@ -2426,54 +2470,81 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn copyxattr_and_read_xattr_buf_cover_errors_and_retries() {
+    fn copyxattr_rejects_invalid_and_missing_paths() {
         let dir = tempfile::tempdir().unwrap();
         assert!(copyxattr("a\0b", "c").is_err());
         assert!(copyxattr(dir.path().join("absent").to_str().unwrap(), "c").is_err());
         assert!(copyxattr("/proc/self/stat", dir.path().to_str().unwrap()).is_ok());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn copyxattr_with_covers_enotsup_retries_and_errors() {
+        use std::io::Error;
+        let fill = |data: &[u8], buf: Option<&mut [u8]>| -> std::io::Result<usize> {
+            if let Some(b) = buf {
+                b[..data.len()].copy_from_slice(data);
+            }
+            Ok(data.len())
+        };
+        let err = |code| Error::from_raw_os_error(code);
+        assert!(
+            copyxattr_with(
+                "s",
+                "d",
+                |_| Err(err(libc::ENOTSUP)),
+                |_, _| Ok(0),
+                |_, _| Ok(())
+            )
+            .is_ok()
+        );
         let mut calls = 0usize;
-        let got = read_xattr_buf(|buf, len| {
-            calls += 1;
-            if buf.is_null() {
-                return 2;
-            }
-            if calls == 2 {
-                unsafe {
-                    *libc::__errno_location() = libc::ERANGE;
-                }
-                return -1;
-            }
-            unsafe {
-                std::ptr::copy_nonoverlapping(b"ok".as_ptr().cast(), buf, len.min(2));
-            }
-            2
-        })
-        .unwrap();
-        assert_eq!(got, b"ok");
-        let err = read_xattr_buf(|buf, _| {
-            if buf.is_null() {
-                return 1;
-            }
-            unsafe {
-                *libc::__errno_location() = libc::EIO;
-            }
-            -1
-        })
-        .unwrap_err();
-        assert_eq!(err.raw_os_error(), Some(libc::EIO));
-        let f = dir.path().join("xf");
-        std::fs::write(&f, "x").unwrap();
-        let cf = std::ffi::CString::new(f.to_str().unwrap()).unwrap();
-        let key = std::ffi::CString::new("user.pgcov").unwrap();
-        if unsafe { libc::setxattr(cf.as_ptr(), key.as_ptr(), b"1".as_ptr().cast(), 1, 0) } == 0 {
-            assert!(copyxattr(f.to_str().unwrap(), "/dev/null").is_ok());
-            assert!(
-                copyxattr(
-                    f.to_str().unwrap(),
-                    dir.path().join("missing").to_str().unwrap()
-                )
-                .is_err()
-            );
-        }
+        assert!(
+            copyxattr_with(
+                "s",
+                "d",
+                |buf| fill(b"user.a\0user.b\0", buf),
+                |_, buf| {
+                    calls += 1;
+                    if buf.is_none() {
+                        Ok(2)
+                    } else if calls == 2 {
+                        Err(err(libc::ERANGE))
+                    } else {
+                        fill(b"ok", buf)
+                    }
+                },
+                |n, _| if n.to_bytes() == b"user.a" {
+                    Ok(())
+                } else {
+                    Err(err(libc::EPERM))
+                },
+            )
+            .is_ok()
+        );
+        assert!(
+            copyxattr_with(
+                "s",
+                "d",
+                |buf| fill(b"user.a\0", buf),
+                |_, buf| if buf.is_none() {
+                    Ok(1)
+                } else {
+                    Err(err(libc::EIO))
+                },
+                |_, _| Ok(()),
+            )
+            .is_err()
+        );
+        assert!(
+            copyxattr_with(
+                "s",
+                "d",
+                |buf| fill(b"user.a\0", buf),
+                |_, buf| fill(b"1", buf),
+                |_, _| Err(err(libc::EIO)),
+            )
+            .is_err()
+        );
     }
 }

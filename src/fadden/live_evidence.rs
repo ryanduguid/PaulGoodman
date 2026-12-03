@@ -157,6 +157,10 @@ pub enum Step<'a> {
     /// About to take a snapshot source file's expected identity; the hook
     /// may race it.
     Identify(&'a str),
+    /// After copying a snapshot file's bytes, before the post-copy stat check.
+    PostCopy(&'a str),
+    /// `os.lstat(path)` in [`path_stat`].
+    Stat(&'a str),
 }
 
 type FaultHook = Box<dyn FnMut(Step) -> Option<OsError>>;
@@ -540,6 +544,7 @@ mod win {
 
 /// `os.lstat(path)`.
 fn path_stat(path: &str) -> std::io::Result<Stat> {
+    io_fault(Step::Stat(path))?;
     #[cfg(windows)]
     {
         win::path_stat(path)
@@ -697,25 +702,18 @@ struct DirStream(*mut libc::DIR);
 impl Drop for DirStream {
     fn drop(&mut self) {
         // SAFETY: the stream is owned by this guard and closed once.
+        // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
         unsafe { libc::closedir(self.0) };
     }
 }
 
 #[cfg(unix)]
-unsafe fn finish_dirent(
-    entry: *mut libc::dirent,
-    code: libc::c_int,
-) -> std::io::Result<Option<String>> {
-    if entry.is_null() {
-        return if code != 0 {
-            Err(std::io::Error::from_raw_os_error(code))
-        } else {
-            Ok(None)
-        };
+fn check_readdir_end(code: libc::c_int) -> std::io::Result<()> {
+    if code != 0 {
+        Err(std::io::Error::from_raw_os_error(code))
+    } else {
+        Ok(())
     }
-    // SAFETY: d_name is NUL-terminated within the entry.
-    let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
-    Ok(Some(String::from_utf8_lossy(name.to_bytes()).into_owned()))
 }
 
 /// `os.listdir(fd)`.
@@ -727,6 +725,7 @@ fn list_fd(fd: std::os::fd::RawFd) -> std::io::Result<Vec<String>> {
         return Err(std::io::Error::last_os_error());
     }
     // SAFETY: `copy` is an open directory descriptor owned by the stream.
+    // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
     let raw = unsafe { libc::fdopendir(copy) };
     if raw.is_null() {
         let error = std::io::Error::last_os_error();
@@ -736,20 +735,27 @@ fn list_fd(fd: std::os::fd::RawFd) -> std::io::Result<Vec<String>> {
     }
     let stream = DirStream(raw);
     // SAFETY: the stream is open.
+    // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
     unsafe { libc::rewinddir(stream.0) };
     let mut names = Vec::new();
     loop {
         // readdir returns null at the end and on an error; only errno tells
         // them apart, so it is cleared first, as CPython's listdir does.
         // SAFETY: errno is this thread's; the stream is open.
+        // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
         let (entry, code) = unsafe {
             *errno() = 0;
             let e = libc::readdir(stream.0);
             (e, *errno())
         };
-        let Some(name) = (unsafe { finish_dirent(entry, code) })? else {
+        if entry.is_null() {
+            check_readdir_end(code)?;
             break;
-        };
+        }
+        // SAFETY: d_name is NUL-terminated within the entry.
+        // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
+        let name = unsafe { std::ffi::CStr::from_ptr((*entry).d_name.as_ptr()) };
+        let name = String::from_utf8_lossy(name.to_bytes()).into_owned();
         if name != "." && name != ".." {
             names.push(name);
         }
@@ -979,6 +985,7 @@ fn copy_regular_file(
             }
             out.write_all(&block[..read])?;
         }
+        injected(Step::PostCopy(&source.display()));
         Ok(Ok(file_stat(&file)?))
     })()
     .map_err(|_| failed())??;
@@ -2355,9 +2362,7 @@ mod tests {
         let file = std::fs::File::open(&file_path).unwrap();
         assert!(list_fd(file.as_raw_fd()).is_err());
         assert_eq!(
-            unsafe { finish_dirent(std::ptr::null_mut(), libc::EIO) }
-                .unwrap_err()
-                .raw_os_error(),
+            check_readdir_end(libc::EIO).unwrap_err().raw_os_error(),
             Some(libc::EIO)
         );
         let mut chain = PinnedChain::new();
@@ -2406,7 +2411,7 @@ mod tests {
         let real_stat = ordinary_file_details(&chain, &fpath, idx).unwrap();
         let replace_path = src_dir.join("monitor-baseline.json");
         set_fault_hook(move |step| {
-            if matches!(step, Step::Copy(_)) {
+            if matches!(step, Step::PostCopy(_)) {
                 let _ = std::fs::remove_file(&replace_path);
                 let _ = std::fs::write(&replace_path, "{}\n  ");
             }
@@ -2452,6 +2457,20 @@ mod tests {
         assert!(ordinary_directory_details(big.to_str().unwrap(), "x").is_err());
         assert!(!paths_collide("//unc/a", "/tmp/b"));
         assert!(preflight_output(&PyPath::new(&format!("{}/sub/out", big.display()))).is_err());
+        let parent_dir = dir.path().join("parent_fail");
+        let parent_str = parent_dir.to_str().unwrap().to_string();
+        set_fault_hook(move |step| match step {
+            Step::Stat(p) if p == parent_str => Some(OsError::new(
+                &std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+                Some(p),
+                crate::pyos::Style::Native,
+            )),
+            _ => None,
+        });
+        let preflight_err =
+            preflight_output(&PyPath::new(parent_dir.join("out").to_str().unwrap()));
+        clear_hooks();
+        assert!(preflight_err.is_err());
         let mut n = 0usize;
         std::fs::create_dir(dir.path().join("tax-radar-live-evidence-dup")).unwrap();
         let made = temporary_directory_in(dir.path().to_str().unwrap(), || {

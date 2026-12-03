@@ -19,7 +19,7 @@ use std::collections::BTreeSet;
 
 use super::corpus_paths::{
     child, corpus_root, module_dir, register_id, register_id_str, reject_symlinks, relative,
-    require_builder_layout, script_dir,
+    require_builder_layout, script_dir_in,
 };
 use super::pii::{self, Approved};
 use super::{Exc, Run, get, getitem, iterate, json_error};
@@ -909,14 +909,15 @@ fn same_dict(value: &Json, expected: &[(Json, Json)]) -> bool {
 
 /// `python -m fadden dist_verify`: 0 clean, 1 a check failed, 2 not checked.
 pub fn main(_argv: &[String], run: &mut Run) -> Result<i32, Exit> {
+    main_in(&module_dir(), run)
+}
+
+fn main_in(module: &str, run: &mut Run) -> Result<i32, Exit> {
     let setup = (|| -> Result<(String, String), Exc> {
-        let directory = script_dir("dist_verify.py")?;
+        let directory = script_dir_in(module, "dist_verify.py")?;
         let dist = child(&corpus_root(&directory), &["dist"])?;
         require_builder_layout(&directory)?;
-        Ok((
-            dist,
-            pypath::join(&module_dir(), "pii_contact_allowlist.json"),
-        ))
+        Ok((dist, pypath::join(module, "pii_contact_allowlist.json")))
     })();
     let (dist, policy) = match setup {
         Ok(found) => found,
@@ -1000,7 +1001,10 @@ mod tests {
                 r#"{{"register_id":"C2099A00001","collection":{coll},"markdown":"markdown/C2099A00001/C2099A00001.md","sections_jsonl":"markdown/C2099A00001/sections.jsonl","endnotes":null}}"#
             )
         };
-        let src = format!(r#"{{"titles":[{t},{t}]}}"#, t = title(r#""Acts""#));
+        let src = format!(
+            r#"{{"titles":[{t},{t}],"excluded_titles":[{{"register_id":"C2099A00002","name":""}}]}}"#,
+            t = title(r#""Acts""#)
+        );
         std::fs::write(dist.join("sources.json"), &src).unwrap();
         let mut run = Run::default();
         let fails = verify_distribution(dist.to_str().unwrap(), policy.to_str().unwrap(), &mut run)
@@ -1017,5 +1021,10 @@ mod tests {
         ));
         let mut main_run = Run::default();
         assert_eq!(main(&[], &mut main_run).unwrap(), 2);
+        let mut bad_setup_run = Run::default();
+        assert_eq!(
+            main_in(dir.path().to_str().unwrap(), &mut bad_setup_run).unwrap(),
+            1
+        );
     }
 }

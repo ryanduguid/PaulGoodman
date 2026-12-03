@@ -345,7 +345,7 @@ mod tests {
             _: &mut http::Request,
         ) -> Result<http::Response, http::Failure> {
             Err(http::Failure::Uncaught {
-                class: "RuntimeError",
+                class: "UnicodeEncodeError",
                 message: "boom".into(),
             })
         }
@@ -380,6 +380,8 @@ mod tests {
         assert_eq!(main(&argv, &mut r).unwrap(), 0);
         assert_eq!(main(&argv, &mut r).unwrap(), 1);
         let mut http = UncaughtHttp;
+        http.sleep(0.0);
+        assert_eq!(http.today(), "2026-01-01");
         let out2 = dir.path().join("targets2.json");
         let argv2 = vec![
             format!("https://www.ato.gov.au{FEED_PATH}"),
@@ -387,5 +389,6 @@ mod tests {
             out2.to_string_lossy().into(),
         ];
         assert_eq!(run_main(&mut http, &argv2, &mut r).unwrap(), 1);
+        assert!(String::from_utf8_lossy(&r.stderr).contains("UnicodeEncodeError"));
     }
 }

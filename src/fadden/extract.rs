@@ -638,24 +638,24 @@ fn check_chunks_complete(lines: &[String], chunks: &[Row]) -> Result<(), Exc> {
     Ok(())
 }
 
-/// `table_split(body, name)`.
-fn table_split(body: &str, name: &Json) -> Vec<Row> {
-    enum Seg {
-        Prose(Vec<String>),
-        Table(Vec<String>),
-    }
+enum BodySeg {
+    Prose(Vec<String>),
+    Table(Vec<String>),
+}
+
+fn body_segments(body: &str) -> Vec<BodySeg> {
     let mut segs = Vec::new();
     let (mut cur, mut pros) = (Vec::new(), Vec::new());
     for ln in body.split('\n') {
         if ln.starts_with('|') {
             if !pros.is_empty() {
-                segs.push(Seg::Prose(std::mem::take(&mut pros)));
+                segs.push(BodySeg::Prose(std::mem::take(&mut pros)));
             }
             cur.push(ln.to_string());
             continue;
         }
         if !cur.is_empty() {
-            segs.push(Seg::Table(std::mem::take(&mut cur)));
+            segs.push(BodySeg::Table(std::mem::take(&mut cur)));
         }
         let s = py::strip(ln);
         if !s.is_empty() && !s.starts_with('#') {
@@ -663,106 +663,104 @@ fn table_split(body: &str, name: &Json) -> Vec<Row> {
         }
     }
     if !cur.is_empty() {
-        segs.push(Seg::Table(cur));
+        segs.push(BodySeg::Table(cur));
     }
     if !pros.is_empty() {
-        segs.push(Seg::Prose(pros));
+        segs.push(BodySeg::Prose(pros));
     }
-    let words = py::word_count;
+    segs
+}
+
+fn table_row(name: &[u32], suffix: &str, kind: &'static str, text: String) -> Row {
+    let mut heading = name.to_vec();
+    heading.extend(points(&format!(" \u{2014} {suffix}")));
+    Row {
+        section: None,
+        heading: json_str(&heading),
+        kind,
+        container: None,
+        text: vec![text],
+        emit_fallback: false,
+    }
+}
+
+fn emit_table_blocks(segs: &[BodySeg], total: usize, name: &[u32]) -> Vec<Row> {
+    let mut out = Vec::new();
+    let mut pending: Vec<String> = Vec::new();
+    let mut n = 0;
+    for seg in segs {
+        let seg = match seg {
+            BodySeg::Prose(v) => {
+                pending.extend(v.iter().cloned());
+                continue;
+            }
+            BodySeg::Table(t) if t.len() < 3 => {
+                pending.extend(t.iter().cloned());
+                continue;
+            }
+            BodySeg::Table(t) => t,
+        };
+        n += 1;
+        let cap = pending.last().filter(|c| py::char_len(c) <= 80).cloned();
+        let rest = &pending[..pending.len() - usize::from(cap.is_some())];
+        if rest.iter().map(|s| py::word_count(s)).sum::<usize>() > 120 {
+            let body = py::strip(&rest.join("\n")).to_string();
+            out.push(table_row(name, "opening provisions", "text_block", body));
+            pending = cap.iter().cloned().collect();
+        }
+        let fallback = format!("table {n} of {total}");
+        let text: Vec<String> = pending.iter().chain(seg.iter()).cloned().collect();
+        let body = py::strip(&text.join("\n")).to_string();
+        out.push(table_row(
+            name,
+            cap.as_deref().unwrap_or(&fallback),
+            "table_block",
+            body,
+        ));
+        pending.clear();
+    }
+    if !pending.is_empty() {
+        let body = py::strip(&pending.join("\n")).to_string();
+        out.push(table_row(name, "closing provisions", "text_block", body));
+    }
+    out
+}
+
+/// `table_split(body, name)`.
+fn table_split(body: &str, name: &Json) -> Vec<Row> {
+    let segs = body_segments(body);
     let tables: Vec<&Vec<String>> = segs
         .iter()
         .filter_map(|s| match s {
-            Seg::Table(t) if t.len() >= 3 => Some(t),
+            BodySeg::Table(t) if t.len() >= 3 => Some(t),
             _ => None,
         })
         .collect();
     if tables.len() < 3 {
         return Vec::new();
     }
-    let t_words: usize = tables.iter().flat_map(|t| t.iter()).map(|l| words(l)).sum();
+    let t_words: usize = tables
+        .iter()
+        .flat_map(|t| t.iter())
+        .map(|l| py::word_count(l))
+        .sum();
     let p_words: usize = segs
         .iter()
         .filter_map(|s| match s {
-            Seg::Prose(p) => Some(p),
+            BodySeg::Prose(p) => Some(p),
             _ => None,
         })
         .flatten()
-        .map(|l| words(l))
+        .map(|l| py::word_count(l))
         .sum();
     if t_words < 2 * p_words {
         return Vec::new();
     }
-
-    let name = str_points(name);
-    let titled = |suffix: &str| {
-        let mut heading = name.clone();
-        heading.extend(points(&format!(" \u{2014} {suffix}")));
-        json_str(&heading)
-    };
-    let mut out = Vec::new();
-    let mut emit = |heading: Json, kind: &'static str, text: String| {
-        out.push(Row {
-            section: None,
-            heading,
-            kind,
-            container: None,
-            text: vec![text],
-            emit_fallback: false,
-        });
-    };
-    let total = tables.len();
-    let mut pending: Vec<String> = Vec::new();
-    let mut n = 0;
-    for seg in &segs {
-        let seg = match seg {
-            Seg::Prose(p) => {
-                pending.extend(p.iter().cloned());
-                continue;
-            }
-            Seg::Table(t) if t.len() < 3 => {
-                pending.extend(t.iter().cloned());
-                continue;
-            }
-            Seg::Table(t) => t,
-        };
-        n += 1;
-        let cap = pending.last().filter(|c| py::char_len(c) <= 80).cloned();
-        let rest = if cap.is_some() {
-            &pending[..pending.len() - 1]
-        } else {
-            &pending[..]
-        };
-        if rest.iter().map(|s| words(s)).sum::<usize>() > 120 {
-            emit(
-                titled("opening provisions"),
-                "text_block",
-                py::strip(&rest.join("\n")).to_string(),
-            );
-            pending = cap.iter().cloned().collect();
-        }
-        let heading = match &cap {
-            Some(cap) => titled(cap),
-            None => titled(&format!("table {n} of {total}")),
-        };
-        let text: Vec<String> = pending.iter().chain(seg.iter()).cloned().collect();
-        emit(
-            heading,
-            "table_block",
-            py::strip(&text.join("\n")).to_string(),
-        );
-        pending.clear();
-    }
-    if !pending.is_empty() {
-        emit(
-            titled("closing provisions"),
-            "text_block",
-            py::strip(&pending.join("\n")).to_string(),
-        );
-    }
+    let out = emit_table_blocks(&segs, tables.len(), &str_points(name));
     let lines: Vec<String> = segs
         .iter()
         .flat_map(|s| match s {
-            Seg::Prose(v) | Seg::Table(v) => v.iter().cloned(),
+            BodySeg::Prose(v) | BodySeg::Table(v) => v.iter().cloned(),
         })
         .collect();
     check_chunks_complete(&lines, &out).expect("table_split preserves every line");
@@ -1964,18 +1962,20 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
+            use std::time::{Duration, SystemTime};
             let f = dir.path().join("old.txt");
             std::fs::write(&f, "x").unwrap();
-            let cpath = std::ffi::CString::new(f.to_str().unwrap()).unwrap();
-            for (sec, nsec, expect_year) in [(-86_400, 0, 1969), (-86_400, 500_000_000, 1969)] {
-                let ts = [libc::timespec {
-                    tv_sec: sec,
-                    tv_nsec: nsec,
-                }; 2];
-                assert_eq!(
-                    unsafe { libc::utimensat(libc::AT_FDCWD, cpath.as_ptr(), ts.as_ptr(), 0) },
-                    0
-                );
+            for (before, expect_year) in [
+                (Duration::new(86_400, 0), 1969),
+                (Duration::new(86_399, 500_000_000), 1969),
+            ] {
+                let ts = SystemTime::UNIX_EPOCH - before;
+                std::fs::File::options()
+                    .write(true)
+                    .open(&f)
+                    .unwrap()
+                    .set_modified(ts)
+                    .unwrap();
                 assert!(mtime_date(f.to_str().unwrap()).unwrap().year <= expect_year + 1);
             }
             assert!(matches!(local_date(i64::MAX), Err(Exc::Os(_))));
@@ -2032,6 +2032,21 @@ mod tests {
         .unwrap();
         let err = run(scratch.to_str().unwrap(), Some("2026-01-01"), &mut r).unwrap_err();
         assert!(err.to_string().contains("(and 1 more)"), "{err}");
+    }
+
+    #[test]
+    fn run_reports_manifest_md_atomic_write_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let scratch = dir.path().join("build").join("fadden");
+        std::fs::create_dir_all(&scratch).unwrap();
+        std::fs::write(scratch.join("extract.py"), "").unwrap();
+        std::fs::write(scratch.join("manifest_raw.json"), "[]").unwrap();
+        std::fs::create_dir(scratch.join("manifest_md.json")).unwrap();
+        let mut r = Run::default();
+        assert!(matches!(
+            run(scratch.to_str().unwrap(), Some("2026-01-01"), &mut r),
+            Err(Exc::Os(_))
+        ));
     }
 
     #[test]

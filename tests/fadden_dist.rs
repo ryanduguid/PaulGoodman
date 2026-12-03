@@ -4137,3 +4137,21 @@ fn copy_failures_are_collected_into_one_shutil_error() {
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "keep me");
     assert!(managed_paths(&f).is_empty());
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn copyxattr_copies_and_ignores_unsupported_target_on_ext4() {
+    let dir = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let src = dir.path().join("src");
+    let dst = dir.path().join("dst");
+    std::fs::write(&src, "x").unwrap();
+    std::fs::write(&dst, "x").unwrap();
+    let csrc = std::ffi::CString::new(s(&src)).unwrap();
+    let key = std::ffi::CString::new("user.pgcov").unwrap();
+    // SAFETY: NUL-terminated path and key, valid 1-byte value slice.
+    let rc = unsafe { libc::setxattr(csrc.as_ptr(), key.as_ptr(), b"1".as_ptr().cast(), 1, 0) };
+    if rc == 0 {
+        dist::copyxattr(&s(&src), &s(&dst)).unwrap();
+        dist::copyxattr(&s(&src), "/dev/null").unwrap();
+    }
+}

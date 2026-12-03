@@ -1195,7 +1195,10 @@ fn validate_candidates(value: &Json, item_index: usize) -> Result<usize> {
     Ok(candidates.len())
 }
 
-fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String, &[(PyStr, Json)])> {
+type QueueEvidence<'a> = (BTreeSet<String>, String, &'a [(PyStr, Json)]);
+type QueueHeader<'a> = (String, bool, &'a [(PyStr, Json)]);
+
+fn validate_queue_metadata(queue: &Json) -> Result<QueueHeader<'_>> {
     let Json::Object(pairs) = queue else {
         return Err(Error::monitor(
             "Queue or decision schema version is unsupported.",
@@ -1235,6 +1238,11 @@ fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String, &[
             &format!("Impact queue source_digests {name}"),
         )?;
     }
+    let (observed_at, complete) = validate_queue_sources(queue, digests)?;
+    Ok((observed_at, complete, pairs))
+}
+
+fn validate_queue_sources(queue: &Json, digests: &Json) -> Result<(String, bool)> {
     let baseline = queue.at("baseline");
     if !baseline.has_exactly(&BASELINE_QUEUE_FIELDS) {
         return Err(Error::monitor(
@@ -1267,6 +1275,94 @@ fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String, &[
             "Impact queue observation id must equal the observation source digest.",
         ));
     }
+    Ok((observed_at, complete))
+}
+
+fn validate_queue_item<'a>(
+    item: &'a Json,
+    index: usize,
+    queue_item_ids: &mut HashSet<String>,
+) -> Result<(&'a str, Option<String>)> {
+    if !item.has_exactly(&ITEM_FIELDS) {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} has an invalid shape."
+        )));
+    }
+    let item_id = non_empty(
+        item.at("item_id"),
+        &format!("impact queue item {index} item_id"),
+    )?;
+    if !queue_item_ids.insert(item_id.clone()) {
+        return Err(Error::monitor("Impact queue contains duplicate item IDs."));
+    }
+    let Some(state) = one_of(item.at("state"), &["OPEN", "BLOCKED"]) else {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} has an unsupported state."
+        )));
+    };
+    let rule = item
+        .at("change_kind")
+        .as_str()
+        .and_then(|kind| Some((kind, change_kind_rule(kind)?)));
+    let Some((change_kind, (expected_state, supported))) = rule else {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} has an unsupported change_kind."
+        )));
+    };
+    validate_source(item.at("source"), index, change_kind)?;
+    validate_queue_item_mapping(item, index, state, expected_state, supported)?;
+    Ok((change_kind, (state == "OPEN").then_some(item_id)))
+}
+
+fn validate_queue_item_mapping(
+    item: &Json,
+    index: usize,
+    state: &str,
+    expected_state: &str,
+    supported: &[&str],
+) -> Result<()> {
+    let candidate_count = validate_candidates(item.at("impact_candidates"), index)?;
+    let Some(mapping_status) = one_of(item.at("mapping_status"), &MAPPING_STATUSES) else {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} has an unsupported mapping_status."
+        )));
+    };
+    if mapping_status == "MAPPED" && candidate_count == 0 {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} cannot be MAPPED without a candidate."
+        )));
+    }
+    if mapping_status != "MAPPED" && candidate_count > 0 {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} with candidates must be MAPPED."
+        )));
+    }
+    if state != expected_state {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} change_kind must remain {expected_state}."
+        )));
+    }
+    if !supported.contains(&mapping_status) {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} mapping_status is unsupported for its change_kind."
+        )));
+    }
+    let Json::Array(limitations) = item.at("limitations") else {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} limitations must be a list."
+        )));
+    };
+    for (limitation_index, limitation) in limitations.iter().enumerate().map(|(i, l)| (i + 1, l)) {
+        non_empty(
+            limitation,
+            &format!("impact queue item {index} limitation {limitation_index}"),
+        )?;
+    }
+    Ok(())
+}
+
+fn validate_queue_evidence(queue: &Json) -> Result<QueueEvidence<'_>> {
+    let (observed_at, complete, pairs) = validate_queue_metadata(queue)?;
     let Json::Array(items) = queue.at("items") else {
         return Err(Error::monitor("Impact queue items must be a list."));
     };
@@ -1275,78 +1371,13 @@ fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String, &[
     let mut incomplete_scope_count = 0;
     let mut missing_observation_count = 0;
     for (index, item) in items.iter().enumerate().map(|(i, t)| (i + 1, t)) {
-        if !item.has_exactly(&ITEM_FIELDS) {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} has an invalid shape."
-            )));
-        }
-        let item_id = non_empty(
-            item.at("item_id"),
-            &format!("impact queue item {index} item_id"),
-        )?;
-        if !queue_item_ids.insert(item_id.clone()) {
-            return Err(Error::monitor("Impact queue contains duplicate item IDs."));
-        }
-        let Some(state) = one_of(item.at("state"), &["OPEN", "BLOCKED"]) else {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} has an unsupported state."
-            )));
-        };
-        let rule = item
-            .at("change_kind")
-            .as_str()
-            .and_then(|kind| Some((kind, change_kind_rule(kind)?)));
-        let Some((change_kind, (expected_state, supported))) = rule else {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} has an unsupported change_kind."
-            )));
-        };
+        let (change_kind, open_id) = validate_queue_item(item, index, &mut queue_item_ids)?;
         match change_kind {
             "INCOMPLETE_SCOPE" => incomplete_scope_count += 1,
             "MISSING_OBSERVATION" => missing_observation_count += 1,
             _ => {}
         }
-        validate_source(item.at("source"), index, change_kind)?;
-        let candidate_count = validate_candidates(item.at("impact_candidates"), index)?;
-        let Some(mapping_status) = one_of(item.at("mapping_status"), &MAPPING_STATUSES) else {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} has an unsupported mapping_status."
-            )));
-        };
-        if mapping_status == "MAPPED" && candidate_count == 0 {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} cannot be MAPPED without a candidate."
-            )));
-        }
-        if mapping_status != "MAPPED" && candidate_count > 0 {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} with candidates must be MAPPED."
-            )));
-        }
-        if state != expected_state {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} change_kind must remain {expected_state}."
-            )));
-        }
-        if !supported.contains(&mapping_status) {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} mapping_status is unsupported for its change_kind."
-            )));
-        }
-        let Json::Array(limitations) = item.at("limitations") else {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} limitations must be a list."
-            )));
-        };
-        for (limitation_index, limitation) in
-            limitations.iter().enumerate().map(|(i, l)| (i + 1, l))
-        {
-            non_empty(
-                limitation,
-                &format!("impact queue item {index} limitation {limitation_index}"),
-            )?;
-        }
-        if state == "OPEN" {
+        if let Some(item_id) = open_id {
             open_items.insert(item_id);
         }
     }

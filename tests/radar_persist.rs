@@ -964,6 +964,9 @@ fn mapping_queue_and_util_validation_edge_paths() {
 
     let bad_json = dir.path().join("bad.json");
     std::fs::write(&bad_json, "{bad").unwrap();
+    let other_file = dir.path().join("other.json");
+    std::fs::write(&other_file, "{}").unwrap();
+    persist::refuse_input_overwrite(&[py(&other_file)], &[py(&bad_json)]).unwrap();
     let snap = tax_radar_au::radar::util::SourceSnapshot::capture(
         &tax_radar_au::pypath::PyPath::new(bad_json.to_str().unwrap()),
         "bad",

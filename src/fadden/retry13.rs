@@ -339,25 +339,10 @@ mod tests {
         std::fs::create_dir(&backup).unwrap();
         std::fs::write(std::path::Path::new(&backup).join("x"), b"1").unwrap();
 
-        struct NoopHttp;
-        impl Http for NoopHttp {
-            fn get(
-                &mut self,
-                _: &str,
-                _: Option<usize>,
-                _: &mut http::Request,
-            ) -> Result<http::Response, http::Failure> {
-                Err(http::Failure::Transport("unused".into()))
-            }
-            fn sleep(&mut self, _: f64) {}
-            fn today(&mut self) -> String {
-                "2026-01-01".into()
-            }
-        }
-        let mut http = NoopHttp;
+        let mut http = http::connect();
         let mut run = Run::default();
         let retry = Retry {
-            http: &mut http,
+            http: http.as_mut(),
             scratch: &dir.path().to_string_lossy(),
             epub_dir: &dir.path().to_string_lossy(),
             manifest_path: &p,
@@ -394,11 +379,9 @@ mod tests {
             _: bool,
             _: &mut http::Request,
         ) -> Result<http::Transfer, http::Failure> {
-            if let Ok(entries) = std::fs::read_dir(&self.0) {
-                for entry in entries.flatten() {
-                    if entry.file_name().to_string_lossy().contains(".rollback") {
-                        let _ = std::fs::remove_file(entry.path());
-                    }
+            for entry in std::fs::read_dir(&self.0).unwrap().flatten() {
+                if entry.file_name().to_string_lossy().contains(".rollback") {
+                    let _ = std::fs::remove_file(entry.path());
                 }
             }
             Err(http::Failure::Uncaught {
@@ -426,6 +409,16 @@ mod tests {
         )
         .unwrap();
         let mut http = SabotageHttp(epub_dir.to_string_lossy().into_owned());
+        assert!(
+            http.get(
+                "https://example.invalid",
+                None,
+                &mut http::Request::default()
+            )
+            .is_err()
+        );
+        http.sleep(0.0);
+        assert_eq!(http.today(), "2026-01-01");
         let mut run = Run::default();
         let err = super::run(
             &mut http,

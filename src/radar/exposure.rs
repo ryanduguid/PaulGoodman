@@ -212,18 +212,10 @@ pub fn exposure(queue_path: &PyPath, profiles_path: &PyPath) -> Result<Json> {
     let mut matched_profiles: HashSet<&str> = HashSet::new();
     let mut match_count = 0usize;
     let mut work = 0usize;
-    let queue_items = if let Json::Array(items) = queue.at("items") {
-        items.as_slice()
-    } else {
-        &[]
-    };
+    let queue_items = super::json_array(queue.at("items"));
     for item in queue_items {
         let mut found: HashMap<&str, (BTreeSet<String>, BTreeSet<String>)> = HashMap::new();
-        let candidates = if let Json::Array(c) = item.at("impact_candidates") {
-            c.as_slice()
-        } else {
-            &[]
-        };
+        let candidates = super::json_array(item.at("impact_candidates"));
         for candidate in candidates {
             let skill = candidate.at("skill_ref").as_str().unwrap_or_default();
             let mapping_id = candidate.at("mapping_id").as_str().unwrap_or_default();

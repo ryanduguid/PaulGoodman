@@ -447,7 +447,8 @@ mod tests {
         assert!(super::earlier_titles(&bad.to_string_lossy()).is_err());
 
         let deep = dir.path().join("deep.json");
-        std::fs::write(&deep, format!("{}{}", "[".repeat(600), "]".repeat(600))).unwrap();
+        let n = 2 * crate::pyjson::MAX_DEPTH;
+        std::fs::write(&deep, format!("{}{}", "[".repeat(n), "]".repeat(n))).unwrap();
         assert!(super::earlier_titles(&deep.to_string_lossy()).is_err());
     }
 }

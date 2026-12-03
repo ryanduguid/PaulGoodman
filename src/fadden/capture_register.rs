@@ -616,89 +616,104 @@ fn load_manifest(path: &PyPath) -> Result<Vec<Json>, Exc> {
     Ok(items)
 }
 
+fn project_baseline_source(index: usize, row: &Json, title_id: &str) -> Result<(P, P, Json), Exc> {
+    let field = |name: &str| format!("manifest title {index} {name}");
+    let compilation_date = date(get(row, "versionStart"), &field("versionStart"))?;
+    let source_url = required_text(get(row, "sourceUrl"), &field("sourceUrl"))?;
+    let compilation_text = pyvalue::points_lossy(&compilation_date);
+    let expected = format!(
+        "{REGISTER_SITE}/{title_id}/{compilation_text}/{compilation_text}/text/original/epub"
+    );
+    if source_url != pts(&expected) {
+        return Err(capture_error(format!(
+            "manifest title {index} sourceUrl does not match its title and version."
+        )));
+    }
+    let Some(raw_number) = row.get("compilationNumber") else {
+        return Err(capture_error(format!(
+            "manifest title {index} compilationNumber is required."
+        )));
+    };
+    let compilation_number = match raw_number {
+        Json::Null => Json::Null,
+        other => text_json(required_text(other, &field("compilationNumber"))?),
+    };
+    Ok((compilation_date, source_url, compilation_number))
+}
+
+fn project_baseline_row(index: usize, row: &Json) -> Result<(String, P, Json), Exc> {
+    let field = |name: &str| format!("manifest title {index} {name}");
+    let title_id = register_id(get(row, "id")).map_err(|e| capture_error(value_message(e)))?;
+    let collection = required_text(get(row, "collection"), &field("collection"))?;
+    if !COLLECTIONS.iter().any(|c| pts(c) == collection) {
+        return Err(capture_error(format!(
+            "manifest title {index} collection is unsupported."
+        )));
+    }
+    let (compilation_date, source_url, compilation_number) =
+        project_baseline_source(index, row, &title_id)?;
+    let (current, current_start) = project_baseline_currency(index, row)?;
+    let name = required_text(get(row, "name"), &field("name"))?;
+    let retrieved = date(get(row, "retrieved"), &field("retrieved"))?;
+    let entry = obj(vec![
+        ("register_id", Json::str(&title_id)),
+        ("name", text_json(name)),
+        ("collection", text_json(collection)),
+        ("compilation_number", compilation_number),
+        ("compilation_date", text_json(compilation_date)),
+        ("version_is_current", Json::Bool(current)),
+        (
+            "current_version_start",
+            current_start.map_or(Json::Null, text_json),
+        ),
+        ("retrieved", text_json(retrieved.clone())),
+        ("source_url", text_json(source_url)),
+        (
+            "register_page",
+            Json::str(&format!("{REGISTER_SITE}/{title_id}/latest/text")),
+        ),
+    ]);
+    Ok((title_id, retrieved, entry))
+}
+
+fn project_baseline_currency(index: usize, row: &Json) -> Result<(bool, Option<P>), Exc> {
+    let field = |name: &str| format!("manifest title {index} {name}");
+    let current = match row.get("version_is_current") {
+        None => true,
+        Some(Json::Bool(b)) => *b,
+        Some(_) => {
+            return Err(capture_error(format!(
+                "manifest title {index} version_is_current must be a boolean."
+            )));
+        }
+    };
+    let current_start = match get(row, "current_version_start") {
+        Json::Null => None,
+        other => Some(date(other, &field("current_version_start"))?),
+    };
+    if !current && current_start.is_none() {
+        return Err(capture_error(format!(
+            "manifest title {index} current_version_start is required when not current."
+        )));
+    }
+    Ok((current, current_start))
+}
+
 /// `_project_baseline(rows)`: the monitor baseline and its sorted titles.
 fn project_baseline(rows: &[Json]) -> Result<(Json, Vec<Json>), Exc> {
     let mut titles: Vec<(String, Json)> = Vec::new();
     let mut retrieved_max: Option<P> = None;
     for (index, row) in rows.iter().enumerate() {
-        let index = index + 1;
-        let field = |name: &str| format!("manifest title {index} {name}");
-        let title_id = register_id(get(row, "id")).map_err(|e| capture_error(value_message(e)))?;
+        let (title_id, retrieved, entry) = project_baseline_row(index + 1, row)?;
         if titles.iter().any(|(id, _)| *id == title_id) {
             return Err(capture_error(
                 "manifest contains duplicate Register identifiers.",
             ));
         }
-        let collection = required_text(get(row, "collection"), &field("collection"))?;
-        if !COLLECTIONS.iter().any(|c| pts(c) == collection) {
-            return Err(capture_error(format!(
-                "manifest title {index} collection is unsupported."
-            )));
-        }
-        let compilation_date = date(get(row, "versionStart"), &field("versionStart"))?;
-        let source_url = required_text(get(row, "sourceUrl"), &field("sourceUrl"))?;
-        let compilation_text = pyvalue::points_lossy(&compilation_date);
-        let expected_source_url = format!(
-            "{REGISTER_SITE}/{title_id}/{compilation_text}/{compilation_text}/text/original/epub"
-        );
-        if source_url != pts(&expected_source_url) {
-            return Err(capture_error(format!(
-                "manifest title {index} sourceUrl does not match its title and version."
-            )));
-        }
-        let Some(raw_number) = row.get("compilationNumber") else {
-            return Err(capture_error(format!(
-                "manifest title {index} compilationNumber is required."
-            )));
-        };
-        let compilation_number = match raw_number {
-            Json::Null => Json::Null,
-            other => text_json(required_text(other, &field("compilationNumber"))?),
-        };
-        let current = match row.get("version_is_current") {
-            None => true,
-            Some(Json::Bool(b)) => *b,
-            Some(_) => {
-                return Err(capture_error(format!(
-                    "manifest title {index} version_is_current must be a boolean."
-                )));
-            }
-        };
-        let current_start = match get(row, "current_version_start") {
-            Json::Null => None,
-            other => Some(date(other, &field("current_version_start"))?),
-        };
-        if !current && current_start.is_none() {
-            return Err(capture_error(format!(
-                "manifest title {index} current_version_start is required when not current."
-            )));
-        }
-        let name = required_text(get(row, "name"), &field("name"))?;
-        let retrieved = date(get(row, "retrieved"), &field("retrieved"))?;
         if retrieved_max.as_ref().is_none_or(|max| retrieved > *max) {
-            retrieved_max = Some(retrieved.clone());
+            retrieved_max = Some(retrieved);
         }
-        titles.push((
-            title_id.clone(),
-            obj(vec![
-                ("register_id", Json::str(&title_id)),
-                ("name", text_json(name)),
-                ("collection", text_json(collection)),
-                ("compilation_number", compilation_number),
-                ("compilation_date", text_json(compilation_date)),
-                ("version_is_current", Json::Bool(current)),
-                (
-                    "current_version_start",
-                    current_start.map_or(Json::Null, text_json),
-                ),
-                ("retrieved", text_json(retrieved)),
-                ("source_url", text_json(source_url)),
-                (
-                    "register_page",
-                    Json::str(&format!("{REGISTER_SITE}/{title_id}/latest/text")),
-                ),
-            ]),
-        ));
+        titles.push((title_id, entry));
     }
     titles.sort_by(|a, b| a.0.cmp(&b.0));
     let projected: Vec<Json> = titles.into_iter().map(|(_, t)| t).collect();
@@ -913,14 +928,14 @@ fn evaluate_exchange(
             .ok_or_else(|| capture_error("headers is not a mapping"))?;
         Ok((checked_at, normalised_headers(headers)?))
     })();
+    // utc_timestamp and normalised_headers only fail with CaptureError.
     let (checked_at, headers, mut problem) = match checked {
         Ok((checked_at, headers)) => (checked_at, headers, None),
-        Err(error) if capture_message(&error).is_some() => (
+        Err(_) => (
             pts("1970-01-01T00:00:00Z"),
             Vec::new(),
             Some("INVALID_EXCHANGE"),
         ),
-        Err(error) => return Err(error),
     };
 
     let mut response_sha256 = None;
@@ -2102,10 +2117,22 @@ mod tests {
     }
 
     #[test]
-    fn helpers_session_odata_and_retain_cover_edge_errors() {
+    fn uncaught_http_session_and_odata_cover_edge_errors() {
         assert_eq!(value_message(Exc::Runtime("boom".into())), "boom");
         assert!(object_keys(&Json::Null).is_empty());
-        let mut session = HttpsSession::new(Box::new(UncaughtHttp));
+        let mut raw_http = UncaughtHttp;
+        assert!(
+            raw_http
+                .get(
+                    "https://example.invalid",
+                    None,
+                    &mut http::Request::default()
+                )
+                .is_err()
+        );
+        raw_http.sleep(0.0);
+        assert_eq!(raw_http.today(), "2026-01-01");
+        let mut session = HttpsSession::new(Box::new(raw_http));
         assert!(matches!(
             session.get(&current_url("C2099A00001")),
             Err(Exc::Value {
@@ -2113,6 +2140,10 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn helpers_session_odata_and_retain_cover_edge_errors() {
         let deep = "[".repeat(2 * pyjson::MAX_DEPTH);
         assert_eq!(
             parse_odata_rows(deep.as_bytes(), "C2099A00001", "current").unwrap(),
@@ -2130,7 +2161,7 @@ mod tests {
         );
         let title = obj(vec![
             ("register_id", Json::str("C2099A00001")),
-            ("collection", Json::str("Acts")),
+            ("collection", Json::str("Act")),
         ]);
         let mut ev = Vec::new();
         assert!(matches!(
@@ -2149,6 +2180,26 @@ mod tests {
         };
         ev.push(("evidence/a.json".into(), b"a".to_vec()));
         assert!(retain(&evaluated, &mut ev).is_err());
+    }
+
+    #[test]
+    fn manifest_growth_is_rejected_after_read_twice() {
+        let dir = tempfile::tempdir().unwrap();
+        let grew = dir.path().join("grew.json");
+        std::fs::write(&grew, "[]").unwrap();
+        let grew_path = grew.clone();
+        set_open_hook(move |_| {
+            let mut f = std::fs::OpenOptions::new()
+                .write(true)
+                .open(&grew_path)
+                .unwrap();
+            std::io::Write::write_all(&mut f, &vec![b' '; MAX_MANIFEST_BYTES as usize + 1])
+                .unwrap();
+            None
+        });
+        let grew_err = load_manifest(&PyPath::new(grew.to_str().unwrap()));
+        clear_hooks();
+        assert!(grew_err.is_err());
     }
 
     #[test]
@@ -2200,7 +2251,7 @@ mod tests {
         let title = obj(vec![
             ("register_id", Json::str("C2099A00001")),
             ("name", Json::str("Act")),
-            ("collection", Json::str("Acts")),
+            ("collection", Json::str("Act")),
             ("compilation_number", Json::str("C1")),
             ("compilation_date", Json::str("2025-01-01")),
             ("version_is_current", Json::Bool(true)),
@@ -2227,6 +2278,46 @@ mod tests {
         json_bytes(&base).unwrap()
     }
 
+    fn sample_capture_doc(base_sha: &str, results: Json) -> Vec<u8> {
+        let cap = obj(vec![
+            ("schema_version", Json::str(CAPTURE_SCHEMA)),
+            ("mode", Json::str("live")),
+            ("observed_at", Json::str("2026-02-01T00:00:00Z")),
+            ("source_api", Json::str(SOURCE_API)),
+            ("baseline_sha256", Json::str(base_sha)),
+            (
+                "expected_register_ids",
+                Json::Array(vec![Json::str("C2099A00001")]),
+            ),
+            ("complete", Json::Bool(true)),
+            ("results", results),
+        ]);
+        json_bytes(&cap).unwrap()
+    }
+
+    fn sample_result(headers: Json) -> Json {
+        let req = obj(vec![
+            ("role", Json::str("current")),
+            ("url", Json::str(&current_url("C2099A00001"))),
+            ("checked_at", Json::str("2026-02-01T00:00:00Z")),
+            ("http_status", Json::Null),
+            ("transport_error_category", Json::str("TRANSPORT_ERROR")),
+            ("attempt_count", Json::Int(1.into())),
+            ("response_headers", headers),
+            ("response_length", Json::Null),
+            ("response_sha256", Json::Null),
+            ("evidence_path", Json::Null),
+        ]);
+        obj(vec![
+            ("register_id", Json::str("C2099A00001")),
+            ("collection", Json::str("Act")),
+            ("checked_at", Json::str("2026-02-01T00:00:00Z")),
+            ("state", Json::str("LOOKUP_FAILED")),
+            ("error_category", Json::str("TRANSPORT_ERROR")),
+            ("requests", Json::Array(vec![req])),
+        ])
+    }
+
     #[test]
     fn staged_graph_rejects_non_array_results_and_observations() {
         let dir = tempfile::tempdir().unwrap();
@@ -2234,42 +2325,42 @@ mod tests {
         std::fs::create_dir_all(stage.join("evidence")).unwrap();
         let base_bytes = sample_baseline_bytes();
         let base_sha = sha256_id(&base_bytes);
-        let cap_bad = obj(vec![
-            ("schema_version", Json::str(CAPTURE_SCHEMA)),
-            ("mode", Json::str("live")),
-            ("observed_at", Json::str("2026-02-01T00:00:00Z")),
-            ("source_api", Json::str(SOURCE_API)),
-            ("baseline_sha256", Json::str(&base_sha)),
-            (
-                "expected_register_ids",
-                Json::Array(vec![Json::str("C2099A00001")]),
-            ),
-            ("complete", Json::Bool(true)),
-            ("results", Json::Null),
-        ]);
-        let cap_bytes = json_bytes(&cap_bad).unwrap();
-        let obs_bad = obj(vec![
-            ("schema_version", Json::str(OBSERVATION_SCHEMA)),
-            ("mode", Json::str("live")),
-            ("observed_at", Json::str("2026-02-01T00:00:00Z")),
-            ("scope_id", Json::str(OBSERVATION_SCOPE)),
-            ("baseline_sha256", Json::str(&base_sha)),
-            ("capture_sha256", Json::str(&sha256_id(&cap_bytes))),
-            (
-                "expected_register_ids",
-                Json::Array(vec![Json::str("C2099A00001")]),
-            ),
-            ("complete", Json::Bool(true)),
-            ("run_status", Json::str("VERIFIED")),
-            ("observations", Json::Null),
-        ]);
+        let stage_path = PyPath::new(stage.to_str().unwrap());
+        let write_obs = |cap_bytes: &[u8]| {
+            let obs_bad = obj(vec![
+                ("schema_version", Json::str(OBSERVATION_SCHEMA)),
+                ("mode", Json::str("live")),
+                ("observed_at", Json::str("2026-02-01T00:00:00Z")),
+                ("scope_id", Json::str(OBSERVATION_SCOPE)),
+                ("baseline_sha256", Json::str(&base_sha)),
+                ("capture_sha256", Json::str(&sha256_id(cap_bytes))),
+                (
+                    "expected_register_ids",
+                    Json::Array(vec![Json::str("C2099A00001")]),
+                ),
+                ("complete", Json::Bool(true)),
+                ("run_status", Json::str("BLOCKED")),
+                ("observations", Json::Null),
+            ]);
+            std::fs::write(stage.join("register-capture.json"), cap_bytes).unwrap();
+            std::fs::write(
+                stage.join("register-observation.json"),
+                json_bytes(&obs_bad).unwrap(),
+            )
+            .unwrap();
+        };
         std::fs::write(stage.join("monitor-baseline.json"), &base_bytes).unwrap();
-        std::fs::write(stage.join("register-capture.json"), &cap_bytes).unwrap();
-        std::fs::write(
-            stage.join("register-observation.json"),
-            json_bytes(&obs_bad).unwrap(),
-        )
-        .unwrap();
-        assert!(validate_staged_graph(&PyPath::new(stage.to_str().unwrap())).is_err());
+        write_obs(&sample_capture_doc(&base_sha, Json::Null));
+        assert!(validate_staged_graph(&stage_path).is_err());
+        write_obs(&sample_capture_doc(
+            &base_sha,
+            Json::Array(vec![sample_result(Json::Null)]),
+        ));
+        assert!(validate_staged_graph(&stage_path).is_err());
+        write_obs(&sample_capture_doc(
+            &base_sha,
+            Json::Array(vec![sample_result(obj(vec![]))]),
+        ));
+        assert!(validate_staged_graph(&stage_path).is_err());
     }
 }

@@ -1125,12 +1125,12 @@ mod tests {
         Json::obj([
             ("register_id", Json::str("C2099A00001")),
             ("state", Json::str("SUPERSEDED")),
-            ("collection", Json::str("Acts")),
+            ("collection", Json::str("Act")),
             ("observed_register_document_id", Json::str(doc)),
             ("observed_compilation_number", Json::str("C2")),
             ("observed_compilation_date", Json::str("2026-02-01")),
             ("content_sha256", Json::str(sha)),
-            ("content_kind", Json::str("text")),
+            ("content_kind", Json::str("source-document")),
             ("content_media_type", Json::str("text/html")),
         ])
     }
@@ -1165,7 +1165,7 @@ mod tests {
         let ver = Json::str("0.9.0");
         let t_ok = Json::obj([
             ("register_id", Json::str("C2099A00001")),
-            ("collection", Json::str("Acts")),
+            ("collection", Json::str("Act")),
             ("name", Json::str("Act")),
             ("compilation_number", Json::str("C1")),
             ("compilation_date", Json::str("not-a-date")),
@@ -1181,6 +1181,20 @@ mod tests {
             vec![sample_superseded("C2099C00002", &sha)],
         );
         assert!(build_publication_bundles(&base, &bad_date, &sha, &sha, &ver).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        let parent = PyPath::new(dir.path().to_str().unwrap());
+        let staging = parent.join(".out.publication-bundles-1.tmp");
+        set_fault_hook(|step| match step {
+            Step::Lstat(p) => Some(OsError::new(
+                &std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+                Some(p),
+                Style::Native,
+            )),
+            _ => None,
+        });
+        let err = remove_owned_staging(&staging, &parent, ".out.publication-bundles-");
+        FAULT_HOOK.with(|h| *h.borrow_mut() = None);
+        assert!(matches!(err, Err(Exc::Os(_))));
     }
 
     #[test]

@@ -411,14 +411,13 @@ pub fn check_engines(data: &[u8]) -> Result<(), String> {
         (STATUTORY, 0),
         (STATUTORY, pyre::I),
     ];
-    for (pattern, flags) in patterns {
+    patterns.into_iter().try_for_each(|(pattern, flags)| {
         expect_engines_agree(
             pyre::re(pattern, flags).engines_agree(&text),
             pattern,
             &text,
-        )?;
-    }
-    Ok(())
+        )
+    })
 }
 
 /// The fuzz target's invariants for one input (fuzz/fuzz_targets): every
@@ -579,7 +578,7 @@ mod tests {
         let path = dir.path().join("allow.json");
         std::fs::write(
             &path,
-            r#"{"entries":[{"register_id":"A","kind":"email","sha256":"0000000000000000000000000000000000000000000000000000000000000000","reason":123}]}"#,
+            r#"{"schema_version":1,"entries":[{"register_id":"A","kind":"email","sha256":"0000000000000000000000000000000000000000000000000000000000000000","reason":123}]}"#,
         )
         .unwrap();
         assert!(load_contact_allowlist(&path.to_string_lossy()).is_err());

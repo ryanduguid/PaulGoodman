@@ -551,9 +551,9 @@ mod tests {
     #[test]
     fn xml_parser_refuses_empty_wrong_root_and_sectionless_documents() {
         assert!(parse("", "x", "X").is_err());
-        assert!(parse("<other/>", "x", "X").is_err());
-        let empty = r#"<act id="x" title="X" date.as.at="2026-01-01"><level><heading><no>1</no>Title</heading></level></act>"#;
+        assert!(parse("<other></other>", "x", "X").is_err());
+        let empty = r#"<act id="x" title="X" first.valid.date="2026-01-01"><part><heading><no>1</no>Title</heading></part></act>"#;
         let err = parse(empty, "x", "X").unwrap_err();
-        assert!(err.to_string().contains("no "), "{err}");
+        assert!(err.to_string().contains("no sections found"), "{err}");
     }
 }

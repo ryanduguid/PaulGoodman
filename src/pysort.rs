@@ -691,14 +691,14 @@ mod tests {
             Int(i64),
             Str,
         }
-        let mut v = vec![V::Int(42), V::Int(1), V::Str];
+        let mut v = vec![V::Str, V::Str, V::Int(42), V::Int(1)];
         let error = sort(&mut v, |a, b| match (a, b) {
             (V::Int(x), V::Int(y)) => Ok(x < y),
             (V::Str, V::Int(y)) => Err(format!("str < {y}")),
             _ => Ok(false),
         })
         .unwrap_err();
-        assert_eq!(error, "str < 1");
+        assert_eq!(error, "str < 42");
     }
 
     #[test]
@@ -721,13 +721,13 @@ mod tests {
         let a = std::iter::once(5).chain(100..148).chain([200]);
         let b = (1..=4).chain(6..=11).chain(150..172);
         check(a.chain(b).collect());
-        // merge_at: na == 0 after reversing a descending run
-        check((0..32).rev().chain(31..63).collect());
-        // merge_force_collapse: pending = [120, 32, 32, 34] hits n -= 1
-        let four = (1000..1120)
-            .chain(500..532)
-            .chain(200..232)
-            .chain(0..34)
+        // merge_at: na == 0 after reversing a descending run (len > 64)
+        check((0..40).rev().chain(40..80).collect());
+        // merge_force_collapse: pending = [250, 32, 68, 50] has powers 1 <= 2 <= 3 and hits n -= 1
+        let four = (1000..1250)
+            .chain(700..732)
+            .chain(400..468)
+            .chain(100..150)
             .collect();
         check(four);
         // merge_at: gallop_right error

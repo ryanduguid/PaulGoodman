@@ -994,6 +994,7 @@ mod tests {
         let mut doc = Doc::new(&sizes, Counts::default());
         doc.run(
             "<html><body>\
+             <p>note</p>\
              <img src=\"arms.png\" width=\"120\" height=\"90\"/>\
              <img src=\"formula.png\" width=\"480\" height=\"90\"/>\
              <img src=\"light.png\" width=\"120\" height=\"90\"/>\
@@ -1023,8 +1024,12 @@ mod tests {
 
     #[test]
     fn a_valueless_class_is_not_a_section_number() {
+        assert_eq!(
+            rows_for("<p>lead</p><table><tr><td>1</td></tr></table>"),
+            table(&[&["1"]])
+        );
         let paragraphs: Vec<(String, bool)> = blocks(
-            "<html><body><p class>Preamble <span class>1</span> text</p>\
+            "<html><body><img src=\"a.png\"/><p class>Preamble <span class>1</span> text</p>\
              <p class=\"ActHead5\"><span class=\"CharSectno\">2</span> Title</p>\
              </body></html>",
         )
