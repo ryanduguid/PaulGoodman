@@ -552,32 +552,37 @@ fn title(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
     if same {
         run.print(&same_notice(&held));
     } else {
-        for (name, mark) in [("added", '+'), ("removed", '-'), ("changed", '~')] {
-            for item in items(&report, name) {
-                run.print(&place_line(mark, item));
-            }
-        }
-        let count = |name: &str| items(&report, name).len();
-        run.print(&format!(
-            "{} added, {} removed, {} changed.",
-            count("added"),
-            count("removed"),
-            count("changed")
-        ));
-        let moved: Vec<String> = moved(&report)
-            .iter()
-            .map(|label| format!("s {}", py_str(label)))
-            .collect();
-        if !moved.is_empty() {
-            run.print(&format!(
-                "Sections listed as both removed and added ({}) may have moved or had their \
-                 container retitled; fadden diff on a section shows its text.",
-                moved.join(", ")
-            ));
-        }
+        print_changes(run, &report);
     }
     run.print(CAVEAT);
     Ok(())
+}
+
+/// The listed sections, their count line and the note on any that may have moved.
+fn print_changes(run: &mut Run, report: &Json) {
+    for (name, mark) in [("added", '+'), ("removed", '-'), ("changed", '~')] {
+        for item in items(report, name) {
+            run.print(&place_line(mark, item));
+        }
+    }
+    let count = |name: &str| items(report, name).len();
+    run.print(&format!(
+        "{} added, {} removed, {} changed.",
+        count("added"),
+        count("removed"),
+        count("changed")
+    ));
+    let moved: Vec<String> = moved(report)
+        .iter()
+        .map(|label| format!("s {}", py_str(label)))
+        .collect();
+    if !moved.is_empty() {
+        run.print(&format!(
+            "Sections listed as both removed and added ({}) may have moved or had their \
+             container retitled; fadden diff on a section shows its text.",
+            moved.join(", ")
+        ));
+    }
 }
 
 /// One listed section: its mark, label and heading, then its container and, for a
