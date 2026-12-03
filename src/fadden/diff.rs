@@ -493,10 +493,9 @@ pub fn title_main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
 
 /// The items of the report's `name` list.
 fn items(report: &Json, name: &str) -> Vec<Json> {
-    let Json::Array(items) = report.at(name).clone() else {
-        unreachable!()
-    };
-    items
+    let list = report.at(name).clone();
+    let Json::Array(v) = list else { panic!() };
+    v
 }
 
 fn title(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
