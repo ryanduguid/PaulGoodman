@@ -824,9 +824,9 @@ impl Parser {
                     Some(Value::List(items)) => items.clone(),
                     _ => vec![],
                 };
-                if let Value::Str(s) = value {
-                    items.push(s);
-                }
+                // `values` has converted the argument, refusing a bad int;
+                // like `nargs="+"`, the list keeps the argument as given.
+                items.push(args[0].clone());
                 ns.insert(action.dest.clone(), Value::List(items));
             }
             Kind::Parsers => {
