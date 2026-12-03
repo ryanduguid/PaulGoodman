@@ -1184,13 +1184,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let parent = PyPath::new(dir.path().to_str().unwrap());
         let staging = parent.join(".out.publication-bundles-1.tmp");
-        set_fault_hook(|step| match step {
-            Step::Lstat(p) => Some(OsError::new(
-                &std::io::Error::from(std::io::ErrorKind::PermissionDenied),
-                Some(p),
-                Style::Native,
-            )),
-            _ => None,
+        set_fault_hook(|step| {
+            matches!(step, Step::Lstat(_)).then(|| {
+                OsError::new(
+                    &std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+                    None,
+                    Style::Native,
+                )
+            })
         });
         let err = remove_owned_staging(&staging, &parent, ".out.publication-bundles-");
         FAULT_HOOK.with(|h| *h.borrow_mut() = None);

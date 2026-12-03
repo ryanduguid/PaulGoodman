@@ -587,6 +587,8 @@ mod tests {
             .is_err()
         );
         assert!(validate_omissions(&om(Json::Array(vec![entry(Json::Null)]))).is_err());
+        let undated = Json::obj([("in_force_on", Json::str("2022-13-01"))]);
+        assert!(validate_omissions(&om(Json::Array(vec![undated]))).is_err());
         assert!(!same_object(&Json::Null, &Json::obj([])));
     }
 
@@ -624,6 +626,9 @@ mod tests {
         let missing = dir.path().join("missing");
         let ms = missing.to_str().unwrap();
         assert!(dated_folders(ms, &[], &mut stray).unwrap().is_empty());
+        let listed = ["2022-01-01".to_string()];
+        assert!(dated_folders(ms, &listed, &mut stray).unwrap().is_empty());
+        assert_eq!(stray.last().unwrap(), "2022-01-01 missing");
         let mut found = Findings::default();
         let empty = Json::obj([]);
         verify_title(ms, "C2099A00001", &empty, &[], &mut found, "lbl").unwrap();
