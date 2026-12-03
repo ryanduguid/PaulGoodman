@@ -191,6 +191,14 @@ fn invalid_choices_suggest_a_close_match() {
         "argument --mode: invalid choice: 'alpah', maybe you meant 'alpha'? \
          (choose from 'alpha', 'beta')",
     );
+    // Equal scores go to the greater choice, as difflib's nlargest does.
+    let tied = Parser::new("t").arg(Action::option("--tie").choices(&["abd", "abe"]));
+    assert!(
+        outcome(&tied, &["--tie", "abc"])
+            .unwrap_err()
+            .1
+            .contains("maybe you meant 'abe'?")
+    );
     for word in ["baba", "abba"] {
         refused(
             &["x", "--pair", word],

@@ -2454,18 +2454,22 @@ mod tests {
         let big = dir.path().join("big.json");
         std::fs::write(&big, vec![b'a'; MAX_RESPONSE_BYTES + 1]).unwrap();
         assert!(read_response(big.to_str().unwrap()).is_err());
+        let mut absent = Json::obj([("a", Json::Null)]);
+        set(&mut absent, "b", Json::Bool(true));
+        assert_eq!(absent, Json::obj([("a", Json::Null)]));
         assert!(ordinary_directory_details(big.to_str().unwrap(), "x").is_err());
         assert!(!paths_collide("//unc/a", "/tmp/b"));
         assert!(preflight_output(&PyPath::new(&format!("{}/sub/out", big.display()))).is_err());
         let parent_dir = dir.path().join("parent_fail");
         let parent_str = parent_dir.to_str().unwrap().to_string();
-        set_fault_hook(move |step| match step {
-            Step::Stat(p) if p == parent_str => Some(OsError::new(
-                &std::io::Error::from(std::io::ErrorKind::PermissionDenied),
-                Some(p),
-                crate::pyos::Style::Native,
-            )),
-            _ => None,
+        set_fault_hook(move |step| {
+            matches!(step, Step::Stat(p) if p == parent_str).then(|| {
+                OsError::new(
+                    &std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+                    Some(parent_str.as_str()),
+                    crate::pyos::Style::Native,
+                )
+            })
         });
         let preflight_err =
             preflight_output(&PyPath::new(parent_dir.join("out").to_str().unwrap()));
