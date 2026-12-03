@@ -612,20 +612,29 @@ mod tests {
         };
         let rows_out = String::from_utf8(jsonl(src, &parsed, "2026-01-01")).unwrap();
         assert!(rows_out.contains(&src.title_page("act-1")));
-        let headed_only = Parsed {
+        let dir = tempfile::tempdir().unwrap();
+        let bad_dir = PyPath::new(dir.path().join("nope/sub").to_str().unwrap());
+        assert!(matches!(mkdir(&bad_dir), Err(Exc::Os(_))));
+    }
+
+    #[test]
+    fn a_section_without_text_writes_only_its_heading() {
+        let parsed = Parsed {
+            id: "act-1".into(),
+            name: "Act".into(),
+            collection: "Acts",
+            as_at: "2026-01-01".into(),
+            in_force: "2026-01-01".into(),
+            disclaimer: None,
             items: vec![Item::Row(1, 0)],
             rows: vec![Row {
                 kind: "section",
                 heading: "s 2".into(),
                 ..Row::default()
             }],
-            ..parsed
         };
-        let text = markdown(src, &headed_only, "2026-01-01");
+        let text = markdown(source("qld").unwrap(), &parsed, "2026-01-01");
         assert!(text.contains("\n## s 2\n"), "{text:?}");
-        let dir = tempfile::tempdir().unwrap();
-        let bad_dir = PyPath::new(dir.path().join("nope/sub").to_str().unwrap());
-        assert!(matches!(mkdir(&bad_dir), Err(Exc::Os(_))));
     }
 
     fn parse_pii(_: &str, id: &str, name: &str) -> Result<Parsed, Exc> {

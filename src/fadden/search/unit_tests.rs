@@ -261,7 +261,7 @@ fn search_printers_cover_edge_branches() {
 }
 
 #[test]
-fn search_read_corpus_and_build_cover_error_paths() {
+fn search_refuses_a_corpus_nested_too_deep() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("corpus");
     std::fs::create_dir_all(&root).unwrap();
@@ -277,6 +277,13 @@ fn search_read_corpus_and_build_cover_error_paths() {
         dir.path().join("i.db").to_str().unwrap().into(),
     ];
     assert_eq!(main(&argv, &mut Run::default()).unwrap(), 1);
+}
+
+#[test]
+fn search_read_corpus_refuses_bad_sources_and_markdown() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("corpus");
+    std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("sources.json"), "{bad").unwrap();
     assert!(read_corpus(root.to_str().unwrap()).is_err());
     std::fs::write(
