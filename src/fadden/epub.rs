@@ -110,14 +110,14 @@ pub fn read_file(path: &str) -> Result<Vec<u8>, Exc> {
     let mut file = pyos::open_read(path)?;
     let size = file
         .metadata()
-        .map_err(|e| pyos::OsError::new(&e, None, pyos::Style::Errno))?
+        .map_err(pyos::OsError::with(None, pyos::Style::Errno))?
         .len();
     if size > MAX_EPUB_BYTES {
         return Err(download("EPUB exceeds the compressed input budget"));
     }
     let mut data = Vec::with_capacity(size as usize);
     file.read_to_end(&mut data)
-        .map_err(|e| pyos::OsError::new(&e, None, pyos::Style::Errno))?;
+        .map_err(pyos::OsError::with(None, pyos::Style::Errno))?;
     Ok(data)
 }
 

@@ -39,6 +39,11 @@ impl OsError {
         }
     }
 
+    /// `new` for `map_err`: the error a call on `filename` raises.
+    pub fn with(filename: Option<&str>, style: Style) -> impl Fn(io::Error) -> Self + Copy + '_ {
+        move |error| OsError::new(&error, filename, style)
+    }
+
     /// An error from a call that names two paths, such as `os.replace(a, b)`.
     pub fn two(error: &io::Error, src: &str, dst: &str, style: Style) -> Self {
         let one = py::oserror_str(error, src, style.into());
@@ -127,7 +132,7 @@ pub fn open_read(path: &str) -> Result<File, OsError> {
     }
     let file = options
         .open(path)
-        .map_err(|e| OsError::new(&e, Some(path), Style::Errno))?;
+        .map_err(OsError::with(Some(path), Style::Errno))?;
     // FileIO refuses a directory that POSIX opened for reading.
     #[cfg(unix)]
     if file.metadata().is_ok_and(|m| m.is_dir()) {
@@ -150,7 +155,7 @@ pub fn create_new(path: &str, private: bool) -> Result<File, OsError> {
     let _ = private;
     options
         .open(path)
-        .map_err(|e| OsError::new(&e, Some(path), Style::Errno))
+        .map_err(OsError::with(Some(path), Style::Errno))
 }
 
 /// `os.lstat(path)`.
@@ -316,7 +321,7 @@ pub fn file_id(path: &str) -> Result<(u64, u64), OsError> {
     use std::os::unix::fs::MetadataExt;
     std::fs::metadata(path)
         .map(|m| (m.dev(), m.ino()))
-        .map_err(|e| OsError::new(&e, Some(path), Style::Native))
+        .map_err(OsError::with(Some(path), Style::Native))
 }
 
 /// The identity `os.path.samestat` compares: volume serial number and file index.

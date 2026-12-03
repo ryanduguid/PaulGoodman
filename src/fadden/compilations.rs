@@ -30,7 +30,7 @@ pub type Check = (&'static str, bool, String);
 
 /// The names in a directory, sorted.
 pub fn names(path: &str) -> Result<Vec<String>, Exc> {
-    let error = |e: std::io::Error| OsError::new(&e, Some(path), Style::Native);
+    let error = OsError::with(Some(path), Style::Native);
     let mut names = Vec::new();
     for entry in pyos::scandir(path).map_err(error)? {
         names.push(pyos::entry_name(&entry.map_err(error)?)?);

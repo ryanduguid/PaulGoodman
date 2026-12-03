@@ -200,8 +200,7 @@ pub fn remove_managed_tree(target: &str, candidate: &str, kind: &str) -> Result<
         ));
     }
     reject_symlinks(&candidate)?;
-    std::fs::remove_dir_all(&candidate)
-        .map_err(|e| OsError::new(&e, Some(&candidate), Style::Native))?;
+    std::fs::remove_dir_all(&candidate).map_err(OsError::with(Some(&candidate), Style::Native))?;
     Ok(())
 }
 
@@ -1061,8 +1060,8 @@ pub(crate) fn copyfile(src: &str, dst: &str, shown: &str) -> Result<(), Exc> {
 /// `shutil.copystat(src, dst)`: access and modification times, set by path,
 /// then on Linux the extended attributes, then the permission bits.
 fn copystat(src: &str, dst: &str) -> Result<(), OsError> {
-    let source = |e: std::io::Error| OsError::new(&e, Some(src), Style::Native);
-    let target = |e: std::io::Error| OsError::new(&e, Some(dst), Style::Native);
+    let source = OsError::with(Some(src), Style::Native);
+    let target = OsError::with(Some(dst), Style::Native);
     let meta = std::fs::metadata(src).map_err(source)?;
     #[cfg(unix)]
     {
@@ -1714,8 +1713,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         rate_records.push(record);
     }
     let rates_path = child(staging, &["rates", "rates.jsonl"])?;
-    std::fs::File::create(&rates_path)
-        .map_err(|e| OsError::new(&e, Some(&rates_path), Style::Errno))?;
+    std::fs::File::create(&rates_path).map_err(OsError::with(Some(&rates_path), Style::Errno))?;
     let mut rates_text = Vec::new();
     for record in &rate_records {
         let mut line = dumps_line(record, false);
@@ -1729,7 +1727,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     write_text(&rates_path, &rates_text)?;
     let rates_md_path = child(staging, &["rates", "RATES.md"])?;
     std::fs::File::create(&rates_md_path)
-        .map_err(|e| OsError::new(&e, Some(&rates_md_path), Style::Errno))?;
+        .map_err(OsError::with(Some(&rates_md_path), Style::Errno))?;
     write_text(&rates_md_path, &render_rates_markdown(&rate_records)?)?;
 
     // sources.json minus the dropped titles, every count rebuilt from what ships.
@@ -1917,10 +1915,10 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         write_text(&licence_dst, &pts(&rewritten))?;
     }
     let mode = std::fs::metadata(&licence_src)
-        .map_err(|e| OsError::new(&e, Some(&licence_src), Style::Native))?
+        .map_err(OsError::with(Some(&licence_src), Style::Native))?
         .permissions();
     std::fs::set_permissions(&licence_dst, mode)
-        .map_err(|e| OsError::new(&e, Some(&licence_dst), Style::Native))?;
+        .map_err(OsError::with(Some(&licence_dst), Style::Native))?;
 
     // INDEX.md and README.md describe the full corpus: rewrite both for dist.
     let index_text = crate::pyio::read_text(&child(&paths.root, &["INDEX.md"])?)?;
@@ -2204,7 +2202,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         for name in &step.files {
             let path = pypath::join(&step.top, name);
             size += std::fs::metadata(&path)
-                .map_err(|e| OsError::new(&e, Some(&path), Style::Native))?
+                .map_err(OsError::with(Some(&path), Style::Native))?
                 .len();
         }
     }
@@ -2448,6 +2446,8 @@ mod tests {
         );
         let missing = dir.path().join("missing");
         assert!(copystat(link_src.to_str().unwrap(), missing.to_str().unwrap()).is_err());
+        let nul = copystat(link_src.to_str().unwrap(), "a\0b").unwrap_err();
+        assert_eq!(nul.kind, std::io::ErrorKind::InvalidInput);
         #[cfg(target_os = "linux")]
         {
             use std::os::unix::ffi::OsStringExt;

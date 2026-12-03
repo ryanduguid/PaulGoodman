@@ -113,7 +113,7 @@ fn admit(
         return Ok(Err("invalid EPUB response".into()));
     }
     let size = std::fs::metadata(part)
-        .map_err(|e| OsError::new(&e, Some(part), Style::Errno))?
+        .map_err(OsError::with(Some(part), Style::Errno))?
         .len();
     crate::pyos::replace(part, dst)?;
     Ok(Ok(Fetched {
@@ -207,7 +207,8 @@ fn append_log_line(log: &mut File, line: &str) -> Result<(), Exc> {
         .and_then(|()| log.write_all(b"\n"));
     written
         .and_then(|()| log.flush())
-        .map_err(|e| OsError::new(&e, None, Style::Errno).into())
+        .map_err(OsError::with(None, Style::Errno))
+        .map_err(Into::into)
 }
 
 fn str_field(obj: &Json, key: &str) -> Result<String, Exc> {
@@ -268,7 +269,7 @@ fn cached(a: &Json, t: &Target, comp_reg: &Json) -> Result<Option<(Json, u64)>, 
         return Ok(None);
     }
     let sz = std::fs::metadata(&t.dst)
-        .map_err(|e| OsError::new(&e, Some(&t.dst), Style::Errno))?
+        .map_err(OsError::with(Some(&t.dst), Style::Errno))?
         .len();
     let field = |k: &str| prev.get(k).cloned().unwrap_or(Json::Null);
     let row = dict_update(
@@ -446,7 +447,7 @@ pub fn run(
         .create(true)
         .append(true)
         .open(&log_path)
-        .map_err(|e| OsError::new(&e, Some(&log_path), Style::Errno))?;
+        .map_err(OsError::with(Some(&log_path), Style::Errno))?;
     let mut pass = Pass {
         http,
         epub_dir,

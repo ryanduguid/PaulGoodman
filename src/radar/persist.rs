@@ -150,7 +150,7 @@ fn write_all(
     path: &PyPath,
     text: &str,
 ) -> std::result::Result<(), OsError> {
-    let os = |e: std::io::Error| OsError::new(&e, None, Style::Errno);
+    let os = OsError::with(None, Style::Errno);
     guarded(Step::Write, &path.display(), "", || {
         file.write_all(&text_bytes(text)).map_err(os)?;
         file.flush().map_err(os)?;

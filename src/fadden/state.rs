@@ -361,7 +361,7 @@ fn write_new(path: &PyPath, bytes: &[u8]) -> Result<(), Exc> {
     use std::io::Write;
     let mut file = crate::pyos::create_new(&path.display(), false)?;
     file.write_all(bytes)
-        .map_err(|e| crate::pyos::OsError::new(&e, None, crate::pyos::Style::Errno))?;
+        .map_err(crate::pyos::OsError::with(None, crate::pyos::Style::Errno))?;
     Ok(())
 }
 

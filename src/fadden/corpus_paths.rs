@@ -246,17 +246,16 @@ pub fn write_text_atomic_then(
             }
             let bytes: String = text.iter().filter_map(|&cp| char::from_u32(cp)).collect();
             file.write_all(bytes.as_bytes())
-                .map_err(|e| OsError::new(&e, None, Style::Errno))?;
+                .map_err(OsError::with(None, Style::Errno))?;
         }
         if let Some(error) = failure {
             return Err(error);
         }
-        file.sync_all()
-            .map_err(|e| OsError::new(&e, None, Style::Errno))?;
+        file.sync_all().map_err(OsError::with(None, Style::Errno))?;
         drop(file);
         if let Ok(meta) = std::fs::metadata(destination.fs()) {
             std::fs::set_permissions(&temporary, meta.permissions())
-                .map_err(|e| OsError::new(&e, Some(&temporary), Style::Errno))?;
+                .map_err(OsError::with(Some(&temporary), Style::Errno))?;
         }
         crate::pyos::replace(&temporary, path)?;
         Ok(())
@@ -306,7 +305,7 @@ pub fn write_text(path: &str, text: &[u32]) -> Result<(), Exc> {
     let mut file =
         std::fs::File::create(path).map_err(|e| OsError::new(&e, Some(path), Style::Errno))?;
     file.write_all(&bytes)
-        .map_err(|e| OsError::new(&e, None, Style::Errno))?;
+        .map_err(OsError::with(None, Style::Errno))?;
     Ok(())
 }
 

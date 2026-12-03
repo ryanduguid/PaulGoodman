@@ -834,7 +834,7 @@ pub fn verify_distribution(
         for name in &step.files {
             let path = pypath::join(&step.top, name);
             let meta = std::fs::metadata(&path)
-                .map_err(|e| pyos::OsError::new(&e, Some(&path), pyos::Style::Native))?;
+                .map_err(pyos::OsError::with(Some(&path), pyos::Style::Native))?;
             size += meta.len();
         }
     }

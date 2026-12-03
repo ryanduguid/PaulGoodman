@@ -84,7 +84,7 @@ pub fn prepare(module: &str, out: &str) -> Result<String, Exc> {
     let out_path = Path::new(out);
     if out_path.exists()
         && std::fs::read_dir(out_path)
-            .map_err(|e| OsError::new(&e, Some(out), Style::Errno))?
+            .map_err(OsError::with(Some(out), Style::Errno))?
             .next()
             .is_some()
     {
@@ -190,7 +190,7 @@ pub fn run_subprocess(
     cmd.args(args).env("FADDEN_MODULE_DIR", scratch);
     let output = cmd
         .output()
-        .map_err(|e| OsError::new(&e, Some(binary), Style::Errno))?;
+        .map_err(OsError::with(Some(binary), Style::Errno))?;
     let stdout = String::from_utf8(output.stdout)
         .map_err(|_| Exc::value("stage output is not valid UTF-8"))?
         .replace("\r\n", "\n");

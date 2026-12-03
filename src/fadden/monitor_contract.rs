@@ -930,7 +930,8 @@ impl OutputLock {
                     .into_bytes();
                     let written = fault(Step::LockToken(&path)).and_then(|()| {
                         std::io::Write::write_all(&mut file, &marker)
-                            .map_err(|e| Exc::Os(OsError::new(&e, None, Style::Errno)))
+                            .map_err(OsError::with(None, Style::Errno))
+                            .map_err(Exc::Os)
                     });
                     if let Err(error) = written {
                         // Close before removing: Windows refuses to delete an open file.

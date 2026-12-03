@@ -857,7 +857,8 @@ pub fn remove_owned_staging(staging: &PyPath, parent: &PyPath, prefix: &str) -> 
         )));
     }
     std::fs::remove_dir_all(&text)
-        .map_err(|e| Exc::Os(OsError::new(&e, Some(&text), Style::Native)))
+        .map_err(OsError::with(Some(&text), Style::Native))
+        .map_err(Exc::Os)
 }
 
 /// The error a snapshot, projection or version lookup raised, as the export

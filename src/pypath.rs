@@ -324,7 +324,7 @@ impl PyPath {
     pub fn cwd() -> Result<Self, crate::pyos::OsError> {
         std::env::current_dir()
             .map(|dir| PyPath::new(&dir.to_string_lossy()))
-            .map_err(|error| crate::pyos::OsError::new(&error, None, crate::pyos::Style::Native))
+            .map_err(crate::pyos::OsError::with(None, crate::pyos::Style::Native))
     }
 
     /// `path.resolve()`.
@@ -481,7 +481,7 @@ pub fn realpath(filename: &str) -> Result<String, crate::pyos::OsError> {
         "/".to_string()
     } else {
         std::env::current_dir()
-            .map_err(|error| crate::pyos::OsError::new(&error, None, crate::pyos::Style::Native))?
+            .map_err(crate::pyos::OsError::with(None, crate::pyos::Style::Native))?
             .to_string_lossy()
             .into_owned()
     };

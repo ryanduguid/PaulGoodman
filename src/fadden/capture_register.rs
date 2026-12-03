@@ -1781,8 +1781,7 @@ pub fn validate_staged_graph(staging: &PyPath) -> Result<(), Exc> {
 /// `validate_capture_graph(capture_dir)`: validate one existing complete
 /// capture graph, its path resolved strictly.
 pub fn validate_capture_graph(capture_dir: &str) -> Result<(), Exc> {
-    std::fs::metadata(capture_dir)
-        .map_err(|e| OsError::new(&e, Some(capture_dir), Style::Native))?;
+    std::fs::metadata(capture_dir).map_err(OsError::with(Some(capture_dir), Style::Native))?;
     let resolved = pypath::realpath(capture_dir)?;
     validate_staged_graph(&PyPath::new(&resolved))
 }

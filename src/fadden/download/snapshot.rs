@@ -60,15 +60,14 @@ pub fn rollback_snapshots(snapshots: &[Snapshot]) -> Result<(), Exc> {
                 }
                 crate::pyos::replace(backup, path)?;
             } else if Path::new(path).exists() && !new_pair_written {
-                std::fs::remove_file(path)
-                    .map_err(|e| OsError::new(&e, Some(path), Style::Errno))?;
+                std::fs::remove_file(path).map_err(OsError::with(Some(path), Style::Errno))?;
             }
         }
         for (path, backup, _) in &snapshot.entries {
             for transient in [backup.as_str(), &format!("{path}.part")] {
                 if Path::new(transient).exists() {
                     std::fs::remove_file(transient)
-                        .map_err(|e| OsError::new(&e, Some(transient), Style::Errno))?;
+                        .map_err(OsError::with(Some(transient), Style::Errno))?;
                 }
             }
         }

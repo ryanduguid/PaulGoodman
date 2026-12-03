@@ -73,7 +73,8 @@ fn write_new(path: &str, bytes: &[u8]) -> Result<(), Exc> {
     use std::io::Write;
     let mut file = pyos::create_new(path, false)?;
     file.write_all(bytes)
-        .map_err(|e| pyos::OsError::new(&e, Some(path), pyos::Style::Native).into())
+        .map_err(pyos::OsError::with(Some(path), pyos::Style::Native))
+        .map_err(Into::into)
 }
 
 /// The JSON as the rulings stage writes its manifest: sorted, indented, one newline.

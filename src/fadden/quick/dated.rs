@@ -207,12 +207,11 @@ fn finish(staging: &str, folder: &str, omissions: Vec<Json>) -> Result<(), Exc> 
     let folder_path = Path::new(folder);
     if folder_path.is_dir()
         && std::fs::read_dir(folder_path)
-            .map_err(|e| OsError::new(&e, Some(folder), Style::Errno))?
+            .map_err(OsError::with(Some(folder), Style::Errno))?
             .next()
             .is_none()
     {
-        std::fs::remove_dir(folder_path)
-            .map_err(|e| OsError::new(&e, Some(folder), Style::Errno))?;
+        std::fs::remove_dir(folder_path).map_err(OsError::with(Some(folder), Style::Errno))?;
     }
     let sources_path = pypath::join(staging, "sources.json");
     let sources_text = crate::pyio::read_text(&sources_path)?;
@@ -261,7 +260,7 @@ pub(super) fn add_compilations(
         ));
         if wanted.is_empty() {
             std::fs::remove_dir_all(&build_dir)
-                .map_err(|e| OsError::new(&e, Some(&build_dir), Style::Errno))?;
+                .map_err(OsError::with(Some(&build_dir), Style::Errno))?;
             continue;
         }
         rows.extend(fetch_dated(runner, &build_dir, on, wanted)?);

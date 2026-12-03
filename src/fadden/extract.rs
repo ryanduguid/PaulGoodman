@@ -802,7 +802,7 @@ fn write_chunks(path: &str, chunks: &[Vec<u32>]) -> Result<(), Exc> {
         break;
     }
     file.write_all(&bytes)
-        .map_err(|e| OsError::new(&e, None, Style::Errno))?;
+        .map_err(OsError::with(None, Style::Errno))?;
     failure.map_or(Ok(()), Err)
 }
 

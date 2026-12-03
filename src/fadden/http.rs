@@ -862,7 +862,7 @@ fn open_tunnel(socket: &mut TcpStream, tunnel: &Tunnel) -> Result<(), Failure> {
         put_header(&mut message, name, value)?;
     }
     message.extend_from_slice(b"\r\n");
-    socket.write_all(&message).map_err(|e| os_error(&e))?;
+    socket.write_all(&message).map_err(os_error)?;
     let mut reply = BufReader::new(&mut *socket);
     let (_, code) = read_status(&mut reply)?;
     read_headers(&mut reply)?;
@@ -937,7 +937,7 @@ impl Write for Stream {
 }
 
 /// The exception a failed socket read raises, by class name.
-fn os_error(error: &io::Error) -> Failure {
+fn os_error(error: io::Error) -> Failure {
     use io::ErrorKind::*;
     transport(match error.kind() {
         ConnectionReset => "ConnectionResetError",
@@ -957,7 +957,7 @@ fn read_line<R: BufRead>(reader: &mut R) -> Result<Vec<u8>, Failure> {
         .by_ref()
         .take(MAXLINE as u64 + 1)
         .read_until(b'\n', &mut line)
-        .map_err(|e| os_error(&e))?;
+        .map_err(os_error)?;
     Ok(line)
 }
 
@@ -968,7 +968,7 @@ fn read_upto<R: BufRead>(reader: &mut R, n: u64) -> Result<Vec<u8>, Failure> {
         .by_ref()
         .take(n)
         .read_to_end(&mut data)
-        .map_err(|e| os_error(&e))?;
+        .map_err(os_error)?;
     Ok(data)
 }
 
@@ -1303,7 +1303,7 @@ impl<R: Read> Body<R> {
                         return Ok(Some((true, None)));
                     }
                 }
-                Err(e) => return Ok(Some(sink.failed(fail_name(os_error(&e))))),
+                Err(e) => return Ok(Some(sink.failed(fail_name(os_error(e))))),
             }
         }
         Ok(None)
@@ -1338,7 +1338,7 @@ impl<R: Read> Body<R> {
                         return Ok((true, None));
                     }
                 }
-                Err(e) => return Ok(sink.failed(fail_name(os_error(&e)))),
+                Err(e) => return Ok(sink.failed(fail_name(os_error(e)))),
             }
         }
         sink.out.flush()?;
@@ -1808,7 +1808,7 @@ impl Http for Net {
         if append && !resumes_at(&opened.headers, range_start.unwrap_or_default()) {
             // Like curl's range check: a 206 that does not start where the part
             // ends cannot be appended, so the next attempt starts afresh.
-            std::fs::remove_file(part).map_err(|e| os_error(&e))?;
+            std::fs::remove_file(part).map_err(os_error)?;
             return Err(Failure::Transport("RangeError".into()));
         }
         let mut file = if append {
@@ -1819,11 +1819,10 @@ impl Http for Net {
         } else {
             std::fs::File::create(part)
         }
-        .map_err(|e| os_error(&e))?;
+        .map_err(os_error)?;
         let mut body = opened.body;
-        let (exceeds_budget, transport_error) = body
-            .stream_to(&mut file, max_bytes)
-            .map_err(|e| os_error(&e))?;
+        let (exceeds_budget, transport_error) =
+            body.stream_to(&mut file, max_bytes).map_err(os_error)?;
         Ok(Transfer {
             status: opened.status,
             content_type,
@@ -2090,9 +2089,9 @@ mod fake {
         } else {
             std::fs::File::create(part)
         }
-        .map_err(|e| super::os_error(&e))?;
-        file.write_all(body).map_err(|e| super::os_error(&e))?;
-        file.flush().map_err(|e| super::os_error(&e))
+        .map_err(super::os_error)?;
+        file.write_all(body).map_err(super::os_error)?;
+        file.flush().map_err(super::os_error)
     }
 
     fn bytes(value: Option<&Json>) -> Vec<u8> {

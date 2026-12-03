@@ -1334,8 +1334,8 @@ fn finish(
         let installed = copy_if_different(&source, &child(root, &[name])?)?;
         // The installed bytes, at the path the operator finds them: inside a
         // directory of that name when one is there, as `shutil.copy` puts it.
-        let bytes = std::fs::read(&installed)
-            .map_err(|e| OsError::new(&e, Some(&installed), Style::Native))?;
+        let bytes =
+            std::fs::read(&installed).map_err(OsError::with(Some(&installed), Style::Native))?;
         let path = if installed == child(root, &[name])? {
             name.to_string()
         } else {
