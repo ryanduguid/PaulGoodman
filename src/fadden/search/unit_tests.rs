@@ -424,7 +424,8 @@ fn write_index_refuses_a_title_listed_twice() {
         &[],
         None,
     )
-    .unwrap_err();
+    .err()
+    .unwrap();
     assert!(error.to_string().contains("UNIQUE"), "{error}");
     let mut twice = title();
     let row =
@@ -440,6 +441,7 @@ fn write_index_refuses_a_title_listed_twice() {
         &[],
         None,
     )
-    .unwrap_err();
+    .err()
+    .unwrap();
     assert!(error.to_string().contains("UNIQUE"), "{error}");
 }
