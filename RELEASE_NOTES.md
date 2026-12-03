@@ -1,3 +1,10 @@
+# v0.10.1
+
+`v0.10.0` was tagged but never published, because the `aarch64-unknown-linux-musl` executable did not compile, so the release made nothing. This is the first release with binaries, and it carries everything listed under `v0.10.0` below.
+
+- Executables: the same `fadden` and `tax-radar-au` for 6 targets as described under `v0.10.0`. The build failed because `st_nlink` is 32 bits on arm64 Linux, and the macOS targets had the same fault in `st_mode`, `st_dev` and `st_nlink`; the live-evidence file check now widens those fields to the `Stat` fields it keeps (#393).
+- Continuous integration: the Rust job type-checks the 4 Unix release targets on every pull request, so a platform-width mismatch no longer waits for a tag (#393).
+
 # v0.10.0
 
 This candidate contains the corpus builder source and, for the first time, the `fadden` and `tax-radar-au` executables. It excludes generated legislation and live evidence.
