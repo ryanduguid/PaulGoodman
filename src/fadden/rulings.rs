@@ -285,10 +285,11 @@ impl LawParser {
         if self.law != 0 || matches!(self.ev, 1 | 2) {
             self.document_text.push(data.to_string());
         }
-        if self.block.is_some() && self.sup == 0 && self.collecting() {
-            if let Some(block) = &mut self.block {
-                block.push(data.to_string());
-            }
+        if self.sup == 0
+            && self.collecting()
+            && let Some(block) = &mut self.block
+        {
+            block.push(data.to_string());
             if !py::strip(data).is_empty() && self.bold == 0 {
                 self.plain = true;
             }
@@ -689,22 +690,17 @@ pub fn load_targets(path: &str) -> Result<Vec<String>, TargetsError> {
     let text = crate::pyio::read_text(path).map_err(|e| TargetsError::Uncaught(e.into()))?;
     let data = pyjson::loads_standard(&text).map_err(|e| TargetsError::Uncaught(json_error(e)))?;
     let refuse = |m: String| TargetsError::Refused(refused(m));
-    let items: Vec<Vec<u32>> = match &data {
-        Json::Array(items) => items
-            .iter()
-            .map(|i| match i {
-                Json::Str(s) => Ok(strip_points(&s.code_points()).to_vec()),
-                _ => Err(refuse(
-                    "targets must be a JSON array of docid strings".into(),
-                )),
-            })
-            .collect::<Result<Vec<_>, _>>()?,
-        _ => {
-            return Err(refuse(
-                "targets must be a JSON array of docid strings".into(),
-            ));
-        }
+    let not_docids = || refuse("targets must be a JSON array of docid strings".into());
+    let Json::Array(items) = &data else {
+        return Err(not_docids());
     };
+    let items: Vec<Vec<u32>> = items
+        .iter()
+        .map(|i| match i {
+            Json::Str(s) => Ok(strip_points(&s.code_points()).to_vec()),
+            _ => Err(not_docids()),
+        })
+        .collect::<Result<_, _>>()?;
     let mut distinct: Vec<Vec<u32>> = items.iter().map(|t| canonical(t)).collect();
     distinct.sort();
     distinct.dedup();

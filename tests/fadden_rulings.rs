@@ -667,6 +667,9 @@ fn targets(value: Value) -> Result<Vec<String>, String> {
 #[test]
 fn only_ato_authored_families_are_accepted() {
     assert_eq!(targets(json!([DOCID, EV_ID])).unwrap(), [DOCID, EV_ID]);
+    for value in [json!([DOCID, 1]), json!({})] {
+        assert!(targets(value).unwrap_err().contains("docid strings"));
+    }
     for docid in ["PAC/19970038/6-5", "JUD/2099ATC20-001"] {
         assert!(targets(json!([docid])).unwrap_err().contains("not an ATO"));
     }

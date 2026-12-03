@@ -543,16 +543,20 @@ fn sqlite_error(error: &rusqlite::Error) -> Exc {
     Exc::Sqlite(message)
 }
 
+impl From<rusqlite::Error> for Exc {
+    fn from(error: rusqlite::Error) -> Self {
+        sqlite_error(&error)
+    }
+}
+
 fn strerror(error: &OsError) -> String {
     error.strerror.clone()
 }
 
 fn read_bytes(root: &str, rid: &str, name: &str) -> Result<Vec<u8>, Exc> {
     let path = child(root, &["markdown", rid, name])?;
-    let file = crate::pyio::open(&path)
-        .map_err(|e| refused(format!("{rid}: cannot read {name} ({})", strerror(&e))))?;
-    read_all(file, &path)
-        .map_err(|e| refused(format!("{rid}: cannot read {name} ({})", strerror(&e))))
+    let unreadable = |e: OsError| refused(format!("{rid}: cannot read {name} ({})", strerror(&e)));
+    read_all(crate::pyio::open(&path).map_err(unreadable)?, &path).map_err(unreadable)
 }
 
 fn read_all(mut file: std::fs::File, path: &str) -> Result<Vec<u8>, OsError> {
@@ -1317,8 +1321,7 @@ fn insert_rulings(
             connection,
             "INSERT INTO ruling_runs VALUES (?,?,?)",
             rusqlite::params![number, capture.rulings_sha256, capture.notice],
-        )
-        .map_err(|e| sqlite_error(&e))?;
+        )?;
         for row in &capture.rows {
             let status = if withdrawn.contains(&canonical_docid(&row.docid)) {
                 "NOTICE_PRESENT"
@@ -1360,8 +1363,7 @@ fn insert_ruling_refs(
                 act,
                 citation
             ],
-        )
-        .map_err(|e| sqlite_error(&e))?;
+        )?;
         counts.ruling_refs += 1;
     }
     Ok(())
@@ -1376,19 +1378,13 @@ fn write_index(
     runs: &[RulingsRun],
     source: Option<&Source>,
 ) -> Result<Counts, Exc> {
-    let connection = Connection::open(temporary).map_err(|e| sqlite_error(&e))?;
-    connection
-        .execute_batch(SCHEMA_SQL)
-        .map_err(|e| sqlite_error(&e))?;
+    let connection = Connection::open(temporary)?;
+    connection.execute_batch(SCHEMA_SQL)?;
     let holds_rulings = runs.iter().any(|run| !run.rows.is_empty());
     if holds_rulings {
-        connection
-            .execute_batch(RULINGS_SQL)
-            .map_err(|e| sqlite_error(&e))?;
+        connection.execute_batch(RULINGS_SQL)?;
     }
-    connection
-        .execute_batch("BEGIN")
-        .map_err(|e| sqlite_error(&e))?;
+    connection.execute_batch("BEGIN")?;
     let mut counts = Counts::default();
     let outcome = (|| -> Result<(), Exc> {
         for entry in read {
@@ -1413,8 +1409,7 @@ fn write_index(
                 &connection,
                 "INSERT INTO titles VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 params_from_iter(bind_all(&values)?),
-            )
-            .map_err(|e| sqlite_error(&e))?;
+            )?;
             let (places, mut failure) = structure(&entry.rows, &entry.markdown);
             for (index, row) in entry.rows.iter().enumerate() {
                 // zip draws row i, then its place: a failure stops before row i.
@@ -1463,16 +1458,13 @@ fn write_index(
                 &connection,
                 "INSERT INTO meta VALUES (?, ?)",
                 params_from_iter(bind_all(&[Json::str(&key), value])?),
-            )
-            .map_err(|e| sqlite_error(&e))?;
+            )?;
         }
         Ok(())
     })();
     match outcome {
         Ok(()) => {
-            connection
-                .execute_batch("COMMIT")
-                .map_err(|e| sqlite_error(&e))?;
+            connection.execute_batch("COMMIT")?;
             connection.close().map_err(|(_, e)| sqlite_error(&e))?;
             Ok(counts)
         }
@@ -1522,11 +1514,11 @@ fn insert_row(
         get(row, "container").clone(),
         get(row, "text").clone(),
     ];
-    run(connection,
-            "INSERT INTO rows (row_id, register_id, section, section_key, division_key, subdivision_key, heading, container, text) VALUES (?,?,?,?,?,?,?,?,?)",
-            params_from_iter(bind_all(&values)?),
-        )
-        .map_err(|e| sqlite_error(&e))?;
+    run(
+        connection,
+        "INSERT INTO rows (row_id, register_id, section, section_key, division_key, subdivision_key, heading, container, text) VALUES (?,?,?,?,?,?,?,?,?)",
+        params_from_iter(bind_all(&values)?),
+    )?;
     let id = connection.last_insert_rowid();
     let heading_raw = or_empty(get(row, "heading"));
     let heading = normalise_value(&heading_raw)?;
@@ -1535,8 +1527,7 @@ fn insert_row(
         "INSERT INTO rows_fts (rowid, heading, text) VALUES (?,?,?)",
         "INSERT INTO rows_stem (rowid, heading, text) VALUES (?,?,?)",
     ] {
-        run(connection, sql, rusqlite::params![id, heading, normal_text])
-            .map_err(|e| sqlite_error(&e))?;
+        run(connection, sql, rusqlite::params![id, heading, normal_text])?;
     }
     counts.rows += 1;
     let row_id = get(row, "row_id").as_str().unwrap_or_default();
@@ -1550,8 +1541,7 @@ fn insert_row(
                 connection,
                 "INSERT INTO definitions VALUES (?,?,?,?,?)",
                 rusqlite::params![term, term_key(&term), row_id, position as i64 + 1, body],
-            )
-            .map_err(|e| sqlite_error(&e))?;
+            )?;
             counts.definitions += 1;
         }
     }
@@ -1562,8 +1552,7 @@ fn insert_row(
             connection,
             "INSERT INTO refs VALUES (?,?,?,?,?,?)",
             rusqlite::params![row_id, kind, target, cited, act, citation],
-        )
-        .map_err(|e| sqlite_error(&e))?;
+        )?;
         counts.refs += 1;
     }
     Ok(())
@@ -1579,8 +1568,7 @@ pub fn open_index(path: &str) -> Result<Connection, Exc> {
     let connection = Connection::open_with_flags(
         resolved.fs(),
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .map_err(|e| sqlite_error(&e))?;
+    )?;
     let found: Result<Option<Sql>, rusqlite::Error> = connection
         .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |r| {
             r.get::<_, Sql>(0)
@@ -1616,19 +1604,14 @@ fn rows_of(
     sql: &str,
     params: &[Sql],
 ) -> Result<Vec<Vec<(String, Json)>>, Exc> {
-    let mut statement = connection.prepare(sql).map_err(|e| sqlite_error(&e))?;
+    let mut statement = connection.prepare(sql)?;
     let columns: Vec<String> = statement.column_names().map(str::to_string).collect();
-    let mut rows = statement
-        .query(params_from_iter(params.iter()))
-        .map_err(|e| sqlite_error(&e))?;
+    let mut rows = statement.query(params_from_iter(params.iter()))?;
     let mut out = Vec::new();
-    while let Some(row) = rows.next().map_err(|e| sqlite_error(&e))? {
+    while let Some(row) = rows.next()? {
         let mut pairs = Vec::with_capacity(columns.len());
         for (i, name) in columns.iter().enumerate() {
-            pairs.push((
-                name.clone(),
-                to_json(row.get::<_, Sql>(i).map_err(|e| sqlite_error(&e))?),
-            ));
+            pairs.push((name.clone(), to_json(row.get::<_, Sql>(i)?)));
         }
         out.push(pairs);
     }
@@ -4010,9 +3993,7 @@ fn execute(args: &crate::argparse::Namespace, run: &mut Run) -> Result<i32, Exc>
         return Ok(0);
     }
     let connection = open_index(&args.str("index").unwrap_or_default())?;
-    let wanted = args
-        .str("source")
-        .unwrap_or_else(|| COMMONWEALTH.to_string());
+    let wanted = args.str("source").unwrap_or_default();
     check_source(&connection, &wanted, &command)?;
     if wanted != COMMONWEALTH && args.str("as_at").is_some_and(|date| !date.is_empty()) {
         return Err(refused(format!(

@@ -117,7 +117,7 @@ fn sqlite_errors_carry_the_library_message() {
         format!("sqlite3.Error: {code}")
     );
     assert_eq!(
-        raised(sqlite_error(&rusqlite::Error::QueryReturnedNoRows)),
+        raised(rusqlite::Error::QueryReturnedNoRows.into()),
         "sqlite3.Error: Query returned no rows"
     );
 }
@@ -238,6 +238,13 @@ fn search_printers_cover_edge_branches() {
             "terms",
             Json::Array(vec![Json::obj([("definitions", Json::Null)])]),
         )]),
+        &mut r,
+    );
+    print_terms(
+        &Json::obj([
+            ("terms", Json::Array(vec![])),
+            ("unresolved_terms", Json::str("0")),
+        ]),
         &mut r,
     );
     print_refs_lines(
@@ -375,4 +382,17 @@ fn search_rulings_meta_and_citations_cover_edge_paths() {
     )
     .unwrap();
     assert!(String::from_utf8_lossy(&r.stdout).contains("ambiguous"));
+}
+
+#[test]
+fn with_field_leaves_a_non_object_alone() {
+    assert_eq!(with_field(Json::Null, "k", Json::Bool(true)), Json::Null);
+}
+
+#[cfg(unix)]
+#[test]
+fn read_all_reports_a_directory_it_cannot_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = std::fs::File::open(dir.path()).unwrap();
+    assert!(read_all(file, "d").is_err());
 }

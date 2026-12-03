@@ -2491,18 +2491,25 @@ mod tests {
     }
 
     #[cfg(target_os = "linux")]
+    fn get_one(_: &std::ffi::CStr, buf: Option<&mut [u8]>) -> std::io::Result<usize> {
+        fill(b"1", buf)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn set_ok(_: &std::ffi::CStr, _: &[u8]) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn copyxattr_with_copies_each_attribute() {
+        assert!(copyxattr_with("s", "d", |buf| fill(b"user.a\0", buf), get_one, set_ok).is_ok());
+    }
+
+    #[cfg(target_os = "linux")]
     #[test]
     fn copyxattr_with_covers_enotsup_and_retries() {
-        assert!(
-            copyxattr_with(
-                "s",
-                "d",
-                |_| Err(err(libc::ENOTSUP)),
-                |_, _| Ok(0),
-                |_, _| Ok(())
-            )
-            .is_ok()
-        );
+        assert!(copyxattr_with("s", "d", |_| Err(err(libc::ENOTSUP)), get_one, set_ok,).is_ok());
         let mut calls = 0usize;
         assert!(
             copyxattr_with(
@@ -2542,7 +2549,7 @@ mod tests {
                 } else {
                     Err(err(libc::EIO))
                 },
-                |_, _| Ok(()),
+                set_ok,
             )
             .is_err()
         );
@@ -2551,7 +2558,7 @@ mod tests {
                 "s",
                 "d",
                 |buf| fill(b"user.a\0", buf),
-                |_, buf| fill(b"1", buf),
+                get_one,
                 |_, _| Err(err(libc::EIO)),
             )
             .is_err()

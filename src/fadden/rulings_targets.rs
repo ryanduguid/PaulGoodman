@@ -391,4 +391,10 @@ mod tests {
         assert_eq!(run_main(&mut http, &argv2, &mut r).unwrap(), 1);
         assert!(String::from_utf8_lossy(&r.stderr).contains("UnicodeEncodeError"));
     }
+
+    #[test]
+    fn link_text_unescapes_each_xml_entity() {
+        let link = "<link>a&lt;b&gt;c&quot;d&apos;e&amp;f</link>";
+        assert_eq!(link_text(link, link).unwrap(), "a<b>c\"d'e&f");
+    }
 }
