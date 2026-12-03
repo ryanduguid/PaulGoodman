@@ -440,7 +440,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("plain");
         std::fs::write(&file, "x").unwrap();
-        assert!(super::earlier_titles(&format!("{}/child", file.display())).is_err());
+        // Windows reports a path under a file as missing, not ENOTDIR.
+        #[cfg(unix)]
+        {
+            assert!(super::earlier_titles(&format!("{}/child", file.display())).is_err());
+        }
 
         let bad = dir.path().join("bad.json");
         std::fs::write(&bad, "{bad").unwrap();

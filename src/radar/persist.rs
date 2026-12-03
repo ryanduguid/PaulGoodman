@@ -384,7 +384,11 @@ mod tests {
 
         let file = root.join("not-a-dir");
         std::fs::write(file.fs(), "x").unwrap();
-        assert!(backup_existing(&file.join("child")).is_err());
+        // Windows reports a path under a file as missing, not ENOTDIR.
+        #[cfg(unix)]
+        {
+            assert!(backup_existing(&file.join("child")).is_err());
+        }
 
         let other = root.join("other.json");
         std::fs::write(other.fs(), "y").unwrap();

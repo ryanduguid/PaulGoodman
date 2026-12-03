@@ -48,7 +48,7 @@ fn a_missing_or_unknown_stage_names_the_stages_and_exits_2() {
         assert!(
             stderr.ends_with(
                 "\nfadden: error: choose a stage: as_at, authorities, capture_register, \
-                 compare_builds, discover, dist, dist_verify, download, \
+                 compare_builds, diff, discover, dist, dist_verify, download, \
                  export_live_evidence_bundles, export_monitor_contract, \
                  export_publication_bundles, extract, finalize, pii_scan, pii_scan2, probe13, \
                  quick, rates, retry13, rulings, rulings_targets, search, state, versions, witness\n"

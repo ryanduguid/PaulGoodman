@@ -2478,16 +2478,21 @@ mod tests {
     }
 
     #[cfg(target_os = "linux")]
+    fn fill(data: &[u8], buf: Option<&mut [u8]>) -> std::io::Result<usize> {
+        if let Some(b) = buf {
+            b[..data.len()].copy_from_slice(data);
+        }
+        Ok(data.len())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn err(code: i32) -> std::io::Error {
+        std::io::Error::from_raw_os_error(code)
+    }
+
+    #[cfg(target_os = "linux")]
     #[test]
-    fn copyxattr_with_covers_enotsup_retries_and_errors() {
-        use std::io::Error;
-        let fill = |data: &[u8], buf: Option<&mut [u8]>| -> std::io::Result<usize> {
-            if let Some(b) = buf {
-                b[..data.len()].copy_from_slice(data);
-            }
-            Ok(data.len())
-        };
-        let err = |code| Error::from_raw_os_error(code);
+    fn copyxattr_with_covers_enotsup_and_retries() {
         assert!(
             copyxattr_with(
                 "s",
@@ -2522,6 +2527,11 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn copyxattr_with_reports_get_and_set_errors() {
         assert!(
             copyxattr_with(
                 "s",

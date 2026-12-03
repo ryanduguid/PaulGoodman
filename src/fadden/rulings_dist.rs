@@ -619,7 +619,11 @@ mod tests {
 
         let plain = dir.path().join("plain");
         std::fs::write(&plain, "x").unwrap();
-        assert!(absent(&format!("{}/child", plain.display())).is_err());
+        // Windows reports a path under a file as missing, not ENOTDIR.
+        #[cfg(unix)]
+        {
+            assert!(absent(&format!("{}/child", plain.display())).is_err());
+        }
 
         // rulings as a file instead of a directory
         let root1 = dir.path().join("r1");
