@@ -551,3 +551,24 @@ mod tests {
         assert!(rr.run_inprocess("probe13", &d, &[]).is_err());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Exc, check_preset};
+
+    #[test]
+    fn check_preset_refuses_a_missing_or_tableless_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("missing.sqlite");
+        assert!(matches!(
+            check_preset(missing.to_str().unwrap()),
+            Err(Exc::Sqlite(_))
+        ));
+        let empty = dir.path().join("empty.sqlite");
+        std::fs::write(&empty, b"").unwrap();
+        assert!(matches!(
+            check_preset(empty.to_str().unwrap()),
+            Err(Exc::Sqlite(_))
+        ));
+    }
+}

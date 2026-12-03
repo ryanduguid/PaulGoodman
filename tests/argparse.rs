@@ -257,6 +257,7 @@ fn help_honours_colour_and_columns_environment_variables() {
             "FORCE_COLOR",
             "TERM",
             "COLUMNS",
+            "LINES",
         ] {
             cmd.env_remove(key);
         }
@@ -274,5 +275,22 @@ fn help_honours_colour_and_columns_environment_variables() {
     assert!(!run(&[("TERM", "dumb")]).contains("\x1b["));
     let narrow = run(&[("COLUMNS", "40")]);
     let wide = run(&[("COLUMNS", "120")]);
+    assert_eq!(run(&[("COLUMNS", "40"), ("LINES", "24")]), narrow);
     assert!(narrow.lines().count() > wide.lines().count());
+}
+
+#[test]
+fn a_sub_command_without_help_has_no_help_row_and_bad_ints_are_refused() {
+    let parser = Parser::new("c").subcommands("cmd").sub("run", None, |p| {
+        p.arg(Action::option("--n").int().one_or_more())
+    });
+    let (code, help) = outcome(&parser, &["-h"]).unwrap_err();
+    assert_eq!(code, 0);
+    assert!(
+        help.contains("  {run}\n") && !help.contains("    run"),
+        "{help}"
+    );
+    let (code, error) = outcome(&parser, &["run", "--n", "1", "x"]).unwrap_err();
+    assert_eq!(code, 2);
+    assert!(error.contains("invalid int value: 'x'"), "{error}");
 }

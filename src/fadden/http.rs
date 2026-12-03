@@ -632,12 +632,8 @@ impl Net {
                 .into_iter()
                 .collect();
             let (host, port) = host_port(&req.tunnel_host, default_port)?;
-            if !tunnel_headers
-                .iter()
-                .any(|(name, _)| name.to_lowercase() == "host")
-            {
-                tunnel_headers.push(("Host".into(), format!("{host}:{port}")));
-            }
+            // The only header taken over is Proxy-Authorization, so none names the host.
+            tunnel_headers.push(("Host".into(), format!("{host}:{port}")));
             Some(Tunnel {
                 host,
                 port,

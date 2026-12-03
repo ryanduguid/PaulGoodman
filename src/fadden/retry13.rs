@@ -86,7 +86,7 @@ fn locate(a: &Json, probe: &HashMap<String, Json>, epub_dir: &str) -> Result<Loc
     let v = probe
         .get(&rid)
         .and_then(|p| p.get("latest_doc"))
-        .ok_or_else(|| Exc::Key("latest_doc".into()))?
+        .ok_or(Exc::Key("latest_doc".into()))?
         .clone();
     let d = version_date(v.get("start"))?;
     compilation_id(&v)?;

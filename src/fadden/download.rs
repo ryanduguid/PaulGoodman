@@ -257,7 +257,7 @@ fn cached(a: &Json, t: &Target, comp_reg: &Json) -> Result<Option<(Json, u64)>, 
     let prev = std::fs::read_to_string(&t.side)
         .ok()
         .and_then(|s| pyjson::loads_standard(&s).ok())
-        .unwrap_or_else(|| Json::Object(Vec::new()));
+        .unwrap_or(Json::Object(Vec::new()));
     let same_start = prev
         .get("versionStart")
         .is_some_and(|v| py_eq(v, &Json::str(&t.d)));

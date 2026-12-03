@@ -470,9 +470,9 @@ pub fn parse_float(s: &str) -> Result<f64, String> {
     };
     let lower = body.to_ascii_lowercase();
     if matches!(lower.as_str(), "inf" | "infinity" | "nan") {
-        return format!("{sign}{lower}")
+        return Ok(format!("{sign}{lower}")
             .parse::<f64>()
-            .map_err(|_| invalid());
+            .expect("a signed inf, infinity or nan parses"));
     }
     // Digits with single underscores between them, an optional fraction and
     // an optional exponent: the grammar float() accepts.
@@ -943,6 +943,7 @@ mod tests {
         assert_eq!(parse_int("0b101", 2).unwrap(), BigInt::from(5));
         assert!(parse_int("1__0", 10).is_err());
         assert_eq!(parse_float("1.e+5").unwrap(), 100000.0);
+        assert_eq!(parse_float("1e5").unwrap(), 100000.0);
         assert_eq!(parse_float("1_0.5").unwrap(), 10.5);
         assert!(parse_float("1._5").is_err());
         assert_eq!(repr_str("\u{e0001}"), "'\\U000e0001'");

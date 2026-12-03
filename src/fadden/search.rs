@@ -1205,10 +1205,7 @@ pub fn build_with_rulings(
     // Two titles sharing a name leave a citation of that name unresolved.
     let mut names: Vec<(pyvalue::Key, Option<String>)> = Vec::new();
     for entry in &read {
-        let name = entry
-            .title
-            .get("name")
-            .ok_or_else(|| Exc::Key("'name'".into()))?;
+        let name = entry.title.get("name").ok_or(Exc::Key("'name'".into()))?;
         let key = pyvalue::key(name).map_err(|m| {
             Exc::Type(format!(
                 "cannot use '{}' as a dict key ({m})",

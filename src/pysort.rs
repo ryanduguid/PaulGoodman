@@ -649,6 +649,36 @@ mod tests {
         }
     }
 
+    /// Rising blocks, each shuffled, so whole runs already precede the next
+    /// and runs of unequal length are left to the final collapse.
+    #[test]
+    fn sorts_rising_shuffled_blocks() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        for sizes in [
+            &[32, 32][..],
+            &[32, 32, 32, 32, 32],
+            &[64, 32, 32, 256, 32, 64],
+            &[40, 300, 40, 40, 600, 40],
+            &[100, 33, 77, 500, 31, 64, 1000],
+        ] {
+            let mut v = Vec::new();
+            for (block, &size) in sizes.iter().enumerate() {
+                let base = block as i64 * 10_000;
+                let mut part: Vec<i64> = (0..size).map(|i| base + i).collect();
+                for i in (1..part.len()).rev() {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    part.swap(i, (seed % (i as u64 + 1)) as usize);
+                }
+                v.extend(part);
+            }
+            let mut expected = v.clone();
+            expected.sort();
+            assert_eq!(sorted(v), expected, "blocks {sizes:?}");
+        }
+    }
+
     /// CPython 3.15's `sorted(range(n), key=v.__getitem__)` over floats with
     /// NaNs, which compare false both ways, as FNV-1a of the comma-joined
     /// order; the 300 and 1000 cases merge and gallop.

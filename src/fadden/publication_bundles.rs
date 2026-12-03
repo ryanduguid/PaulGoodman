@@ -200,7 +200,7 @@ fn observed_at(observation: &Json) -> Result<Json, Exc> {
     observation
         .get("observed_at")
         .cloned()
-        .ok_or_else(|| Exc::Key("'observed_at'".into()))
+        .ok_or(Exc::Key("'observed_at'".into()))
 }
 
 fn in_set(text: &[u32], set: &[&str]) -> bool {

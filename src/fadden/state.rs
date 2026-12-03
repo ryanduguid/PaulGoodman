@@ -162,7 +162,7 @@ pub fn title_id(value: &Json) -> Result<String, Exc> {
     });
     valid
         .map(str::to_string)
-        .ok_or_else(|| Exc::value("invalid state register title id"))
+        .ok_or(Exc::value("invalid state register title id"))
 }
 
 pub(super) fn refused(message: impl Into<String>) -> Exc {

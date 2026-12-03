@@ -501,6 +501,7 @@ mod tests {
 
     #[test]
     fn bracketed_hosts_and_ports_match_urllib() {
+        assert_eq!(super::port("host:00"), Ok(Some(0)));
         assert_eq!(urlsplit("https://a[::1]/").unwrap_err(), "Invalid IPv6 URL");
         assert_eq!(urlsplit("https://[::1]x/").unwrap_err(), "Invalid IPv6 URL");
         assert_eq!(

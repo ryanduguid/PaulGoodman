@@ -45,7 +45,7 @@ fn pattern(text: &str) -> Regex {
     Regex::new(text).expect("pattern")
 }
 
-fn sqlite(error: &rusqlite::Error) -> Exc {
+fn sqlite(error: rusqlite::Error) -> Exc {
     Exc::Sqlite(error.to_string())
 }
 
@@ -56,7 +56,7 @@ fn load_titles(connection: &Connection) -> Result<Vec<(String, String, bool, i64
              (SELECT count(*) FROM titles AS other WHERE other.name = titles.name) \
              FROM titles ORDER BY register_id",
         )
-        .map_err(|e| sqlite(&e))?;
+        .map_err(sqlite)?;
     titles
         .query_map([], |row| {
             Ok((
@@ -67,7 +67,7 @@ fn load_titles(connection: &Connection) -> Result<Vec<(String, String, bool, i64
             ))
         })
         .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-        .map_err(|e| sqlite(&e))
+        .map_err(sqlite)
 }
 
 /// Why the gate cannot be given this title, or `None` when it can.
@@ -95,7 +95,7 @@ fn section_rows(
         ))
     })
     .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-    .map_err(|e| sqlite(&e))
+    .map_err(sqlite)
 }
 
 fn note_section_rows(
@@ -136,7 +136,7 @@ pub fn add_sections(connection: &Connection, export: &mut Export) -> Result<(), 
             "SELECT row_id, section_key, container FROM rows \
              WHERE register_id = ?1 AND section_key IS NOT NULL ORDER BY id",
         )
-        .map_err(|e| sqlite(&e))?;
+        .map_err(sqlite)?;
     for (rid, name, current, sharing) in titles {
         if let Some(reason) = unread_as_act(&act, &name, sharing, current) {
             export
@@ -295,8 +295,8 @@ fn execute(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> 
     };
     let source = format!(
         "From the index of the corpus retrieved {}, sources.json sha256 {}.",
-        meta("corpus_retrieved").map_err(|e| sqlite(&e))?,
-        meta("sources_sha256").map_err(|e| sqlite(&e))?
+        meta("corpus_retrieved").map_err(sqlite)?,
+        meta("sources_sha256").map_err(sqlite)?
     );
     let out = args.str("out").unwrap_or_default();
     write_new(&out, &render(&export))?;
