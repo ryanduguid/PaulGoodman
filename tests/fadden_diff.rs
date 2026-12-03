@@ -256,6 +256,14 @@ fn unusable_requests_are_refused_with_the_reason() {
             "dates must be YYYY-MM-DD, not 2025-7-1",
         ),
         (
+            vec!["C2099", "3-1", "2025-7-1", "2026-07-01"],
+            "dates must be YYYY-MM-DD, not 2025-7-1",
+        ),
+        (
+            vec!["C2099", "3-1", "2026-07-01", "2026-07-01"],
+            "FROM_DATE must be before TO_DATE",
+        ),
+        (
             vec![RID, "3-1", "2026-07-01", "2026-07-01"],
             "FROM_DATE must be before TO_DATE",
         ),
@@ -626,7 +634,8 @@ fn title_json_names_each_side_the_held_windows_and_the_three_lists() {
             "held",
             "added",
             "removed",
-            "changed"
+            "changed",
+            "moved_candidates"
         ]
     );
     assert_eq!(
@@ -655,6 +664,14 @@ fn title_requests_are_refused_as_diff_refuses_them() {
         (
             vec![RID, "2025-7-1", "2026-07-01"],
             "dates must be YYYY-MM-DD, not 2025-7-1".to_string(),
+        ),
+        (
+            vec!["C2099", "2025-7-1", "2026-07-01"],
+            "dates must be YYYY-MM-DD, not 2025-7-1".to_string(),
+        ),
+        (
+            vec!["C2099", "2026-07-01", "2026-07-01"],
+            "FROM_DATE must be before TO_DATE".to_string(),
         ),
         (
             vec![RID, "2026-07-01", "2026-07-01"],
@@ -714,4 +731,93 @@ fn a_title_with_overlapping_windows_is_refused_and_help_names_the_arguments() {
         assert!(out.contains(word), "{word}");
     }
     assert!(!out.contains("section "));
+}
+
+const MOVED_NOTE: &str = "Sections listed as both removed and added (s 5) may have moved or had their container retitled; fadden diff on a section shows its text.";
+
+fn two_compilations(earlier: &[Value], current: &[Value]) -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("corpus");
+    write_rows(&root, current);
+    write_rows(&root.join("compilations").join("2025-07-01"), earlier);
+    (dir, root)
+}
+
+fn in_part(mut row: Value, part: &str) -> Value {
+    row["container"] = json!(part);
+    row
+}
+
+#[test]
+fn an_unchanged_title_across_2_compilations_lists_nothing() {
+    let rows = |w: &Window| {
+        [
+            row(w, 1, "1", "Short title", "Same."),
+            row(w, 2, "2", "Rate", "x"),
+        ]
+    };
+    let (_dir, root) = two_compilations(&rows(&EARLIER), &rows(&CURRENT));
+    let (code, out, err) = run_title(&root, &[RID, "2025-07-01", "2026-11-18"]);
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert_eq!(
+        out,
+        format!(
+            "{RID} sections\n\
+             \x20 2025-07-01: compilation 65 in force from 2025-03-28 until 2026-07-01\n\
+             \x20 2026-11-18: compilation 70 in force from 2026-07-01, retrieved 2026-11-18\n\
+             0 added, 0 removed, 0 changed.\n{CAVEAT}"
+        )
+    );
+    let (code, out, _) = run_title(&root, &[RID, "2025-07-01", "2026-11-18", "--json"]);
+    assert_eq!(code, 0);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(report["same_compilation"], false);
+    for list in ["added", "removed", "changed", "moved_candidates"] {
+        assert_eq!(report[list], json!([]), "{list}");
+    }
+}
+
+#[test]
+fn a_retitled_container_lists_its_sections_as_removed_and_added_and_names_them() {
+    let (_dir, root) = two_compilations(
+        &[in_part(row(&EARLIER, 1, "5", "Duty", "x"), "Part 1")],
+        &[in_part(row(&CURRENT, 1, "5", "Duty", "x"), "Part 1A")],
+    );
+    let (code, out, _) = run_title(&root, &[RID, "2025-07-01", "2026-11-18"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains(&format!(
+            "  + s 5  Duty [in Part 1A]\n  - s 5  Duty [in Part 1]\n\
+         1 added, 1 removed, 0 changed.\n{MOVED_NOTE}\n{CAVEAT}"
+        )),
+        "{out}"
+    );
+    let (_, out, _) = run_title(&root, &[RID, "2025-07-01", "2026-11-18", "--json"]);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(report["moved_candidates"], json!(["5"]));
+    // `diff` matches on the label alone, so it shows the same section unchanged.
+    let (code, out, _) = run(&root, &[RID, "5", "2025-07-01", "2026-11-18"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("0 lines removed, 0 added."), "{out}");
+}
+
+#[test]
+fn a_repeated_label_is_matched_by_position_and_the_last_one_repealed_is_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("corpus");
+    write_rows(&root, &[row(&CURRENT, 1, "8", "First", "x")]);
+    write_rows(
+        &root.join("compilations").join("2025-07-01"),
+        &[
+            row(&EARLIER, 1, "8", "First", "x"),
+            row(&EARLIER, 2, "8", "Second", "y"),
+        ],
+    );
+    let (code, out, _) = run_title(&root, &[RID, "2025-07-01", "2026-11-18"]);
+    assert_eq!(code, 0);
+    assert!(
+        out.contains("  - s 8  Second\n0 added, 1 removed, 0 changed.\n"),
+        "{out}"
+    );
+    assert!(!out.contains("may have moved"), "{out}");
 }

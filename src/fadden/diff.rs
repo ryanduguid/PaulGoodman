@@ -254,11 +254,12 @@ fn dates(args: &crate::argparse::Namespace) -> Result<[String; 2], Exc> {
 
 fn request(args: &crate::argparse::Namespace) -> Result<Request, Exc> {
     let arg = |name: &str| args.str(name).unwrap_or_default();
+    let dates = dates(args)?;
     Ok(Request {
         root: arg("corpus_root"),
         rid: register_id_str(&arg("register_id"))?,
         label: arg("section"),
-        dates: dates(args)?,
+        dates,
         json: args.flag("json"),
     })
 }
@@ -476,7 +477,9 @@ fn title_parser() -> Parser {
     Parser::new("python -m fadden diff_title")
         .description(
             "Show which held compilation of a title is in force on each of 2 dates, and the \
-             sections added, removed and changed between them.",
+             sections added, removed and changed between them, matched on container and \
+             label: one that moved or whose container was retitled is listed as removed and \
+             added.",
         )
         .arg(Action::positional("corpus_root").help("corpus root built by quick or dist"))
         .arg(Action::positional("register_id").help("the title's Register id"))
@@ -492,10 +495,27 @@ pub fn title_main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
 }
 
 /// The items of the report's `name` list.
-fn items(report: &Json, name: &str) -> Vec<Json> {
-    let list = report.at(name).clone();
-    let Json::Array(v) = list else { panic!() };
+fn items<'a>(report: &'a Json, name: &str) -> &'a [Json] {
+    let list = report.at(name);
+    let Json::Array(v) = list else { unreachable!() };
     v
+}
+
+/// The labels listed as both removed and added: those sections may have moved, or sit in
+/// a container that was retitled.
+fn moved(report: &Json) -> Vec<Json> {
+    let removed = items(report, "removed");
+    let mut labels: Vec<Json> = Vec::new();
+    for item in items(report, "added") {
+        let label = item.at("section");
+        if label.truthy()
+            && !labels.contains(label)
+            && removed.iter().any(|r| r.at("section") == label)
+        {
+            labels.push(label.clone());
+        }
+    }
+    labels
 }
 
 fn title(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
@@ -522,6 +542,7 @@ fn title(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
         for name in ["added", "removed", "changed"] {
             pairs.push((name, report.at(name).clone()));
         }
+        pairs.push(("moved_candidates", Json::Array(moved(&report))));
         return run.print_points(&dumps_line(&obj(pairs), false));
     }
     run.print(&format!("{rid} sections"));
@@ -533,7 +554,7 @@ fn title(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
     } else {
         for (name, mark) in [("added", '+'), ("removed", '-'), ("changed", '~')] {
             for item in items(&report, name) {
-                run.print(&place_line(mark, &item));
+                run.print(&place_line(mark, item));
             }
         }
         let count = |name: &str| items(&report, name).len();
@@ -543,6 +564,17 @@ fn title(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> {
             count("removed"),
             count("changed")
         ));
+        let moved: Vec<String> = moved(&report)
+            .iter()
+            .map(|label| format!("s {}", py_str(label)))
+            .collect();
+        if !moved.is_empty() {
+            run.print(&format!(
+                "Sections listed as both removed and added ({}) may have moved or had their \
+                 container retitled; fadden diff on a section shows its text.",
+                moved.join(", ")
+            ));
+        }
     }
     run.print(CAVEAT);
     Ok(())
