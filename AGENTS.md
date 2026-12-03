@@ -80,6 +80,7 @@ python -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/tax_radar_
 rustup toolchain install
 cargo fmt --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
+for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do rustup target add "$t" && env "CC_${t//-/_}=true" "AR_${t//-/_}=true" cargo check --locked --target "$t" --lib --bins --tests || exit 1; done
 cargo test --locked
 cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
 cargo build --locked --release
