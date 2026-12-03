@@ -369,7 +369,7 @@ fn symlink_dir(target: &Path, link: &Path) -> std::io::Result<bool> {
 #[cfg(windows)]
 #[test]
 fn exports_the_live_only_contract_and_reviewed_golden_bytes() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let (capture, observation_digest) = write_capture(dir.path(), None, None);
     let output = dir.path().join("output");
     let result = export(&capture, &output).unwrap();
@@ -420,7 +420,7 @@ fn exports_the_live_only_contract_and_reviewed_golden_bytes() {
 #[cfg(windows)]
 #[test]
 fn accepts_a_raw_response_at_the_256_kib_limit() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let mut response = DEFAULT_RESPONSE.to_vec();
     response.resize(256 * 1024, b' ');
     let (capture, _) = write_capture(dir.path(), Some(&response), None);
@@ -435,7 +435,7 @@ fn accepts_a_raw_response_at_the_256_kib_limit() {
 
 #[test]
 fn rejects_a_raw_response_over_the_256_kib_limit() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let mut response = DEFAULT_RESPONSE.to_vec();
     response.resize(256 * 1024 + 1, b' ');
     let (capture, _) = write_capture(dir.path(), Some(&response), None);
@@ -447,7 +447,7 @@ fn rejects_a_raw_response_over_the_256_kib_limit() {
 
 #[test]
 fn rejects_a_serialised_bundle_over_the_1_mib_limit() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let (capture, _) = write_capture(
         dir.path(),
         None,
@@ -463,7 +463,7 @@ fn rejects_a_serialised_bundle_over_the_1_mib_limit() {
 
 #[test]
 fn a_complete_graph_refuses_extensions() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let (capture, _) = write_capture(
         dir.path(),
         None,
@@ -482,7 +482,7 @@ fn a_complete_graph_refuses_extensions() {
 
 #[test]
 fn version_timestamps_accept_seven_fraction_digits_only() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     replace_raw(
         &capture,
@@ -632,7 +632,7 @@ fn complete_graph_failures_are_table_driven() {
         ),
     ];
     for (mutate, expected) in cases {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let capture = make_capture(dir.path());
         mutate(&capture);
         let output = dir.path().join("output");
@@ -643,7 +643,7 @@ fn complete_graph_failures_are_table_driven() {
 
 #[test]
 fn capture_directory_swap_never_exports_an_external_graph() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let capture = make_capture(&root);
     let (external, _) = write_capture(
@@ -688,7 +688,7 @@ fn capture_directory_swap_never_exports_an_external_graph() {
 /// recheck sees a source file gain a second link after it was copied.
 #[test]
 fn a_source_file_linked_after_copying_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     let (source, link) = (
         capture.join("monitor-baseline.json"),
@@ -712,7 +712,7 @@ fn a_source_file_linked_after_copying_is_refused() {
 
 #[test]
 fn evidence_directory_swap_never_copies_external_bytes() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let capture = make_capture(&root);
     let outside = root.join("outside-evidence");
@@ -764,7 +764,7 @@ fn evidence_directory_swap_never_copies_external_bytes() {
 #[cfg(unix)]
 #[test]
 fn evidence_swap_before_identity_capture_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let capture = make_capture(&root);
     let outside = root.join("outside-evidence");
@@ -816,7 +816,7 @@ fn evidence_swap_before_identity_capture_is_refused() {
 
 #[test]
 fn one_inconsistent_superseded_candidate_blocks_all_candidates() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     append_valid_superseded_candidate(&capture);
     let (baseline, mut register, mut observation) = documents(&capture);
@@ -879,7 +879,7 @@ fn raw_row_relationships_are_table_driven() {
             "raw current registration timestamp is invalid.",
         ),
     ] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let capture = make_capture(dir.path());
         replace_raw(&capture, from, to);
         assert_eq!(
@@ -898,7 +898,7 @@ fn non_candidate_states_create_no_asset() {
         "CURRENT_NO_PUBLISHED_COMPILATION",
         "NO_LONGER_IN_FORCE",
     ] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let capture = make_capture(dir.path());
         set_non_candidate_state(&capture, state);
         let output = dir.path().join("output");
@@ -911,7 +911,7 @@ fn non_candidate_states_create_no_asset() {
 #[cfg(windows)]
 #[test]
 fn registration_is_independent_from_compilation_start_and_previous_number_may_be_null() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     let (mut baseline, mut register, mut observation) = documents(&capture);
     baseline["titles"][0]["compilation_number"] = Value::Null;
@@ -962,7 +962,7 @@ fn base64_decode(text: &str) -> Vec<u8> {
 #[cfg(windows)]
 #[test]
 fn absent_output_promotes_one_private_directory() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let output = dir.path().join("new-parent").join("output");
     let result = export(&make_capture(dir.path()), &output).unwrap();
     assert_eq!(result.candidates, [s(&output.join(BUNDLE)).to_string()]);
@@ -992,7 +992,7 @@ fn absent_output_promotes_one_private_directory() {
 
 #[test]
 fn only_one_safe_missing_output_parent_is_created() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let output = dir.path().join("first").join("second").join("output");
     assert_eq!(
         message(export(&make_capture(dir.path()), &output).unwrap_err()),
@@ -1003,7 +1003,7 @@ fn only_one_safe_missing_output_parent_is_created() {
 
 #[test]
 fn output_may_not_collide_with_capture_input() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     let before = std::fs::read(capture.join("monitor-baseline.json")).unwrap();
     for output in [
@@ -1027,7 +1027,7 @@ fn output_may_not_collide_with_capture_input() {
 #[cfg(unix)]
 #[test]
 fn a_backslash_is_not_a_separator_on_posix() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(&dir.path().join("a\\b"));
     let parent = dir.path().join("a").join("b").join("capture");
     std::fs::create_dir_all(&parent).unwrap();
@@ -1039,7 +1039,7 @@ fn a_backslash_is_not_a_separator_on_posix() {
 
 #[test]
 fn existing_output_and_linked_ancestor_fail_without_mutation() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path();
     let capture = make_capture(root);
     let existing = root.join("existing");
@@ -1066,7 +1066,7 @@ fn existing_output_and_linked_ancestor_fail_without_mutation() {
 
 #[test]
 fn non_windows_rejects_before_creating_output_parent_or_staging() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     let output = dir.path().join("new-parent").join("output");
     live::set_not_windows(true);
@@ -1087,7 +1087,7 @@ fn non_windows_rejects_before_creating_output_parent_or_staging() {
 #[cfg(windows)]
 #[test]
 fn write_failure_removes_only_owned_staging_and_preserves_neighbours() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path();
     let output = root.join("output");
     let neighbour = root.join(".output.not-ours");
@@ -1130,7 +1130,7 @@ fn chmod_failures_follow_their_python_boundaries() {
             "live evidence staging changed before cleanup.",
         ),
     ] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let root = dir.path().to_path_buf();
         let capture = make_capture(&root);
         let output = if nested {
@@ -1174,7 +1174,7 @@ fn held_directory_close_failures_keep_the_promoted_output() {
             "live evidence output parent cleanup failed.",
         ),
     ] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let root = dir.path();
         let output = root.join("output");
         let capture = make_capture(root);
@@ -1215,7 +1215,7 @@ fn a_cleanup_child_delete_mark_failure_and_its_close() {
         (false, "live evidence staging child could not be removed."),
         (true, "live evidence staging child cleanup failed."),
     ] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let root = dir.path();
         let output = root.join("output");
         let capture = make_capture(root);
@@ -1240,7 +1240,7 @@ fn a_cleanup_child_delete_mark_failure_and_its_close() {
 #[cfg(windows)]
 #[test]
 fn a_cleanup_child_close_failure_is_reported() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path();
     let output = root.join("output");
     let capture = make_capture(root);
@@ -1262,7 +1262,7 @@ fn a_cleanup_child_close_failure_is_reported() {
 #[cfg(windows)]
 #[test]
 fn reread_failure_never_promotes_output() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path();
     let output = root.join("output");
     let capture = make_capture(root);
@@ -1282,7 +1282,7 @@ fn reread_failure_never_promotes_output() {
 #[cfg(windows)]
 #[test]
 fn a_staged_file_resized_around_its_first_inspection_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let output = root.join("output");
     let capture = make_capture(&root);
@@ -1326,7 +1326,7 @@ fn a_staged_file_resized_around_its_first_inspection_is_refused() {
 #[cfg(windows)]
 #[test]
 fn promotion_race_cannot_overwrite_a_new_destination() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let output = root.join("output");
     let capture = make_capture(&root);
@@ -1357,7 +1357,7 @@ fn promotion_race_cannot_overwrite_a_new_destination() {
 #[cfg(windows)]
 #[test]
 fn a_parent_replaced_after_its_first_inspection_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let capture = make_capture(&root);
     let parent = root.join("pub");
@@ -1388,7 +1388,7 @@ fn a_parent_replaced_after_its_first_inspection_is_refused() {
 #[cfg(windows)]
 #[test]
 fn the_handle_bound_rename_never_replaces_a_destination() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let output = root.join("output");
     let capture = make_capture(&root);
@@ -1413,7 +1413,7 @@ fn the_handle_bound_rename_never_replaces_a_destination() {
 #[cfg(windows)]
 #[test]
 fn replacing_staging_at_the_promotion_boundary_is_blocked() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let output = root.join("output");
     let capture = make_capture(&root);
@@ -1440,7 +1440,7 @@ fn replacing_staging_at_the_promotion_boundary_is_blocked() {
 #[cfg(windows)]
 #[test]
 fn replacement_attempts_at_cleanup_cannot_remove_another_object() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let output = root.join("output");
     let capture = make_capture(&root);
@@ -1497,7 +1497,7 @@ fn replacement_attempts_at_cleanup_cannot_remove_another_object() {
 #[cfg(windows)]
 #[test]
 fn an_unexpected_staging_child_stops_cleanup_without_deleting_any_child() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let output = root.join("output");
     let capture = make_capture(&root);
@@ -1531,7 +1531,7 @@ fn an_unexpected_staging_child_stops_cleanup_without_deleting_any_child() {
 #[cfg(windows)]
 #[test]
 fn a_cleanup_failure_is_reported_without_official_output() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path();
     let output = root.join("output");
     let capture = make_capture(root);
@@ -1553,7 +1553,7 @@ fn a_cleanup_failure_is_reported_without_official_output() {
 #[cfg(windows)]
 #[test]
 fn a_held_staging_directory_cannot_be_renamed_away() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let output = root.join("output");
     let capture = make_capture(&root);
@@ -1576,7 +1576,7 @@ fn a_held_staging_directory_cannot_be_renamed_away() {
 #[cfg(windows)]
 #[test]
 fn zero_candidates_still_promotes_one_empty_directory() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     set_non_candidate_state(&capture, "UNCHANGED");
     let output = dir.path().join("output");
@@ -1594,7 +1594,7 @@ fn producer_version_requires_strict_semver_and_package_equality() {
         ("1.0.0-rc.1+b.2", "1.0.0-rc.1+b.2", true),
         ("1.2", "1.2", false),
     ] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let capture = make_capture(dir.path());
         let project = dir.path().join("project");
         std::fs::create_dir(&project).unwrap();
@@ -1619,7 +1619,7 @@ fn producer_version_requires_strict_semver_and_package_equality() {
             "{version:?} {package}"
         );
     }
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     live::set_version_dir(Some(s(&dir.path().join("absent"))));
     let outcome = export(&capture, &dir.path().join("output"));
@@ -1652,7 +1652,7 @@ fn producer_version_follows_the_regex_and_its_catch_boundary() {
         (b"\xff", b"version = \"1.2.3\"\n", None),
         (b"1.2.3", b"version = \"1.2.3\"\n\xff", None),
     ] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let capture = make_capture(dir.path());
         let project = dir.path().join("project");
         std::fs::create_dir(&project).unwrap();
@@ -1686,7 +1686,7 @@ fn snapshot_cleanup_errors_are_bounded_before_publication() {
             "live evidence snapshot cleanup failed.",
         ),
     ] {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let capture = make_capture(dir.path());
         let output = dir.path().join("output");
         let outcome = with_hooks(hook, || export(&capture, &output));
@@ -1716,13 +1716,13 @@ fn snapshot_refusals() {
         ),
     ];
     for (hook, expected) in cases {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let capture = make_capture(dir.path());
         let outcome = with_hooks(hook, || export(&capture, &dir.path().join("output")));
         assert_eq!(message(outcome.unwrap_err()), expected);
     }
     // A source file with a second link is not ordinary.
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     std::fs::hard_link(
         capture.join("monitor-baseline.json"),
@@ -1734,7 +1734,7 @@ fn snapshot_refusals() {
         "capture snapshot source file is not ordinary."
     );
     // A source changed after its copy.
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     let target = capture.join("evidence");
     let outcome = with_hooks(
@@ -1754,7 +1754,7 @@ fn snapshot_refusals() {
 
 #[test]
 fn preflight_refusals() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     for (output, expected) in [
         (
@@ -1789,7 +1789,7 @@ fn argv(items: &[&str]) -> Vec<String> {
 
 #[test]
 fn the_command_reports_errors_and_usage() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let capture = make_capture(dir.path());
     let mut run = Run::default();
     let code = live::main(&argv(&[s(&capture), "--out", s(&capture)]), &mut run).unwrap();
@@ -1811,7 +1811,7 @@ fn the_command_reports_errors_and_usage() {
 #[cfg(windows)]
 #[test]
 fn the_command_reports_the_candidates() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let (capture, observation_digest) = write_capture(dir.path(), None, None);
     let mut run = Run::default();
     let code = live::main(
@@ -1835,7 +1835,7 @@ fn the_command_reports_the_candidates() {
 #[cfg(unix)]
 #[test]
 fn a_manifest_that_grows_after_opening_is_refused() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let root = dir.path().to_path_buf();
     let capture = make_capture(&root);
     let manifest = capture.join("register-capture.json");
@@ -1859,4 +1859,12 @@ fn a_manifest_that_grows_after_opening_is_refused() {
         "capture graph is not a verified Stage 3A graph."
     );
     assert!(!root.join("output").exists());
+}
+
+/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
+/// the `/var` link, and a capture refuses a path with a link among its ancestors.
+fn tempdir() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .tempdir_in(std::env::temp_dir().canonicalize().unwrap())
+        .unwrap()
 }

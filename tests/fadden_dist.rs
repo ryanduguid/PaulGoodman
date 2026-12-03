@@ -1635,7 +1635,8 @@ fn copied_files_keep_their_times_and_mode() {
     assert_eq!(copied.modified().unwrap(), old);
 }
 
-#[cfg(unix)]
+// APFS refuses a file name that is not valid Unicode, so the case cannot be built there.
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn a_name_that_is_not_unicode_stops_the_verifier() {
     use std::os::unix::ffi::OsStrExt;

@@ -778,7 +778,8 @@ fn malformed_allowlist_documents_and_fields_are_refused() {
 
 /// A title directory whose name is not valid Unicode is refused, not
 /// silently left out of the scan.
-#[cfg(unix)]
+// APFS refuses a file name that is not valid Unicode, so the case cannot be built there.
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn a_title_name_that_is_not_unicode_stops_both_scans() {
     use std::os::unix::ffi::OsStrExt;

@@ -555,7 +555,7 @@ struct Work {
 
 impl Work {
     fn new() -> Work {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let root = dir.path().to_path_buf();
         let work = Work {
             sources: root.join("sources.json"),
@@ -1338,4 +1338,12 @@ fn new_directories_are_private_as_python_makes_them() {
             s(&path)
         );
     }
+}
+
+/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
+/// the `/var` link, and a capture refuses a path with a link among its ancestors.
+fn tempdir() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .tempdir_in(std::env::temp_dir().canonicalize().unwrap())
+        .unwrap()
 }

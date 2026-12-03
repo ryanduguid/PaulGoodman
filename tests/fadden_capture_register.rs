@@ -227,7 +227,7 @@ struct Work {
 
 impl Work {
     fn new() -> Work {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let root = dir.path().to_path_buf();
         Work { _dir: dir, root }
     }
@@ -2323,7 +2323,7 @@ fn public_graph_validator_accepts_generated_graph_and_rejects_mutation() {
 
 /// A fresh copy of a generated graph, edited, and the validator's verdict.
 fn refused(source: &Path, name: &str, change: impl FnOnce(&mut Value)) -> String {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let graph = dir.path().join("capture");
     std::fs::create_dir_all(graph.join("evidence")).unwrap();
     for entry in [
@@ -3171,4 +3171,12 @@ fn cli_requires_manifest_and_output_arguments() {
         outcome,
         Err(tax_radar_au::argparse::Exit::Error(_))
     ));
+}
+
+/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
+/// the `/var` link, and a capture refuses a path with a link among its ancestors.
+fn tempdir() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .tempdir_in(std::env::temp_dir().canonicalize().unwrap())
+        .unwrap()
 }
