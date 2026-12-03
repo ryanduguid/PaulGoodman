@@ -166,9 +166,8 @@ fn earlier_titles(path: &str) -> Result<Option<Vec<(Json, bool)>>, String> {
     for row in &rows {
         let id = getitem(row, "id").map_err(|e| e.to_string())?;
         set_key(id).map_err(|e| e.to_string())?;
-        let principal = get(row, "isPrincipal")
-            .map_err(|e| e.to_string())?
-            .is_some_and(Json::truthy);
+        // `getitem` has found an `id`, so the row is a dict.
+        let principal = row.get("isPrincipal").is_some_and(Json::truthy);
         titles.push((id.clone(), principal));
     }
     Ok(Some(titles))
@@ -381,18 +380,10 @@ pub fn run(
     // Stage then replace, so a crash part way through never truncates the
     // list versions reads as its authoritative input.
     let principal_json = Json::Array(principal.clone());
-    write_json_atomic(
-        &pypath::join(scratch, "titles_all.json"),
-        &Json::Array(all_rows),
-        Some(1),
-        TITLES_DEPTH,
-    )?;
-    write_json_atomic(
-        &pypath::join(scratch, "titles_principal.json"),
-        &principal_json,
-        Some(1),
-        TITLES_DEPTH,
-    )?;
+    let all_path = pypath::join(scratch, "titles_all.json");
+    write_json_atomic(&all_path, &Json::Array(all_rows), Some(1), TITLES_DEPTH)?;
+    let principal_path = pypath::join(scratch, "titles_principal.json");
+    write_json_atomic(&principal_path, &principal_json, Some(1), TITLES_DEPTH)?;
 
     print_sample(&principal, run)
 }
@@ -441,5 +432,26 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn earlier_titles_reports_stat_syntax_and_recursion_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("plain");
+        std::fs::write(&file, "x").unwrap();
+        // Windows reports a path under a file as missing, not ENOTDIR.
+        #[cfg(unix)]
+        {
+            assert!(super::earlier_titles(&format!("{}/child", file.display())).is_err());
+        }
+
+        let bad = dir.path().join("bad.json");
+        std::fs::write(&bad, "{bad").unwrap();
+        assert!(super::earlier_titles(&bad.to_string_lossy()).is_err());
+
+        let deep = dir.path().join("deep.json");
+        let n = 2 * crate::pyjson::MAX_DEPTH;
+        std::fs::write(&deep, format!("{}{}", "[".repeat(n), "]".repeat(n))).unwrap();
+        assert!(super::earlier_titles(&deep.to_string_lossy()).is_err());
     }
 }

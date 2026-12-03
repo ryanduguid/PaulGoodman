@@ -11,7 +11,7 @@ use super::util::{
 };
 use super::{Error, Result};
 use crate::py;
-use crate::pyjson::{Json, Layout, PyStr, dumps};
+use crate::pyjson::{Json, Layout, PyStr, dumps, set_field};
 use crate::pypath::PyPath;
 use crate::pyurl;
 
@@ -344,33 +344,11 @@ fn iso_timestamp(value: &Json, field: &str) -> Result<String> {
     Ok(text)
 }
 
-/// `urlsplit(url).port`'s validation: `Err` where Python raises ValueError.
-fn check_port(netloc: &str) -> std::result::Result<(), ()> {
-    let hostinfo = netloc.rsplit_once('@').map_or(netloc, |(_, h)| h);
-    let port = match hostinfo.split_once('[') {
-        Some((_, bracketed)) => bracketed
-            .split_once(']')
-            .map_or("", |(_, rest)| rest.split_once(':').map_or("", |(_, p)| p)),
-        None => hostinfo.split_once(':').map_or("", |(_, p)| p),
-    };
-    if port.is_empty() {
-        return Ok(());
-    }
-    if !port.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(());
-    }
-    let digits = port.trim_start_matches('0');
-    if digits.len() > 5 || digits.parse::<u32>().unwrap_or(0) > 65_535 {
-        return Err(());
-    }
-    Ok(())
-}
-
 fn https_url(value: &Json, field: &str) -> Result<String> {
     let text = non_empty(value, field)?;
     let refuse = || Error::monitor(format!("{field} must be an https URL."));
     let parsed = pyurl::urlsplit(&text).map_err(|_| refuse())?;
-    check_port(&parsed.netloc).map_err(|()| refuse())?;
+    pyurl::port(&parsed.netloc).map_err(|_| refuse())?;
     let invalid_authority = pyurl::hostname(&parsed.netloc).is_none()
         || parsed.netloc.contains('@')
         || parsed.netloc.contains('\\')
@@ -1016,9 +994,7 @@ pub fn compare(
         ("items", Json::Array(items)),
     ]);
     let digest = format!("sha256:{}", sha256_json(&queue));
-    if let Json::Object(pairs) = &mut queue {
-        pairs.push((PyStr::Text("queue_digest".into()), Json::str(&digest)));
-    }
+    set_field(&mut queue, "queue_digest", Json::str(&digest));
     Ok(queue)
 }
 
@@ -1217,7 +1193,15 @@ fn validate_candidates(value: &Json, item_index: usize) -> Result<usize> {
     Ok(candidates.len())
 }
 
-fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String)> {
+type QueueEvidence<'a> = (BTreeSet<String>, String, &'a [(PyStr, Json)]);
+type QueueHeader<'a> = (String, bool, &'a [(PyStr, Json)]);
+
+fn validate_queue_metadata(queue: &Json) -> Result<QueueHeader<'_>> {
+    let Json::Object(pairs) = queue else {
+        return Err(Error::monitor(
+            "Queue or decision schema version is unsupported.",
+        ));
+    };
     if !is_text(queue.at("schema_version"), "au-tax-impact-queue.v2") {
         return Err(Error::monitor(
             "Queue or decision schema version is unsupported.",
@@ -1252,6 +1236,11 @@ fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String)> {
             &format!("Impact queue source_digests {name}"),
         )?;
     }
+    let (observed_at, complete) = validate_queue_sources(queue, digests)?;
+    Ok((observed_at, complete, pairs))
+}
+
+fn validate_queue_sources(queue: &Json, digests: &Json) -> Result<(String, bool)> {
     let baseline = queue.at("baseline");
     if !baseline.has_exactly(&BASELINE_QUEUE_FIELDS) {
         return Err(Error::monitor(
@@ -1284,6 +1273,94 @@ fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String)> {
             "Impact queue observation id must equal the observation source digest.",
         ));
     }
+    Ok((observed_at, complete))
+}
+
+fn validate_queue_item<'a>(
+    item: &'a Json,
+    index: usize,
+    queue_item_ids: &mut HashSet<String>,
+) -> Result<(&'a str, Option<String>)> {
+    if !item.has_exactly(&ITEM_FIELDS) {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} has an invalid shape."
+        )));
+    }
+    let item_id = non_empty(
+        item.at("item_id"),
+        &format!("impact queue item {index} item_id"),
+    )?;
+    if !queue_item_ids.insert(item_id.clone()) {
+        return Err(Error::monitor("Impact queue contains duplicate item IDs."));
+    }
+    let Some(state) = one_of(item.at("state"), &["OPEN", "BLOCKED"]) else {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} has an unsupported state."
+        )));
+    };
+    let rule = item
+        .at("change_kind")
+        .as_str()
+        .and_then(|kind| Some((kind, change_kind_rule(kind)?)));
+    let Some((change_kind, (expected_state, supported))) = rule else {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} has an unsupported change_kind."
+        )));
+    };
+    validate_source(item.at("source"), index, change_kind)?;
+    validate_queue_item_mapping(item, index, state, expected_state, supported)?;
+    Ok((change_kind, (state == "OPEN").then_some(item_id)))
+}
+
+fn validate_queue_item_mapping(
+    item: &Json,
+    index: usize,
+    state: &str,
+    expected_state: &str,
+    supported: &[&str],
+) -> Result<()> {
+    let candidate_count = validate_candidates(item.at("impact_candidates"), index)?;
+    let Some(mapping_status) = one_of(item.at("mapping_status"), &MAPPING_STATUSES) else {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} has an unsupported mapping_status."
+        )));
+    };
+    if mapping_status == "MAPPED" && candidate_count == 0 {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} cannot be MAPPED without a candidate."
+        )));
+    }
+    if mapping_status != "MAPPED" && candidate_count > 0 {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} with candidates must be MAPPED."
+        )));
+    }
+    if state != expected_state {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} change_kind must remain {expected_state}."
+        )));
+    }
+    if !supported.contains(&mapping_status) {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} mapping_status is unsupported for its change_kind."
+        )));
+    }
+    let Json::Array(limitations) = item.at("limitations") else {
+        return Err(Error::monitor(format!(
+            "Impact queue item {index} limitations must be a list."
+        )));
+    };
+    for (limitation_index, limitation) in limitations.iter().enumerate().map(|(i, l)| (i + 1, l)) {
+        non_empty(
+            limitation,
+            &format!("impact queue item {index} limitation {limitation_index}"),
+        )?;
+    }
+    Ok(())
+}
+
+fn validate_queue_evidence(queue: &Json) -> Result<QueueEvidence<'_>> {
+    let (observed_at, complete, pairs) = validate_queue_metadata(queue)?;
     let Json::Array(items) = queue.at("items") else {
         return Err(Error::monitor("Impact queue items must be a list."));
     };
@@ -1292,78 +1369,13 @@ fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String)> {
     let mut incomplete_scope_count = 0;
     let mut missing_observation_count = 0;
     for (index, item) in items.iter().enumerate().map(|(i, t)| (i + 1, t)) {
-        if !item.has_exactly(&ITEM_FIELDS) {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} has an invalid shape."
-            )));
-        }
-        let item_id = non_empty(
-            item.at("item_id"),
-            &format!("impact queue item {index} item_id"),
-        )?;
-        if !queue_item_ids.insert(item_id.clone()) {
-            return Err(Error::monitor("Impact queue contains duplicate item IDs."));
-        }
-        let Some(state) = one_of(item.at("state"), &["OPEN", "BLOCKED"]) else {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} has an unsupported state."
-            )));
-        };
-        let rule = item
-            .at("change_kind")
-            .as_str()
-            .and_then(|kind| Some((kind, change_kind_rule(kind)?)));
-        let Some((change_kind, (expected_state, supported))) = rule else {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} has an unsupported change_kind."
-            )));
-        };
+        let (change_kind, open_id) = validate_queue_item(item, index, &mut queue_item_ids)?;
         match change_kind {
             "INCOMPLETE_SCOPE" => incomplete_scope_count += 1,
             "MISSING_OBSERVATION" => missing_observation_count += 1,
             _ => {}
         }
-        validate_source(item.at("source"), index, change_kind)?;
-        let candidate_count = validate_candidates(item.at("impact_candidates"), index)?;
-        let Some(mapping_status) = one_of(item.at("mapping_status"), &MAPPING_STATUSES) else {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} has an unsupported mapping_status."
-            )));
-        };
-        if mapping_status == "MAPPED" && candidate_count == 0 {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} cannot be MAPPED without a candidate."
-            )));
-        }
-        if mapping_status != "MAPPED" && candidate_count > 0 {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} with candidates must be MAPPED."
-            )));
-        }
-        if state != expected_state {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} change_kind must remain {expected_state}."
-            )));
-        }
-        if !supported.contains(&mapping_status) {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} mapping_status is unsupported for its change_kind."
-            )));
-        }
-        let Json::Array(limitations) = item.at("limitations") else {
-            return Err(Error::monitor(format!(
-                "Impact queue item {index} limitations must be a list."
-            )));
-        };
-        for (limitation_index, limitation) in
-            limitations.iter().enumerate().map(|(i, l)| (i + 1, l))
-        {
-            non_empty(
-                limitation,
-                &format!("impact queue item {index} limitation {limitation_index}"),
-            )?;
-        }
-        if state == "OPEN" {
+        if let Some(item_id) = open_id {
             open_items.insert(item_id);
         }
     }
@@ -1379,7 +1391,7 @@ fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String)> {
             "Impact queue run_status does not match its items.",
         ));
     }
-    Ok((open_items, observed_at))
+    Ok((open_items, observed_at, pairs))
 }
 
 /// Validate a loaded queue completely and return its open items and observation time.
@@ -1388,7 +1400,7 @@ fn validate_queue_evidence(queue: &Json) -> Result<(BTreeSet<String>, String)> {
 /// digest are recomputed, so an edited item cannot keep the digest of the
 /// queue it came from.
 pub fn verify_queue_integrity(queue: &Json) -> Result<(BTreeSet<String>, String)> {
-    let (open_items, observed_at) = validate_queue_evidence(queue)?;
+    let (open_items, observed_at, pairs) = validate_queue_evidence(queue)?;
     let digests = queue.at("source_digests");
     let raw = |name: &str| {
         let text = digests.at(name).as_str().unwrap_or_default();
@@ -1407,9 +1419,6 @@ pub fn verify_queue_integrity(queue: &Json) -> Result<(BTreeSet<String>, String)
             "Impact queue run_id does not match its exact source digests.",
         ));
     }
-    let Json::Object(pairs) = queue else {
-        unreachable!("validated as an object")
-    };
     let payload = Json::Object(
         pairs
             .iter()
@@ -1549,4 +1558,30 @@ pub fn validate_review(queue_path: &PyPath, decision_path: &PyPath) -> Result<Js
             ),
         ),
     ]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_timestamp_and_render_markdown_edge_cases() {
+        assert!(parse_timestamp("2026-10-15T12:34:56.123Z").is_some());
+        for bad in [
+            "2026-01-01T00:00:00.Z",
+            "2026-01-01T00:00:00.1234567Z",
+            "2026-01-01T00:00:00+0a:00",
+            "2026-20-01T00:00:00Z",
+            "2026-01-40T00:00:00Z",
+            "2026-01-01T30:00:00Z",
+            "2026-01-01T00:00:60Z",
+            "2026-01-01T00:00:00+24:00",
+        ] {
+            assert!(parse_timestamp(bad).is_none(), "{bad}");
+        }
+        assert!(render_markdown(&Json::obj([])).contains("**Run status: None**"));
+        let one = Json::obj([("items", Json::Array(vec![Json::obj([])]))]);
+        assert!(render_markdown(&one).contains("### None: None"));
+        assert!(verify_queue_integrity(&Json::Null).is_err());
+    }
 }

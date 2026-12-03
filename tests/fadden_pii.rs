@@ -388,6 +388,12 @@ fn contact_allowlist_is_strictly_validated() {
         ),
         (doc(json!([entry("email", "ABC", "office")])), "digest"),
         (doc(json!([entry("email", &zeros, "  ")])), "reason"),
+        (
+            doc(
+                json!([{"kind": "email", "sha256": zeros, "register_id": "C2004A00001", "reason": 1}]),
+            ),
+            "reason",
+        ),
         (json!({"schema_version": 2, "entries": []}), "unsupported"),
         (json!({"entries": []}), "invalid contact allowlist document"),
     ] {

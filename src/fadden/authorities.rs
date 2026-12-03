@@ -45,7 +45,7 @@ fn pattern(text: &str) -> Regex {
     Regex::new(text).expect("pattern")
 }
 
-fn sqlite(error: &rusqlite::Error) -> Exc {
+fn sqlite(error: rusqlite::Error) -> Exc {
     Exc::Sqlite(error.to_string())
 }
 
@@ -56,7 +56,7 @@ fn load_titles(connection: &Connection) -> Result<Vec<(String, String, bool, i64
              (SELECT count(*) FROM titles AS other WHERE other.name = titles.name) \
              FROM titles ORDER BY register_id",
         )
-        .map_err(|e| sqlite(&e))?;
+        .map_err(sqlite)?;
     titles
         .query_map([], |row| {
             Ok((
@@ -67,7 +67,7 @@ fn load_titles(connection: &Connection) -> Result<Vec<(String, String, bool, i64
             ))
         })
         .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-        .map_err(|e| sqlite(&e))
+        .map_err(sqlite)
 }
 
 /// Why the gate cannot be given this title, or `None` when it can.
@@ -95,7 +95,7 @@ fn section_rows(
         ))
     })
     .and_then(Iterator::collect::<Result<Vec<_>, _>>)
-    .map_err(|e| sqlite(&e))
+    .map_err(sqlite)
 }
 
 fn note_section_rows(
@@ -136,7 +136,7 @@ pub fn add_sections(connection: &Connection, export: &mut Export) -> Result<(), 
             "SELECT row_id, section_key, container FROM rows \
              WHERE register_id = ?1 AND section_key IS NOT NULL ORDER BY id",
         )
-        .map_err(|e| sqlite(&e))?;
+        .map_err(sqlite)?;
     for (rid, name, current, sharing) in titles {
         if let Some(reason) = unread_as_act(&act, &name, sharing, current) {
             export
@@ -237,10 +237,17 @@ pub(super) fn read(path: &str) -> Result<Vec<u8>, Exc> {
 }
 
 pub(super) fn write_new(path: &str, text: &str) -> Result<(), Exc> {
+    write_new_with(path, |file| file.write_all(text.as_bytes()))
+}
+
+fn write_new_with(
+    path: &str,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> Result<(), Exc> {
     let target = PyPath::new(path).fs();
     let fail = |e: std::io::Error| Exc::value(format!("cannot write {path}: {e}"));
     let mut file = std::fs::File::create_new(&target).map_err(fail)?;
-    file.write_all(text.as_bytes()).map_err(|e| {
+    write(&mut file).map_err(|e| {
         let _ = std::fs::remove_file(&target);
         fail(e)
     })
@@ -288,8 +295,8 @@ fn execute(args: &crate::argparse::Namespace, run: &mut Run) -> Result<(), Exc> 
     };
     let source = format!(
         "From the index of the corpus retrieved {}, sources.json sha256 {}.",
-        meta("corpus_retrieved").map_err(|e| sqlite(&e))?,
-        meta("sources_sha256").map_err(|e| sqlite(&e))?
+        meta("corpus_retrieved").map_err(sqlite)?,
+        meta("sources_sha256").map_err(sqlite)?
     );
     let out = args.str("out").unwrap_or_default();
     write_new(&out, &render(&export))?;
@@ -316,10 +323,33 @@ pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
     let args = parser().parse(argv)?;
     Ok(match execute(&args, run) {
         Ok(()) => 0,
-        Err(error @ (Exc::Value { .. } | Exc::Os(_) | Exc::Sqlite(_))) => {
+        // execute returns only Value, Os, or Sqlite errors.
+        Err(error) => {
             run.eprint(&format!("error: {error}"));
             1
         }
-        Err(error) => run.uncaught(&error),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blank_ruling_lines_are_skipped_and_write_failure_cleans_up() {
+        let mut docs = BTreeMap::new();
+        let id = pattern(&format!("({SERIES})\\s+({RULING_ID})"));
+        let line = r#"{"docid":"d1","title":"TR 2022/1","withdrawal_status":"UNKNOWN"}"#;
+        read_ruling_file("r.jsonl", &format!("\n  \n{line}\n"), &id, &mut docs).unwrap();
+        assert!(docs.contains_key("d1"));
+
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("out.json");
+        let err = write_new_with(&out.to_string_lossy(), |_| {
+            Err(std::io::Error::other("disk full"))
+        })
+        .unwrap_err();
+        assert!(err.to_string().contains("cannot write"));
+        assert!(!out.exists());
+    }
 }

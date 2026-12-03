@@ -106,11 +106,15 @@ pub fn columns() -> i64 {
             .and_then(|value| py_int(&value))
             .unwrap_or(0)
     };
-    let columns = env_int("COLUMNS");
-    if columns > 0 && env_int("LINES") > 0 {
+    pick_columns(env_int("COLUMNS"), env_int("LINES"), stdout_terminal)
+}
+
+/// The rule `columns` applies to $COLUMNS, $LINES and the terminal query.
+fn pick_columns(columns: i64, lines: i64, terminal: impl FnOnce() -> Option<(i64, i64)>) -> i64 {
+    if columns > 0 && lines > 0 {
         return columns;
     }
-    let terminal = stdout_terminal();
+    let terminal = terminal();
     if columns > 0 {
         return columns;
     }
@@ -123,6 +127,15 @@ pub fn columns() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn columns_fall_back_from_the_environment_to_the_terminal_then_80() {
+        assert_eq!(pick_columns(90, 24, || None), 90);
+        assert_eq!(pick_columns(90, 0, || Some((100, 30))), 90);
+        assert_eq!(pick_columns(0, 24, || Some((100, 30))), 100);
+        assert_eq!(pick_columns(0, 0, || Some((0, 30))), 80);
+        assert_eq!(pick_columns(-1, 0, || None), 80);
+    }
 
     #[test]
     fn integers_parse_like_python_int() {

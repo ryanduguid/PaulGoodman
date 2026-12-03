@@ -3862,3 +3862,18 @@ fn text_output_is_capped_without_the_provision_text() {
     assert_eq!(sweep_text_budgets(dir, &refs_args), refs_before);
     assert_eq!(sweep_text_budgets(dir, &define_args), define_before);
 }
+
+#[test]
+fn a_definition_citing_another_act_looks_that_act_up() {
+    let (_c, connection) = quoted_case();
+    let hit = loads_standard(
+        r#"{"definition": "has the meaning given by section 5 of the Other Sample Act 2099.", "register_id": "C2099A00001"}"#,
+    )
+    .unwrap();
+    let followed = values(search::follow_definitions(&connection, vec![hit]).unwrap());
+    assert_eq!(
+        followed[0]["refers_to"].as_array().unwrap().len(),
+        1,
+        "{followed:?}"
+    );
+}

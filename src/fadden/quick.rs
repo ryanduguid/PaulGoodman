@@ -84,7 +84,7 @@ pub fn prepare(module: &str, out: &str) -> Result<String, Exc> {
     let out_path = Path::new(out);
     if out_path.exists()
         && std::fs::read_dir(out_path)
-            .map_err(|e| OsError::new(&e, Some(out), Style::Errno))?
+            .map_err(OsError::with(Some(out), Style::Errno))?
             .next()
             .is_some()
     {
@@ -119,11 +119,8 @@ pub fn prepare(module: &str, out: &str) -> Result<String, Exc> {
         )));
     }
     std::fs::create_dir(&staging).map_err(|e| OsError::new(&e, Some(&staging), Style::Errno))?;
-    lay_out(
-        module,
-        &pypath::join(&staging, "build"),
-        &Json::Array(titles),
-    )?;
+    let build_dir = pypath::join(&staging, "build");
+    lay_out(module, &build_dir, &Json::Array(titles))?;
     Ok(staging)
 }
 
@@ -151,13 +148,13 @@ impl<'a> RealRunner<'a> {
     fn run_inprocess(&mut self, stage: &str, scratch: &str, args: &[&str]) -> Result<(), Exc> {
         let mut child_run = Run::default();
         let argv: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
-        let exit = match stage {
-            "versions" => versions::run_cli(self.http, scratch, &argv, &mut child_run),
-            "probe13" => match probe13::run(self.http, scratch, &mut child_run) {
+        let exit = if stage == "versions" {
+            versions::run_cli(self.http, scratch, &argv, &mut child_run)
+        } else {
+            match probe13::run(self.http, scratch, &mut child_run) {
                 Ok(()) => Ok(0),
                 Err(err) => Ok(child_run.uncaught(&err)),
-            },
-            _ => unreachable!(),
+            }
         };
         let stdout = String::from_utf8_lossy(&child_run.stdout).replace("\r\n", "\n");
         let stderr = String::from_utf8_lossy(&child_run.stderr).replace("\r\n", "\n");
@@ -193,7 +190,7 @@ pub fn run_subprocess(
     cmd.args(args).env("FADDEN_MODULE_DIR", scratch);
     let output = cmd
         .output()
-        .map_err(|e| OsError::new(&e, Some(binary), Style::Errno))?;
+        .map_err(OsError::with(Some(binary), Style::Errno))?;
     let stdout = String::from_utf8(output.stdout)
         .map_err(|_| Exc::value("stage output is not valid UTF-8"))?
         .replace("\r\n", "\n");
@@ -463,10 +460,7 @@ pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
     // this program; nothing is trusted because of it.
     // nosemgrep: rust.lang.security.current-exe.current-exe
     let own = std::env::current_exe();
-    let binary = own.map_or_else(
-        |_| "fadden".to_string(),
-        |p| p.to_string_lossy().into_owned(),
-    );
+    let binary = own.map_or_else(|_| "fadden".into(), |p| p.to_string_lossy().into_owned());
     let mut http = http::connect();
     let mut runner_run = Run::default();
     let code = {
@@ -480,4 +474,106 @@ pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
     run.stdout.splice(0..0, runner_run.stdout);
     run.stderr.splice(0..0, runner_run.stderr);
     code
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn check_preset_refuses_a_missing_or_tableless_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let missing = dir.path().join("missing.sqlite");
+        assert!(matches!(
+            check_preset(missing.to_str().unwrap()),
+            Err(Exc::Sqlite(_))
+        ));
+        let empty = dir.path().join("empty.sqlite");
+        std::fs::write(&empty, b"").unwrap();
+        assert!(matches!(
+            check_preset(empty.to_str().unwrap()),
+            Err(Exc::Sqlite(_))
+        ));
+    }
+
+    use super::*;
+
+    struct FailStageRunner(&'static str);
+    impl Runner for FailStageRunner {
+        fn stage(&mut self, _: &str, args: &[&str], _: bool) -> Result<String, Exc> {
+            if args.contains(&self.0) {
+                Err(Exc::Type("boom".into()))
+            } else {
+                Ok(String::new())
+            }
+        }
+        fn download(&mut self, _: &str, _: &str) -> Result<(), Exc> {
+            Ok(())
+        }
+        fn retry13(&mut self, _: &str, _: &str) -> Result<(), Exc> {
+            Ok(())
+        }
+        fn print(&mut self, _: &str) {}
+    }
+
+    #[test]
+    fn quick_runner_inprocess_and_unwrapped_error_paths() {
+        let mut tr = FailStageRunner("versions");
+        assert_eq!(tr.monotonic(), 0.0);
+        tr.print("");
+        let dir = tempfile::tempdir().unwrap();
+        let out = dir.path().join("out");
+        let mut r = Run::default();
+        let argv = vec!["--out".into(), out.to_string_lossy().into()];
+        assert_eq!(run_cli(&mut tr, &module_dir(), &argv, &mut r).unwrap(), 1);
+        assert!(String::from_utf8_lossy(&r.stderr).contains("TypeError"));
+
+        let staging = dir.path().join("stage");
+        std::fs::create_dir_all(staging.join("build")).unwrap();
+        std::fs::write(
+            staging.join("build").join("manifest_raw.json"),
+            r#"[{"status":"no_epub"}]"#,
+        )
+        .unwrap();
+        let conn = Connection::open(staging.join("index.sqlite")).unwrap();
+        conn.execute("CREATE TABLE rows (register_id TEXT)", [])
+            .unwrap();
+        for rid in PRESET {
+            conn.execute("INSERT INTO rows (register_id) VALUES (?1)", [rid])
+                .unwrap();
+        }
+        drop(conn);
+        let s = staging.to_string_lossy().into_owned();
+        assert!(matches!(
+            assemble(&mut FailStageRunner("build"), &s),
+            Err(Exc::Type(_))
+        ));
+        assert!(matches!(
+            assemble(&mut FailStageRunner("query"), &s),
+            Err(Exc::Type(_))
+        ));
+
+        let mut http = http::connect();
+        let mut rr_run = Run::default();
+        let mut rr = RealRunner {
+            binary: "fadden".into(),
+            http: http.as_mut(),
+            run: &mut rr_run,
+        };
+        let d = dir.path().to_string_lossy().into_owned();
+        rr.run_inprocess("versions", &d, &["--help"]).unwrap();
+        assert!(
+            rr.run_inprocess("versions", &d, &["--no-such-flag"])
+                .is_err()
+        );
+        assert!(rr.run_inprocess("probe13", &d, &[]).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stage_output_that_is_not_utf8_is_refused() {
+        let mut run = Run::default();
+        let error = run_subprocess("printf", ".", &[r"\377"], true, &mut run)
+            .err()
+            .unwrap();
+        assert_eq!(error.to_string(), "stage output is not valid UTF-8");
+    }
 }

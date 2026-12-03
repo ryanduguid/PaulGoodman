@@ -39,10 +39,8 @@ pub fn snapshot_paths(paths: &[&str]) -> Result<Snapshot, Exc> {
 }
 
 fn copy_file(source: &str, destination: &str) -> Result<(), Exc> {
-    std::fs::copy(source, destination).map_err(|e| OsError::new(&e, Some(source), Style::Errno))?;
-    if let Ok(meta) = std::fs::metadata(source) {
-        let _ = std::fs::set_permissions(destination, meta.permissions());
-    }
+    // `shutil.copy`: `fs::copy` copies the permission bits as `copymode` does.
+    std::fs::copy(source, destination).map_err(OsError::with(Some(source), Style::Errno))?;
     Ok(())
 }
 
@@ -60,15 +58,14 @@ pub fn rollback_snapshots(snapshots: &[Snapshot]) -> Result<(), Exc> {
                 }
                 crate::pyos::replace(backup, path)?;
             } else if Path::new(path).exists() && !new_pair_written {
-                std::fs::remove_file(path)
-                    .map_err(|e| OsError::new(&e, Some(path), Style::Errno))?;
+                std::fs::remove_file(path).map_err(OsError::with(Some(path), Style::Errno))?;
             }
         }
         for (path, backup, _) in &snapshot.entries {
             for transient in [backup.as_str(), &format!("{path}.part")] {
                 if Path::new(transient).exists() {
                     std::fs::remove_file(transient)
-                        .map_err(|e| OsError::new(&e, Some(transient), Style::Errno))?;
+                        .map_err(OsError::with(Some(transient), Style::Errno))?;
                 }
             }
         }
@@ -88,4 +85,31 @@ pub fn discard_snapshots(snapshots: &[Snapshot]) -> Vec<String> {
         }
     }
     leftovers
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_cleans_up_on_copy_error_and_discard_reports_leftovers() {
+        let dir = tempfile::tempdir().unwrap();
+        let f1 = dir.path().join("a.epub");
+        let d2 = dir.path().join("sub");
+        std::fs::write(&f1, b"ok").unwrap();
+        std::fs::create_dir(&d2).unwrap();
+        let (p1, p2) = (
+            f1.to_string_lossy().into_owned(),
+            d2.to_string_lossy().into_owned(),
+        );
+        assert!(snapshot_paths(&[&p1, &p2]).is_err());
+        assert!(!Path::new(&format!("{p1}.rollback")).exists());
+
+        let snap = snapshot_paths(&[&p1]).unwrap();
+        let backup = format!("{p1}.rollback");
+        std::fs::remove_file(&backup).unwrap();
+        std::fs::create_dir(&backup).unwrap();
+        std::fs::write(Path::new(&backup).join("keep"), b"x").unwrap();
+        assert_eq!(discard_snapshots(&[snap]), vec![backup]);
+    }
 }

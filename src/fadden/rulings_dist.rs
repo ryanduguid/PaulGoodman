@@ -73,7 +73,8 @@ fn write_new(path: &str, bytes: &[u8]) -> Result<(), Exc> {
     use std::io::Write;
     let mut file = pyos::create_new(path, false)?;
     file.write_all(bytes)
-        .map_err(|e| pyos::OsError::new(&e, Some(path), pyos::Style::Native).into())
+        .map_err(pyos::OsError::with(Some(path), pyos::Style::Native))
+        .map_err(Into::into)
 }
 
 /// The JSON as the rulings stage writes its manifest: sorted, indented, one newline.
@@ -309,10 +310,8 @@ fn copy_run(
             "rulings/{name}/{stray} is not a file the rulings stage writes"
         )));
     }
-    check_rulings_run(source)?;
+    let jsonl = check_rulings_run(source)?;
     let mut manifest = load(&child(source, &["manifest.json"])?)?;
-    let jsonl = String::from_utf8(read(&child(source, &["rulings.jsonl"])?)?)
-        .map_err(|_| Exc::value(format!("rulings/{name}/rulings.jsonl is not UTF-8")))?;
     let lines: Vec<&str> = jsonl.lines().filter(|l| !l.trim().is_empty()).collect();
     let rows = lines
         .iter()
@@ -604,5 +603,80 @@ mod tests {
         for (file, text) in MACHINE {
             assert_eq!(both_scans(dir.path(), file, text), (true, false), "{text}");
         }
+    }
+
+    #[test]
+    fn rulings_dist_error_and_fallback_paths() {
+        assert!(machine_paths("other.txt").is_empty());
+        assert!(iterate_or_empty(&Json::Null).is_empty());
+        assert!(leave_out(&mut Json::Null, &[], "", &mut Published::default()).is_empty());
+
+        let dir = tempfile::tempdir().unwrap();
+        let mixed = dir.path().join("mixed.jsonl");
+        std::fs::write(&mixed, "{bad\n{\"a\":\"alice\\u0040example.org\"}\n").unwrap();
+        assert!(private(&mixed.to_string_lossy(), "run").unwrap());
+
+        let plain = dir.path().join("plain");
+        std::fs::write(&plain, "x").unwrap();
+        // Windows reports a path under a file as missing, not ENOTDIR.
+        #[cfg(unix)]
+        {
+            assert!(absent(&format!("{}/child", plain.display())).is_err());
+        }
+
+        // rulings as a file instead of a directory
+        let root1 = dir.path().join("r1");
+        std::fs::create_dir(&root1).unwrap();
+        std::fs::write(root1.join("rulings"), "not-a-dir").unwrap();
+        assert!(
+            copy(
+                &root1.to_string_lossy(),
+                &dir.path().join("s1").to_string_lossy()
+            )
+            .is_err()
+        );
+
+        // empty rulings directory
+        let root2 = dir.path().join("r2");
+        let s2 = dir.path().join("s2");
+        std::fs::create_dir_all(root2.join("rulings")).unwrap();
+        std::fs::create_dir(&s2).unwrap();
+        assert!(copy(&root2.to_string_lossy(), &s2.to_string_lossy()).is_err());
+
+        // stray file inside a run directory
+        let run_dir = root2.join("rulings/run1");
+        std::fs::create_dir(&run_dir).unwrap();
+        std::fs::write(run_dir.join("stray.txt"), "x").unwrap();
+        let mut pubd = Published::default();
+        assert!(
+            copy_run(
+                &run_dir.to_string_lossy(),
+                &s2.join("out").to_string_lossy(),
+                "run1",
+                &mut pubd
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn copy_refuses_sources_json_containing_contact_in_run_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let root3 = dir.path().join("r3");
+        let pii_run = root3.join("rulings").join("0412345678");
+        std::fs::create_dir_all(&pii_run).unwrap();
+        std::fs::write(pii_run.join("LICENCE-NOTICE.md"), licence_notice()).unwrap();
+        std::fs::write(pii_run.join("rulings.jsonl"), "").unwrap();
+        std::fs::write(
+            pii_run.join("manifest.json"),
+            r#"{"stage":"rulings","fetched_on":"2026-01-01","rows":0,"documents":[],"excluded":[]}"#,
+        )
+        .unwrap();
+        let s3 = dir.path().join("s3");
+        std::fs::create_dir(&s3).unwrap();
+        let err = copy(&root3.to_string_lossy(), &s3.to_string_lossy())
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("rulings/sources.json"), "{err}");
     }
 }

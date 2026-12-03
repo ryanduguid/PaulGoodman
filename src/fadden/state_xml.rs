@@ -543,3 +543,28 @@ pub(super) fn walk(xml: &str, walker: &mut impl Handler) -> (Option<(String, Att
     .unwrap_or_else(|never| match never {});
     (root, comments)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xml_parser_refuses_empty_wrong_root_and_sectionless_documents() {
+        assert!(parse("", "x", "X").is_err());
+        assert!(parse("<other></other>", "x", "X").is_err());
+        let empty = r#"<act id="x" title="X" first.valid.date="2026-01-01"><part><heading><no>1</no>Title</heading></part></act>"#;
+        let err = parse(empty, "x", "X").unwrap_err();
+        assert!(err.to_string().contains("no sections found"), "{err}");
+    }
+
+    #[test]
+    fn xml_parser_tolerates_stray_tags_and_numbers_after_a_nested_clause() {
+        let xml = concat!(
+            r#"<lead/><act id="x" title="X" first.valid.date="2026-01-01">"#,
+            r#"<clause id="a"><clause id="b"><no>1</no>Inner<br/></clause>"#,
+            "<no>2</no><heading>Outer</heading><entry>cell</entry></clause></act>",
+        );
+        let parsed = parse(xml, "x", "X").unwrap();
+        assert!(parsed.rows.iter().any(|row| row.kind == "section"));
+    }
+}

@@ -15,7 +15,7 @@ use super::monitor::{QUEUE_FIELDS, verify_queue_integrity, verify_queue_markdown
 use super::persist::{output_paths, refuse_input_overwrite, write_queue_files};
 use super::util::{SourceSnapshot, load_json_exact, safe_markdown, sha256_json};
 use super::{Error, Result};
-use crate::pyjson::{Json, Layout, PyStr, dumps};
+use crate::pyjson::{Json, Layout, PyStr, dumps, set_field};
 use crate::pypath::PyPath;
 
 const PROFILES_SCHEMA: &str = "au-tax-client-profiles.v1";
@@ -212,35 +212,31 @@ pub fn exposure(queue_path: &PyPath, profiles_path: &PyPath) -> Result<Json> {
     let mut matched_profiles: HashSet<&str> = HashSet::new();
     let mut match_count = 0usize;
     let mut work = 0usize;
-    let queue_items = match queue.at("items") {
-        Json::Array(items) => items.as_slice(),
-        _ => &[],
-    };
+    let queue_items = super::json_array(queue.at("items"));
     for item in queue_items {
         let mut found: HashMap<&str, (BTreeSet<String>, BTreeSet<String>)> = HashMap::new();
-        if let Json::Array(candidates) = item.at("impact_candidates") {
-            for candidate in candidates {
-                let skill = candidate.at("skill_ref").as_str().unwrap_or_default();
-                let mapping_id = candidate.at("mapping_id").as_str().unwrap_or_default();
-                for &id in by_skill.get(skill).map_or(&[][..], Vec::as_slice) {
-                    work += 1;
-                    if work > MAX_MATCH_WORK {
+        let candidates = super::json_array(item.at("impact_candidates"));
+        for candidate in candidates {
+            let skill = candidate.at("skill_ref").as_str().unwrap_or_default();
+            let mapping_id = candidate.at("mapping_id").as_str().unwrap_or_default();
+            for &id in by_skill.get(skill).map_or(&[][..], Vec::as_slice) {
+                work += 1;
+                if work > MAX_MATCH_WORK {
+                    return Err(Error::monitor(format!(
+                        "Exposure exceeds {MAX_MATCH_WORK} candidate/profile visits; split the inputs."
+                    )));
+                }
+                if !found.contains_key(id) {
+                    match_count += 1;
+                    if match_count > MAX_MATCHES {
                         return Err(Error::monitor(format!(
-                            "Exposure exceeds {MAX_MATCH_WORK} candidate/profile visits; split the inputs."
+                            "Exposure exceeds {MAX_MATCHES} profile matches; split the profiles file."
                         )));
                     }
-                    if !found.contains_key(id) {
-                        match_count += 1;
-                        if match_count > MAX_MATCHES {
-                            return Err(Error::monitor(format!(
-                                "Exposure exceeds {MAX_MATCHES} profile matches; split the profiles file."
-                            )));
-                        }
-                    }
-                    let (skills, mappings) = found.entry(id).or_default();
-                    skills.insert(skill.to_string());
-                    mappings.insert(mapping_id.to_string());
                 }
+                let (skills, mappings) = found.entry(id).or_default();
+                skills.insert(skill.to_string());
+                mappings.insert(mapping_id.to_string());
             }
         }
         matched_profiles.extend(found.keys().copied());
@@ -315,9 +311,7 @@ pub fn exposure(queue_path: &PyPath, profiles_path: &PyPath) -> Result<Json> {
         ),
     ]);
     let digest = format!("sha256:{}", sha256_json(&report));
-    if let Json::Object(pairs) = &mut report {
-        pairs.push((PyStr::Text("exposure_digest".into()), Json::str(&digest)));
-    }
+    set_field(&mut report, "exposure_digest", Json::str(&digest));
     Ok(report)
 }
 

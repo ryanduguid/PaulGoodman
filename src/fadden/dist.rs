@@ -200,8 +200,7 @@ pub fn remove_managed_tree(target: &str, candidate: &str, kind: &str) -> Result<
         ));
     }
     reject_symlinks(&candidate)?;
-    std::fs::remove_dir_all(&candidate)
-        .map_err(|e| OsError::new(&e, Some(&candidate), Style::Native))?;
+    std::fs::remove_dir_all(&candidate).map_err(OsError::with(Some(&candidate), Style::Native))?;
     Ok(())
 }
 
@@ -288,8 +287,8 @@ pub fn title_privacy_findings(
                 private_files += usize::from(pair);
                 matches.extend(found);
             }
-            Err(error) if pii::unreadable(&error) => return Err(unreadable()),
-            Err(error) => return Err(error),
+            // privacy_findings_in_file only fails with unreadable Os/Unicode errors.
+            Err(_) => return Err(unreadable()),
         }
     }
     matches.sort();
@@ -428,12 +427,9 @@ fn stale_source_lines(records: &[Json]) -> Result<Vec<P>, Exc> {
     for r in records {
         if matches!(r.get("version_is_current"), Some(Json::Bool(false))) {
             let id = or(field(r, "register_id"), &unknown).clone();
-            let key = pyvalue::key(&id).map_err(|m| {
-                Exc::Type(format!(
-                    "cannot use '{}' as a dict key ({m})",
-                    type_name(&id)
-                ))
-            })?;
+            // render_rates_markdown has already refused every truthy id that
+            // does not hash, and a falsy one is "unknown".
+            let key = pyvalue::key(&id).map_err(Exc::Type)?;
             if !stale.iter().any(|(k, _, _)| *k == key) {
                 stale.push((key, id, r));
             }
@@ -870,7 +866,8 @@ fn dump_json(path: &str, value: &Json) -> Result<(), Exc> {
         Some(Stop::Unencodable(chunk)) => {
             let mut translated = Vec::with_capacity(chunk.len());
             for cp in chunk {
-                if cp == 0x0a && cfg!(windows) {
+                #[cfg(windows)]
+                if cp == 0x0a {
                     translated.push(0x0d);
                 }
                 translated.push(cp);
@@ -949,6 +946,14 @@ fn copytree(src: &str, dst: &str) -> Result<(), Exc> {
 }
 
 fn copytree_errors(src: &str, dst: &str) -> Result<Vec<CopyError>, Exc> {
+    copytree_errors_with(src, dst, copystat)
+}
+
+fn copytree_errors_with(
+    src: &str,
+    dst: &str,
+    stat: fn(&str, &str) -> Result<(), OsError>,
+) -> Result<Vec<CopyError>, Exc> {
     let listing = |e: std::io::Error| OsError::new(&e, Some(src), Style::Native);
     let mut names = Vec::new();
     for entry in pyos::scandir(src).map_err(listing)? {
@@ -966,11 +971,12 @@ fn copytree_errors(src: &str, dst: &str) -> Result<Vec<CopyError>, Exc> {
         }
     }
     // Copying a directory's times can fail on Windows; copytree ignores that.
-    if let Err(error) = copystat(src, dst)
-        && cfg!(not(windows))
-    {
+    #[cfg(not(windows))]
+    if let Err(error) = stat(src, dst) {
         errors.push(copy_error(src, dst, &error.text));
     }
+    #[cfg(windows)]
+    let _ = stat(src, dst);
     Ok(errors)
 }
 
@@ -1054,8 +1060,8 @@ pub(crate) fn copyfile(src: &str, dst: &str, shown: &str) -> Result<(), Exc> {
 /// `shutil.copystat(src, dst)`: access and modification times, set by path,
 /// then on Linux the extended attributes, then the permission bits.
 fn copystat(src: &str, dst: &str) -> Result<(), OsError> {
-    let source = |e: std::io::Error| OsError::new(&e, Some(src), Style::Native);
-    let target = |e: std::io::Error| OsError::new(&e, Some(dst), Style::Native);
+    let source = OsError::with(Some(src), Style::Native);
+    let target = OsError::with(Some(dst), Style::Native);
     let meta = std::fs::metadata(src).map_err(source)?;
     #[cfg(unix)]
     {
@@ -1096,45 +1102,42 @@ fn copystat(src: &str, dst: &str) -> Result<(), OsError> {
     std::fs::set_permissions(dst, meta.permissions()).map_err(target)
 }
 
-/// `shutil._copyxattr(src, dst)`: every extended attribute, ignoring the
-/// errors Python ignores (unsupported or absent attributes, and attributes
-/// this account may not read or write).
 #[cfg(target_os = "linux")]
-fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
-    use std::ffi::CString;
-    use std::io::Error;
-    let c = |p: &str| {
-        CString::new(p).map_err(|_| {
-            OsError::new(
-                &Error::from_raw_os_error(libc::EINVAL),
-                Some(p),
-                Style::Native,
-            )
-        })
-    };
-    let (s, d) = (c(src)?, c(dst)?);
-    // Read a size-queried buffer, retrying if it grew in between.
-    let read = |fill: &dyn Fn(*mut libc::c_char, usize) -> isize| -> Result<Vec<u8>, Error> {
-        loop {
-            let size = fill(std::ptr::null_mut(), 0);
-            if size < 0 {
-                return Err(Error::last_os_error());
-            }
-            let mut buffer = vec![0u8; size as usize];
-            let got = fill(buffer.as_mut_ptr().cast(), buffer.len());
-            if got >= 0 {
-                buffer.truncate(got as usize);
+fn read_sized_buf(
+    mut query: impl FnMut(Option<&mut [u8]>) -> std::io::Result<usize>,
+) -> std::io::Result<Vec<u8>> {
+    loop {
+        let size = query(None)?;
+        let mut buffer = vec![0u8; size];
+        match query(Some(&mut buffer)) {
+            Ok(got) => {
+                buffer.truncate(got);
                 return Ok(buffer);
             }
-            let error = Error::last_os_error();
-            if error.raw_os_error() != Some(libc::ERANGE) {
-                return Err(error);
-            }
+            Err(error) if error.raw_os_error() == Some(libc::ERANGE) => continue,
+            Err(error) => return Err(error),
         }
-    };
-    // SAFETY (each call below): NUL-terminated paths and names, and a buffer
-    // of the length passed, or null with length 0 to query the size.
-    let names = match read(&|buf, len| unsafe { libc::listxattr(s.as_ptr(), buf, len) }) {
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn xattr_res(n: isize) -> std::io::Result<usize> {
+    if n < 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(n as usize)
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn copyxattr_with(
+    src: &str,
+    dst: &str,
+    mut list: impl FnMut(Option<&mut [u8]>) -> std::io::Result<usize>,
+    mut get: impl FnMut(&std::ffi::CStr, Option<&mut [u8]>) -> std::io::Result<usize>,
+    mut set: impl FnMut(&std::ffi::CStr, &[u8]) -> std::io::Result<()>,
+) -> Result<(), OsError> {
+    let names = match read_sized_buf(&mut list) {
         Ok(names) => names,
         Err(e)
             if matches!(
@@ -1147,28 +1150,10 @@ fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
         Err(e) => return Err(OsError::new(&e, Some(src), Style::Native)),
     };
     for name in names.split(|&b| b == 0).filter(|n| !n.is_empty()) {
-        let Ok(name) = CString::new(name) else {
-            continue;
-        };
-        let copied =
-            read(&|buf, len| unsafe { libc::getxattr(s.as_ptr(), name.as_ptr(), buf.cast(), len) })
-                .map_err(|e| (e, src))
-                .and_then(|value| {
-                    let set = unsafe {
-                        libc::setxattr(
-                            d.as_ptr(),
-                            name.as_ptr(),
-                            value.as_ptr().cast(),
-                            value.len(),
-                            0,
-                        )
-                    };
-                    if set == 0 {
-                        Ok(())
-                    } else {
-                        Err((Error::last_os_error(), dst))
-                    }
-                });
+        let name = std::ffi::CString::new(name).expect("split on NUL");
+        let copied = read_sized_buf(|buf| get(&name, buf))
+            .map_err(|e| (e, src))
+            .and_then(|value| set(&name, &value).map_err(|e| (e, dst)));
         if let Err((e, path)) = copied
             && !matches!(
                 e.raw_os_error(),
@@ -1179,6 +1164,63 @@ fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
         }
     }
     Ok(())
+}
+
+/// `shutil._copyxattr(src, dst)`: every extended attribute, ignoring the
+/// errors Python ignores (unsupported or absent attributes, and attributes
+/// this account may not read or write).
+#[cfg(target_os = "linux")]
+#[doc(hidden)]
+pub fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
+    use std::ffi::CString;
+    use std::io::Error;
+    let c = |p: &str| {
+        CString::new(p).map_err(|_| {
+            OsError::new(
+                &Error::from_raw_os_error(libc::EINVAL),
+                Some(p),
+                Style::Native,
+            )
+        })
+    };
+    let (s, d) = (c(src)?, c(dst)?);
+    let buf_arg = |buf: Option<&mut [u8]>| match buf {
+        Some(b) => (b.as_mut_ptr().cast(), b.len()),
+        None => (std::ptr::null_mut(), 0),
+    };
+    // SAFETY (each call below): NUL-terminated paths and names, and a buffer
+    // of the length passed, or null with length 0 to query the size.
+    copyxattr_with(
+        src,
+        dst,
+        |buf| {
+            let (ptr, len) = buf_arg(buf);
+            // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
+            xattr_res(unsafe { libc::listxattr(s.as_ptr(), ptr, len) })
+        },
+        |name, buf| {
+            let (ptr, len) = buf_arg(buf);
+            // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
+            xattr_res(unsafe { libc::getxattr(s.as_ptr(), name.as_ptr(), ptr.cast(), len) })
+        },
+        |name, value| {
+            // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
+            let set = unsafe {
+                libc::setxattr(
+                    d.as_ptr(),
+                    name.as_ptr(),
+                    value.as_ptr().cast(),
+                    value.len(),
+                    0,
+                )
+            };
+            if set == 0 {
+                Ok(())
+            } else {
+                Err(Error::last_os_error())
+            }
+        },
+    )
 }
 
 /// `len(text.split())` on a row's text, or the AttributeError a non-str raises.
@@ -1671,8 +1713,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         rate_records.push(record);
     }
     let rates_path = child(staging, &["rates", "rates.jsonl"])?;
-    std::fs::File::create(&rates_path)
-        .map_err(|e| OsError::new(&e, Some(&rates_path), Style::Errno))?;
+    std::fs::File::create(&rates_path).map_err(OsError::with(Some(&rates_path), Style::Errno))?;
     let mut rates_text = Vec::new();
     for record in &rate_records {
         let mut line = dumps_line(record, false);
@@ -1686,7 +1727,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     write_text(&rates_path, &rates_text)?;
     let rates_md_path = child(staging, &["rates", "RATES.md"])?;
     std::fs::File::create(&rates_md_path)
-        .map_err(|e| OsError::new(&e, Some(&rates_md_path), Style::Errno))?;
+        .map_err(OsError::with(Some(&rates_md_path), Style::Errno))?;
     write_text(&rates_md_path, &render_rates_markdown(&rate_records)?)?;
 
     // sources.json minus the dropped titles, every count rebuilt from what ships.
@@ -1769,8 +1810,11 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     let table_block =
         count_where(&|t| pyvalue::py_eq(field(t, "granularity"), &Json::str("table_block")));
     let mut not_current = Vec::new();
+    let mut not_current_listed = 0;
     if let Some(items) = get(&src, "titles_not_current_version")? {
-        for t in iterate(items)? {
+        let items = iterate(items)?;
+        not_current_listed = items.len();
+        for t in items {
             if !in_removed(get(&t, "register_id")?.unwrap_or(&Json::Null))? {
                 not_current.push(t);
             }
@@ -1874,10 +1918,10 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         write_text(&licence_dst, &pts(&rewritten))?;
     }
     let mode = std::fs::metadata(&licence_src)
-        .map_err(|e| OsError::new(&e, Some(&licence_src), Style::Native))?
+        .map_err(OsError::with(Some(&licence_src), Style::Native))?
         .permissions();
     std::fs::set_permissions(&licence_dst, mode)
-        .map_err(|e| OsError::new(&e, Some(&licence_dst), Style::Native))?;
+        .map_err(OsError::with(Some(&licence_dst), Style::Native))?;
 
     // INDEX.md and README.md describe the full corpus: rewrite both for dist.
     let index_text = crate::pyio::read_text(&child(&paths.root, &["INDEX.md"])?)?;
@@ -1935,16 +1979,12 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     write_text(&child(staging, &["INDEX.md"])?, &pts(&txt))?;
 
     let mut rd = crate::pyio::read_text(&child(&paths.root, &["README.md"])?)?;
-    let not_current_count = get(&src, "titles_not_current_version")?
-        .map(iterate)
-        .transpose()?
-        .map_or(0, |titles| titles.len());
     // Compare original sections before global rewrites can erase custom text.
     rd = replace_sections(
         &rd,
         README_TITLE,
         &README_SECTIONS,
-        &super::finalize::distribution_readme_source(source_titles.len(), not_current_count),
+        &super::finalize::distribution_readme_source(source_titles.len(), not_current_listed),
         "README.md",
         run,
     )?;
@@ -2161,7 +2201,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         for name in &step.files {
             let path = pypath::join(&step.top, name);
             size += std::fs::metadata(&path)
-                .map_err(|e| OsError::new(&e, Some(&path), Style::Native))?
+                .map_err(OsError::with(Some(&path), Style::Native))?
                 .len();
         }
     }
@@ -2213,11 +2253,8 @@ pub fn publish(here: &str, run: &mut Run) -> Result<(), Exc> {
     })();
     // A successful promotion consumes the staging path; any earlier failure
     // leaves it beside dist, where this exact-prefix guard removes it.
-    let cleanup = remove_managed_tree(&target, &staging, "stage");
-    match cleanup {
-        Err(error) => Err(error),
-        Ok(()) => outcome,
-    }
+    remove_managed_tree(&target, &staging, "stage")?;
+    outcome
 }
 
 /// `python -m fadden dist`: the stage takes no arguments.
@@ -2267,6 +2304,33 @@ mod tests {
         assert!(!rewritten.contains("raw EPUBs"));
     }
 
+    #[test]
+    fn dict_keys_take_their_json_spelling() {
+        for (value, spelled) in [
+            (Json::Null, "null"),
+            (Json::Bool(true), "true"),
+            (Json::Bool(false), "false"),
+            (Json::str("Act"), "Act"),
+            (int(7), "7"),
+        ] {
+            assert_eq!(json_key(&value).code_points(), pts(spelled));
+        }
+    }
+
+    #[test]
+    fn set_changes_only_an_object() {
+        let mut list = Json::Array(vec![int(1)]);
+        set(&mut list, "rate_id", Json::str("R00001"));
+        assert!(matches!(&list, Json::Array(items) if items.len() == 1));
+        let mut object = Json::obj([("rate_id", Json::str("R00009"))]);
+        set(&mut object, "rate_id", Json::str("R00001"));
+        set(&mut object, "kind", Json::str("rate"));
+        assert_eq!(
+            dumps_line(&object, false),
+            pts(r#"{"rate_id": "R00001", "kind": "rate"}"#)
+        );
+    }
+
     /// What `json.dump` leaves in the file and raises for a lone surrogate:
     /// the text before the failing chunk, and a position inside that chunk
     /// counting the `\r` the file's newline translation adds on Windows.
@@ -2313,5 +2377,223 @@ mod tests {
                 "{source}"
             );
         }
+    }
+
+    #[test]
+    fn a_verifier_os_error_passes_through_title_tree() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.txt"), "x").unwrap();
+        let mut seen = 0usize;
+        // Probes 1 and 2 are this gate's own link check; 3 is the verifier's.
+        crate::fadden::corpus_paths::set_probe_hook(move |_| {
+            seen += 1;
+            (seen == 3).then(|| {
+                OsError::new(
+                    &std::io::Error::from(std::io::ErrorKind::NotFound),
+                    None,
+                    Style::Native,
+                )
+            })
+        });
+        let tree = title_tree(dir.path().to_str().unwrap());
+        crate::fadden::corpus_paths::set_probe_hook(|_| None);
+        assert!(matches!(tree, Err(Exc::Os(_))));
+    }
+
+    #[test]
+    fn a_repeated_stale_title_is_listed_once() {
+        let row = Json::obj([
+            ("version_is_current", Json::Bool(false)),
+            ("register_id", Json::str("C2004A00001")),
+        ]);
+        let once = stale_source_lines(std::slice::from_ref(&row))
+            .unwrap()
+            .len();
+        assert_eq!(stale_source_lines(&[row.clone(), row]).unwrap().len(), once);
+    }
+
+    #[test]
+    fn copy_failure_title_tree_and_copytree_cover_edge_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let vanished = dir.path().join("vanished");
+        std::fs::create_dir(&vanished).unwrap();
+        std::fs::write(vanished.join("a.txt"), "x").unwrap();
+        let vanished_c = vanished.clone();
+        let mut seen = 0usize;
+        crate::fadden::corpus_paths::set_probe_hook(move |_| {
+            seen += 1;
+            if seen == 2 {
+                let _ = std::fs::remove_dir_all(&vanished_c);
+            }
+            None
+        });
+        let tree_err = title_tree(vanished.to_str().unwrap());
+        crate::fadden::corpus_paths::set_probe_hook(|_| None);
+        assert!(matches!(tree_err, Err(Exc::Os(_))));
+        let os = OsError::new(
+            &std::io::Error::from(std::io::ErrorKind::NotFound),
+            None,
+            Style::Native,
+        );
+        assert!(matches!(CopyFailure::from(os), CopyFailure::Os(_)));
+        let same = Exc::Shutil {
+            class: "shutil.SameFileError",
+            message: "ab".into(),
+        };
+        assert!(matches!(CopyFailure::from(same), CopyFailure::Nested(v) if v.len() == 2));
+        let src = dir.path().join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        let dst = dir.path().join("dst");
+        fn fail_stat(_: &str, d: &str) -> Result<(), OsError> {
+            Err(OsError::new(
+                &std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+                Some(d),
+                Style::Native,
+            ))
+        }
+        let errs =
+            copytree_errors_with(src.to_str().unwrap(), dst.to_str().unwrap(), fail_stat).unwrap();
+        #[cfg(not(windows))]
+        assert_eq!(errs.len(), 1);
+        #[cfg(windows)]
+        assert!(errs.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn copytree_preserves_symlinks_and_copystat_reports_missing_dst() {
+        let dir = tempfile::tempdir().unwrap();
+        let link_src = dir.path().join("lsrc");
+        std::fs::create_dir_all(&link_src).unwrap();
+        std::os::unix::fs::symlink("target", link_src.join("lnk")).unwrap();
+        let link_dst = dir.path().join("ldst");
+        copytree(link_src.to_str().unwrap(), link_dst.to_str().unwrap()).unwrap();
+        assert!(
+            link_dst
+                .join("lnk")
+                .symlink_metadata()
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        let missing = dir.path().join("missing");
+        assert!(copystat(link_src.to_str().unwrap(), missing.to_str().unwrap()).is_err());
+        let nul = copystat(link_src.to_str().unwrap(), "a\0b").unwrap_err();
+        assert_eq!(nul.kind, std::io::ErrorKind::InvalidInput);
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            let bad_src = dir.path().join("bsrc");
+            std::fs::create_dir_all(bad_src.join("sub")).unwrap();
+            std::fs::write(
+                bad_src
+                    .join("sub")
+                    .join(std::ffi::OsString::from_vec(vec![0xff])),
+                "x",
+            )
+            .unwrap();
+            let bad_dst = dir.path().join("bdst");
+            assert!(matches!(
+                copytree(bad_src.to_str().unwrap(), bad_dst.to_str().unwrap()),
+                Err(Exc::Value { .. })
+            ));
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn copyxattr_rejects_invalid_and_missing_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(copyxattr("a\0b", "c").is_err());
+        assert!(copyxattr(dir.path().join("absent").to_str().unwrap(), "c").is_err());
+        assert!(copyxattr("/proc/self/stat", dir.path().to_str().unwrap()).is_ok());
+    }
+
+    #[cfg(target_os = "linux")]
+    fn fill(data: &[u8], buf: Option<&mut [u8]>) -> std::io::Result<usize> {
+        if let Some(b) = buf {
+            b[..data.len()].copy_from_slice(data);
+        }
+        Ok(data.len())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn err(code: i32) -> std::io::Error {
+        std::io::Error::from_raw_os_error(code)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn get_one(_: &std::ffi::CStr, buf: Option<&mut [u8]>) -> std::io::Result<usize> {
+        fill(b"1", buf)
+    }
+
+    #[cfg(target_os = "linux")]
+    fn set_ok(_: &std::ffi::CStr, _: &[u8]) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn copyxattr_with_copies_each_attribute() {
+        assert!(copyxattr_with("s", "d", |buf| fill(b"user.a\0", buf), get_one, set_ok).is_ok());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn copyxattr_with_covers_enotsup_and_retries() {
+        assert!(copyxattr_with("s", "d", |_| Err(err(libc::ENOTSUP)), get_one, set_ok,).is_ok());
+        let mut calls = 0usize;
+        assert!(
+            copyxattr_with(
+                "s",
+                "d",
+                |buf| fill(b"user.a\0user.b\0", buf),
+                |_, buf| {
+                    calls += 1;
+                    if buf.is_none() {
+                        Ok(2)
+                    } else if calls == 2 {
+                        Err(err(libc::ERANGE))
+                    } else {
+                        fill(b"ok", buf)
+                    }
+                },
+                |n, _| if n.to_bytes() == b"user.a" {
+                    Ok(())
+                } else {
+                    Err(err(libc::EPERM))
+                },
+            )
+            .is_ok()
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn copyxattr_with_reports_get_and_set_errors() {
+        assert!(
+            copyxattr_with(
+                "s",
+                "d",
+                |buf| fill(b"user.a\0", buf),
+                |_, buf| if buf.is_none() {
+                    Ok(1)
+                } else {
+                    Err(err(libc::EIO))
+                },
+                set_ok,
+            )
+            .is_err()
+        );
+        assert!(
+            copyxattr_with(
+                "s",
+                "d",
+                |buf| fill(b"user.a\0", buf),
+                get_one,
+                |_, _| Err(err(libc::EIO)),
+            )
+            .is_err()
+        );
     }
 }

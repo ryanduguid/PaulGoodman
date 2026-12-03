@@ -209,6 +209,38 @@ pub fn net_download(
     net.download(url, part, max_bytes, range_start, https_only, &mut request)
 }
 
+/// The network with `proxies` in place of the environment's, for loopback
+/// integration tests: `(scheme, proxy URL)` pairs, `no` for `no_proxy`.
+#[doc(hidden)]
+pub fn connect_via(proxies: &[(&str, &str)]) -> Box<dyn Http> {
+    let mut net = Net::new(UA);
+    net.proxies = proxies
+        .iter()
+        .map(|&(scheme, proxy)| (scheme.to_owned(), proxy.to_owned()))
+        .collect();
+    Box::new(net)
+}
+
+/// The network with a custom TLS client configuration, for loopback integration tests.
+#[doc(hidden)]
+pub fn connect_tls(tls: Arc<rustls::ClientConfig>) -> Box<dyn Http> {
+    let mut net = Net::new(UA);
+    net.proxies.clear();
+    net.tls = Some(tls);
+    Box::new(net)
+}
+
+/// Run `handshake_tls` with an explicit timeout, for loopback integration tests.
+#[doc(hidden)]
+pub fn handshake_tls_err(
+    socket: TcpStream,
+    config: Arc<rustls::ClientConfig>,
+    server_name: &str,
+    timeout: Duration,
+) -> Option<Failure> {
+    handshake_tls(socket, config, server_name, timeout).err()
+}
+
 /// `http_fetch.attempts()`: attempt numbers 1..=tries, waiting `delay` before
 /// each attempt after the first.
 pub fn attempt(http: &mut dyn Http, number: u32) {
@@ -600,12 +632,8 @@ impl Net {
                 .into_iter()
                 .collect();
             let (host, port) = host_port(&req.tunnel_host, default_port)?;
-            if !tunnel_headers
-                .iter()
-                .any(|(name, _)| name.to_lowercase() == "host")
-            {
-                tunnel_headers.push(("Host".into(), format!("{host}:{port}")));
-            }
+            // The only header taken over is Proxy-Authorization, so none names the host.
+            tunnel_headers.push(("Host".into(), format!("{host}:{port}")));
             Some(Tunnel {
                 host,
                 port,
@@ -632,7 +660,7 @@ impl Net {
         stream
             .write_all(&message)
             .and_then(|()| stream.flush())
-            .map_err(|_| url_error())?;
+            .map_err(as_url_error)?;
         let mut wire = BufReader::with_capacity(1 << 16, stream);
         let head = begin(&mut wire)?;
         Ok(Opened {
@@ -657,14 +685,14 @@ impl Net {
         port: i64,
         tunnel: Option<&Tunnel>,
     ) -> Result<Stream, Failure> {
-        let port = u16::try_from(port).map_err(|_| url_error())?;
-        let addresses = (host, port).to_socket_addrs().map_err(|_| url_error())?;
+        let port = u16::try_from(port).map_err(as_url_error)?;
+        let addresses = (host, port).to_socket_addrs().map_err(as_url_error)?;
         let mut socket = addresses
             .into_iter()
             .find_map(|address| TcpStream::connect_timeout(&address, TIMEOUT).ok())
             .ok_or_else(url_error)?;
         let _ = socket.set_nodelay(true);
-        set_timeouts(&socket, TIMEOUT).map_err(|_| url_error())?;
+        set_timeouts(&socket, TIMEOUT).map_err(as_url_error)?;
         if let Some(tunnel) = tunnel {
             open_tunnel(&mut socket, tunnel).map_err(in_request)?;
         }
@@ -673,34 +701,7 @@ impl Net {
         }
         let config = self.tls_config()?;
         let server_name = tunnel.map_or(host, |t| t.host.as_str());
-        let name = rustls::pki_types::ServerName::try_from(server_name)
-            .map_err(|_| url_error())?
-            .to_owned();
-        let mut session = rustls::ClientConnection::new(config, name).map_err(|_| url_error())?;
-        // wrap_socket's handshake has one 90-second deadline: each blocking
-        // read or write may take only what is left of it.
-        let deadline = Instant::now() + TIMEOUT;
-        while session.is_handshaking() || session.wants_write() {
-            let left = deadline.saturating_duration_since(Instant::now());
-            if left.is_zero() || set_timeouts(&socket, left).is_err() {
-                return Err(url_error());
-            }
-            if session.wants_write() {
-                session.write_tls(&mut socket).map_err(|_| url_error())?;
-            } else if !session.wants_read()
-                || session.read_tls(&mut socket).map_err(|_| url_error())? == 0
-            {
-                return Err(url_error());
-            } else if session.process_new_packets().is_err() {
-                // Send the alert rustls queued, as the handshake's failure does.
-                let _ = session.write_tls(&mut socket);
-                return Err(url_error());
-            }
-        }
-        set_timeouts(&socket, TIMEOUT).map_err(|_| url_error())?;
-        Ok(Stream::Tls(Box::new(rustls::StreamOwned::new(
-            session, socket,
-        ))))
+        handshake_tls(socket, config, server_name, TIMEOUT)
     }
 
     fn tls_config(&mut self) -> Result<Arc<rustls::ClientConfig>, Failure> {
@@ -712,7 +713,7 @@ impl Net {
         let mut config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .and_then(BuilderVerifierExt::with_platform_verifier)
-            .map_err(|_| url_error())?
+            .map_err(as_url_error)?
             .with_no_client_auth();
         // _create_https_context offers HTTP/1.1 by ALPN.
         config.alpn_protocols = vec![b"http/1.1".to_vec()];
@@ -722,23 +723,57 @@ impl Net {
     }
 }
 
+fn handshake_tls(
+    mut socket: TcpStream,
+    config: Arc<rustls::ClientConfig>,
+    server_name: &str,
+    timeout: Duration,
+) -> Result<Stream, Failure> {
+    let name = rustls::pki_types::ServerName::try_from(server_name)
+        .map_err(as_url_error)?
+        .to_owned();
+    let mut session = rustls::ClientConnection::new(config, name).map_err(as_url_error)?;
+    // wrap_socket's handshake has one 90-second deadline: each blocking
+    // read or write may take only what is left of it.
+    let deadline = Instant::now() + timeout;
+    while session.is_handshaking() || session.wants_write() {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() || set_timeouts(&socket, left).is_err() {
+            return Err(url_error());
+        }
+        if session.wants_write() {
+            session.write_tls(&mut socket).map_err(as_url_error)?;
+        } else if !session.wants_read() || session.read_tls(&mut socket).map_err(as_url_error)? == 0
+        {
+            return Err(url_error());
+        } else if session.process_new_packets().is_err() {
+            // Send the alert rustls queued, as the handshake's failure does.
+            let _ = session.write_tls(&mut socket);
+            return Err(url_error());
+        }
+    }
+    set_timeouts(&socket, TIMEOUT).map_err(as_url_error)?;
+    Ok(Stream::Tls(Box::new(rustls::StreamOwned::new(
+        session, socket,
+    ))))
+}
+
 /// `getproxies_environment()`: `<scheme>_proxy` variables, any case, with a
 /// lowercase name winning; `HTTP_PROXY` is ignored under CGI. Windows
 /// environment names are upper case, as Python's `os.environ` gives them.
 fn environment_proxies() -> HashMap<String, String> {
-    let environ: Vec<(String, String)> = std::env::vars_os()
-        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
-        .map(|(name, value)| {
-            if cfg!(windows) {
-                (name.to_uppercase(), value)
-            } else {
-                (name, value)
-            }
-        })
-        .collect();
+    let environ = std::env::vars_os()
+        .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)));
+    #[cfg(windows)]
+    let environ = environ.map(|(name, value)| (name.to_uppercase(), value));
+    proxies_from(&environ.collect::<Vec<_>>())
+}
+
+/// `getproxies_environment()` of the variables in `environ`.
+fn proxies_from(environ: &[(String, String)]) -> HashMap<String, String> {
     let mut proxies = HashMap::new();
     let mut matched = Vec::new();
-    for (name, value) in &environ {
+    for (name, value) in environ {
         let chars: Vec<char> = name.chars().collect();
         let n = chars.len();
         if n > 5
@@ -822,7 +857,7 @@ fn open_tunnel(socket: &mut TcpStream, tunnel: &Tunnel) -> Result<(), Failure> {
         put_header(&mut message, name, value)?;
     }
     message.extend_from_slice(b"\r\n");
-    socket.write_all(&message).map_err(|e| os_error(&e))?;
+    socket.write_all(&message).map_err(os_error)?;
     let mut reply = BufReader::new(&mut *socket);
     let (_, code) = read_status(&mut reply)?;
     read_headers(&mut reply)?;
@@ -897,7 +932,7 @@ impl Write for Stream {
 }
 
 /// The exception a failed socket read raises, by class name.
-fn os_error(error: &io::Error) -> Failure {
+fn os_error(error: io::Error) -> Failure {
     use io::ErrorKind::*;
     transport(match error.kind() {
         ConnectionReset => "ConnectionResetError",
@@ -917,7 +952,7 @@ fn read_line<R: BufRead>(reader: &mut R) -> Result<Vec<u8>, Failure> {
         .by_ref()
         .take(MAXLINE as u64 + 1)
         .read_until(b'\n', &mut line)
-        .map_err(|e| os_error(&e))?;
+        .map_err(os_error)?;
     Ok(line)
 }
 
@@ -928,7 +963,7 @@ fn read_upto<R: BufRead>(reader: &mut R, n: u64) -> Result<Vec<u8>, Failure> {
         .by_ref()
         .take(n)
         .read_to_end(&mut data)
-        .map_err(|e| os_error(&e))?;
+        .map_err(os_error)?;
     Ok(data)
 }
 
@@ -1118,13 +1153,13 @@ fn resumes_at(headers: &[(String, String)], offset: u64) -> bool {
 }
 
 /// An `HTTPResponse`'s unread body and its framing.
-struct Body {
-    wire: BufReader<Stream>,
+struct Body<R = Stream> {
+    wire: BufReader<R>,
     chunked: bool,
     length: Option<u64>,
 }
 
-impl Body {
+impl<R: Read> Body<R> {
     /// `HTTPResponse.read(amt)`. A bounded read of a body shorter than its
     /// Content-Length returns what arrived; an unbounded one is
     /// `IncompleteRead`.
@@ -1254,10 +1289,6 @@ impl Body {
         let mut buf = [0u8; 65_536];
         while left > 0 {
             let room = sink.room();
-            if room == 0 {
-                sink.out.flush()?;
-                return Ok(Some((true, None)));
-            }
             let want = usize::try_from(left.min(u128::from(room)).min(65_536)).unwrap();
             match self.wire.read(&mut buf[..want]) {
                 Ok(0) => return Ok(Some(sink.failed("IncompleteRead".into()))),
@@ -1267,7 +1298,7 @@ impl Body {
                         return Ok(Some((true, None)));
                     }
                 }
-                Err(e) => return Ok(Some(sink.failed(fail_name(os_error(&e))))),
+                Err(e) => return Ok(Some(sink.failed(fail_name(os_error(e))))),
             }
         }
         Ok(None)
@@ -1279,10 +1310,6 @@ impl Body {
         let mut wire_read = 0u64;
         loop {
             let room = sink.room();
-            if room == 0 {
-                sink.out.flush()?;
-                return Ok((true, None));
-            }
             let want = match self.length {
                 Some(len) => {
                     let rem = len.saturating_sub(wire_read);
@@ -1306,7 +1333,7 @@ impl Body {
                         return Ok((true, None));
                     }
                 }
-                Err(e) => return Ok(sink.failed(fail_name(os_error(&e)))),
+                Err(e) => return Ok(sink.failed(fail_name(os_error(e)))),
             }
         }
         sink.out.flush()?;
@@ -1326,11 +1353,12 @@ struct Sink<'a, W: Write> {
 }
 
 impl<W: Write> Sink<'_, W> {
-    /// Bytes still accepted before the budget is exceeded by one.
+    /// Bytes still accepted before the budget is exceeded by one; at least 1,
+    /// as `write` ends the stream once `written` passes `max_bytes`.
     fn room(&self) -> u64 {
         self.max_bytes
-            .saturating_add(1)
             .saturating_sub(self.written)
+            .saturating_add(1)
     }
 
     /// Write `bytes`; true once more than the budget has been written (flushed).
@@ -1629,6 +1657,11 @@ fn url_error() -> Failure {
     transport("URLError")
 }
 
+/// `url_error` for `map_err`: the cause is dropped, as urllib raises a bare `URLError`.
+fn as_url_error<E>(_: E) -> Failure {
+    url_error()
+}
+
 fn value_error(message: String) -> Failure {
     Failure::Uncaught {
         class: "ValueError",
@@ -1775,7 +1808,7 @@ impl Http for Net {
         if append && !resumes_at(&opened.headers, range_start.unwrap_or_default()) {
             // Like curl's range check: a 206 that does not start where the part
             // ends cannot be appended, so the next attempt starts afresh.
-            std::fs::remove_file(part).map_err(|e| os_error(&e))?;
+            std::fs::remove_file(part).map_err(os_error)?;
             return Err(Failure::Transport("RangeError".into()));
         }
         let mut file = if append {
@@ -1786,11 +1819,10 @@ impl Http for Net {
         } else {
             std::fs::File::create(part)
         }
-        .map_err(|e| os_error(&e))?;
+        .map_err(os_error)?;
         let mut body = opened.body;
-        let (exceeds_budget, transport_error) = body
-            .stream_to(&mut file, max_bytes)
-            .map_err(|e| os_error(&e))?;
+        let (exceeds_budget, transport_error) =
+            body.stream_to(&mut file, max_bytes).map_err(os_error)?;
         Ok(Transfer {
             status: opened.status,
             content_type,
@@ -1857,6 +1889,9 @@ pub fn local_today() -> String {
 }
 
 #[cfg(test)]
+mod opener_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1919,33 +1954,41 @@ mod tests {
         assert_eq!(title("proxy-authorization"), "Proxy-Authorization");
     }
 
-    fn refusal(result: Result<impl std::fmt::Debug, Failure>) -> (&'static str, String) {
-        match result {
-            Err(Failure::Uncaught { class, message }) => (class, message),
-            other => panic!("not refused: {other:?}"),
-        }
-    }
-
     #[test]
     fn requests_encode_and_refuse_as_http_client_does() {
         // The messages are CPython 3.15's.
         assert_eq!(encode("café", "latin-1", 256).unwrap(), b"caf\xe9");
-        let unicode = |text, codec, limit| refusal(encode(text, codec, limit)).1;
+        let uncaught = |class, message: &str| Failure::Uncaught {
+            class,
+            message: message.into(),
+        };
         assert_eq!(
-            unicode("a€b", "latin-1", 256),
-            r"'latin-1' codec can't encode character '\u20ac' in position 1: ordinal not in range(256)"
+            encode("a€b", "latin-1", 256).unwrap_err(),
+            uncaught(
+                "UnicodeEncodeError",
+                r"'latin-1' codec can't encode character '\u20ac' in position 1: ordinal not in range(256)"
+            )
         );
         assert_eq!(
-            unicode("a€€b", "latin-1", 256),
-            "'latin-1' codec can't encode characters in position 1-2: ordinal not in range(256)"
+            encode("a€€b", "latin-1", 256).unwrap_err(),
+            uncaught(
+                "UnicodeEncodeError",
+                "'latin-1' codec can't encode characters in position 1-2: ordinal not in range(256)"
+            )
         );
         assert_eq!(
-            unicode("x\u{1f600}", "latin-1", 256),
-            r"'latin-1' codec can't encode character '\U0001f600' in position 1: ordinal not in range(256)"
+            encode("x\u{1f600}", "latin-1", 256).unwrap_err(),
+            uncaught(
+                "UnicodeEncodeError",
+                r"'latin-1' codec can't encode character '\U0001f600' in position 1: ordinal not in range(256)"
+            )
         );
         assert_eq!(
-            unicode("GET /café HTTP/1.1", "ascii", 128),
-            r"'ascii' codec can't encode character '\xe9' in position 8: ordinal not in range(128)"
+            encode("GET /café HTTP/1.1", "ascii", 128).unwrap_err(),
+            uncaught(
+                "UnicodeEncodeError",
+                r"'ascii' codec can't encode character '\xe9' in position 8: ordinal not in range(128)"
+            )
         );
         let mut out = Vec::new();
         for value in ["a\r\n b", "a\n\tb", "é"] {
@@ -1958,15 +2001,24 @@ mod tests {
             ("a\r", r"b'a\r'"),
         ] {
             assert_eq!(
-                refusal(put_header(&mut out, "X", value)),
-                ("ValueError", format!("Invalid header value {repr}"))
+                put_header(&mut out, "X", value).unwrap_err(),
+                uncaught("ValueError", &format!("Invalid header value {repr}"))
             );
         }
-        assert_eq!(
-            refusal(put_header(&mut out, "X", "€")).0,
-            "UnicodeEncodeError"
-        );
+        assert!(matches!(
+            put_header(&mut out, "X", "€"),
+            Err(Failure::Uncaught {
+                class: "UnicodeEncodeError",
+                ..
+            })
+        ));
     }
+}
+
+#[cfg(feature = "fake-http")]
+#[doc(hidden)]
+pub fn connect_script(path: &str) -> Box<dyn Http> {
+    Box::new(fake::Script::load(path))
 }
 
 #[cfg(feature = "fake-http")]
@@ -2037,9 +2089,9 @@ mod fake {
         } else {
             std::fs::File::create(part)
         }
-        .map_err(|e| super::os_error(&e))?;
-        file.write_all(body).map_err(|e| super::os_error(&e))?;
-        file.flush().map_err(|e| super::os_error(&e))
+        .map_err(super::os_error)?;
+        file.write_all(body).map_err(super::os_error)?;
+        file.flush().map_err(super::os_error)
     }
 
     fn bytes(value: Option<&Json>) -> Vec<u8> {

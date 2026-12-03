@@ -57,3 +57,11 @@ impl std::fmt::Display for Error {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+pub(crate) fn json_array(value: &crate::pyjson::Json) -> &[crate::pyjson::Json] {
+    if let crate::pyjson::Json::Array(items) = value {
+        items
+    } else {
+        &[]
+    }
+}

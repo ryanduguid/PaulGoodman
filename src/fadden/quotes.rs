@@ -294,3 +294,25 @@ pub fn grade(quote: &str, text: &str) -> Grade {
     }
     result("partial", Some(longest))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_quote_never_holds() {
+        assert!(!holds("abc", ""));
+    }
+
+    #[test]
+    fn a_closed_quotation_without_letters_or_digits_is_skipped() {
+        let mut found = Vec::new();
+        scan(
+            "He said \u{201c}--\u{201d} and \u{201c}yes\u{201d}.",
+            0,
+            &mut found,
+        );
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].text, "yes");
+    }
+}

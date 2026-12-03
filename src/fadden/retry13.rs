@@ -86,7 +86,7 @@ fn locate(a: &Json, probe: &HashMap<String, Json>, epub_dir: &str) -> Result<Loc
     let v = probe
         .get(&rid)
         .and_then(|p| p.get("latest_doc"))
-        .ok_or_else(|| Exc::Key("latest_doc".into()))?
+        .ok_or(Exc::Key("latest_doc".into()))?
         .clone();
     let d = version_date(v.get("start"))?;
     compilation_id(&v)?;
@@ -317,4 +317,118 @@ pub fn main(_argv: &[String], run: &mut Run) -> Result<i32, Exit> {
         Ok(()) => 0,
         Err(error) => run.uncaught(&error),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn id_text_non_string_and_commit_retained_warning() {
+        assert!(id_text(&Json::Int(1.into())).is_err());
+        let manifest = vec![Json::obj([("id", Json::Int(1.into()))])];
+        assert!(retryable(&manifest, &HashMap::new()).unwrap().is_empty());
+        assert_eq!(merge_patches(&mut [], &[Json::obj([])]), 0);
+
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("m.json");
+        std::fs::write(&target, "[]").unwrap();
+        let p = target.to_string_lossy().into_owned();
+        let snap = snapshot_paths(&[&p]).unwrap();
+        let backup = format!("{p}.rollback");
+        std::fs::remove_file(&backup).unwrap();
+        std::fs::create_dir(&backup).unwrap();
+        std::fs::write(std::path::Path::new(&backup).join("x"), b"1").unwrap();
+
+        let mut http = http::connect();
+        let mut run = Run::default();
+        let retry = Retry {
+            http: http.as_mut(),
+            scratch: &dir.path().to_string_lossy(),
+            epub_dir: &dir.path().to_string_lossy(),
+            manifest_path: &p,
+            probe: HashMap::new(),
+            delay: 0.0,
+            run: &mut run,
+            patches: Vec::new(),
+            snapshots: vec![snap],
+        };
+        retry.commit(1, 0);
+        assert!(String::from_utf8_lossy(&run.stdout).contains("WARNING retained 1 rollback"));
+    }
+
+    struct SabotageHttp(String);
+    impl Http for SabotageHttp {
+        fn get(
+            &mut self,
+            _: &str,
+            _: Option<usize>,
+            _: &mut http::Request,
+        ) -> Result<http::Response, http::Failure> {
+            Err(http::Failure::Transport("unused".into()))
+        }
+        fn sleep(&mut self, _: f64) {}
+        fn today(&mut self) -> String {
+            "2026-01-01".into()
+        }
+        fn download(
+            &mut self,
+            _: &str,
+            _: &str,
+            _: u64,
+            _: Option<u64>,
+            _: bool,
+            _: &mut http::Request,
+        ) -> Result<http::Transfer, http::Failure> {
+            for entry in std::fs::read_dir(&self.0).unwrap().flatten() {
+                if entry.file_name().to_string_lossy().contains(".rollback") {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+            Err(http::Failure::Uncaught {
+                class: "RuntimeError",
+                message: "boom".into(),
+            })
+        }
+    }
+
+    #[test]
+    fn rollback_failure_during_run_reports_incomplete_rollback() {
+        let dir = tempfile::tempdir().unwrap();
+        let scratch = dir.path().to_string_lossy().into_owned();
+        let epub_dir = dir.path().join("epub");
+        std::fs::create_dir(&epub_dir).unwrap();
+        std::fs::write(epub_dir.join("C2099A00001.epub"), b"old").unwrap();
+        std::fs::write(
+            dir.path().join("probe13.json"),
+            r#"[{"id":"C2099A00001","latest_doc":{"registerId":"C2099C00001","start":"2025-01-01"}}]"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("manifest_raw.json"),
+            r#"[{"id":"C2099A00001","name":"Act A","epub":null,"versionStart":"2026-01-01"}]"#,
+        )
+        .unwrap();
+        let mut http = SabotageHttp(epub_dir.to_string_lossy().into_owned());
+        assert!(
+            http.get(
+                "https://example.invalid",
+                None,
+                &mut http::Request::default()
+            )
+            .is_err()
+        );
+        http.sleep(0.0);
+        assert_eq!(http.today(), "2026-01-01");
+        let mut run = Run::default();
+        let err = super::run(
+            &mut http,
+            &scratch,
+            &epub_dir.to_string_lossy(),
+            0.0,
+            &mut run,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("rollback was incomplete"));
+    }
 }

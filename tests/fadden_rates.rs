@@ -404,3 +404,13 @@ fn a_deployed_build_directory_writes_beside_it() {
     );
     assert!(dir.path().join("rates").join("RATES.md").is_file());
 }
+
+#[test]
+fn a_rate_table_without_a_section_is_indexed_without_one() {
+    let rows = [with(
+        &row(),
+        json!({"section": "", "heading": "Rates", "text": TABLE}),
+    )];
+    let (_, markdown) = export_with(&rows, &[], "\n").unwrap();
+    assert!(markdown.contains("** : Rates"), "{markdown}");
+}

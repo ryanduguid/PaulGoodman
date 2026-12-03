@@ -61,9 +61,9 @@ fn as_invalid_batch(error: Exc) -> Exc {
     }
 }
 
-/// `_batch_rows(payload, title_ids)`: every row checked; `None` when a valid
-/// group needs singleton recovery.
-fn batch_rows(payload: &Json, title_ids: &[String]) -> Result<Option<Vec<(String, Json)>>, Exc> {
+/// `_batch_rows(payload, title_ids)`: every row checked; the row of each id
+/// in `title_ids` order, or `None` when a valid group needs singleton recovery.
+fn batch_rows(payload: &Json, title_ids: &[String]) -> Result<Option<Vec<Json>>, Exc> {
     let invalid = || Exc::Runtime(INVALID_BATCH.into());
     let Some(Json::Array(rows)) = payload.get("value") else {
         return Err(invalid());
@@ -74,7 +74,7 @@ fn batch_rows(payload: &Json, title_ids: &[String]) -> Result<Option<Vec<(String
     {
         return Err(invalid());
     }
-    let mut by_id: Vec<(String, Json)> = Vec::new();
+    let mut by_id: Vec<Option<Json>> = vec![None; title_ids.len()];
     let mut duplicate = false;
     for row in rows {
         if !matches!(row, Json::Object(_)) {
@@ -87,9 +87,9 @@ fn batch_rows(payload: &Json, title_ids: &[String]) -> Result<Option<Vec<(String
         let Some(rid) = rid.as_str().map(str::to_string) else {
             return Err(invalid());
         };
-        if !title_ids.contains(&rid) {
+        let Some(slot) = title_ids.iter().position(|id| *id == rid) else {
             return Err(invalid());
-        }
+        };
         let single = Json::Object(vec![(
             PyStr::Text("value".into()),
             Json::Array(vec![row.clone()]),
@@ -97,15 +97,13 @@ fn batch_rows(payload: &Json, title_ids: &[String]) -> Result<Option<Vec<(String
         version_rows(&single, &rid).map_err(as_invalid_batch)?;
         version_date(row.get("start")).map_err(as_invalid_batch)?;
         compilation_id(row).map_err(as_invalid_batch)?;
-        match by_id.iter_mut().find(|(id, _)| *id == rid) {
-            Some(entry) => {
-                duplicate = true;
-                entry.1 = row.clone();
-            }
-            None => by_id.push((rid, row.clone())),
-        }
+        duplicate |= by_id[slot].replace(row.clone()).is_some();
     }
-    Ok((!duplicate && by_id.len() == title_ids.len()).then_some(by_id))
+    Ok(if duplicate {
+        None
+    } else {
+        by_id.into_iter().collect()
+    })
 }
 
 /// Titles by register id, in first-seen order.
@@ -254,14 +252,10 @@ pub fn run(http: &mut dyn Http, scratch: &str, run: &mut Run) -> Result<(), Exc>
                     http.sleep(RESOLUTION_DELAY);
                     payload.unwrap_or(Json::Null)
                 }
-                Some(rows) if group.len() > 1 => {
-                    let row = rows
-                        .iter()
-                        .find(|(id, _)| *id == rid_text)
-                        .map(|(_, row)| row.clone())
-                        .ok_or_else(|| Exc::Key(pyvalue::repr(rid)))?;
-                    Json::Object(vec![(PyStr::Text("value".into()), Json::Array(vec![row]))])
-                }
+                Some(rows) if group.len() > 1 => Json::Object(vec![(
+                    PyStr::Text("value".into()),
+                    Json::Array(vec![rows[offset].clone()]),
+                )]),
                 Some(_) => batch.clone().unwrap_or(Json::Null),
             };
             // version_rows and the field checks: a ValueError is a failed title.
@@ -274,11 +268,8 @@ pub fn run(http: &mut dyn Http, scratch: &str, run: &mut Run) -> Result<(), Exc>
                 let document = compilation_id(first)?;
                 Ok(Some((first.clone(), start, document)))
             })();
-            let found = match outcome {
-                Ok(found) => found,
-                Err(Exc::Value { .. }) => None,
-                Err(other) => return Err(other),
-            };
+            // version_rows, version_date and compilation_id only fail with Exc::Value.
+            let found = outcome.ok().flatten();
             match found {
                 Some((first, start, document)) => {
                     let mut record = title.clone();
@@ -640,4 +631,99 @@ pub fn run_cli(
         Ok(()) => 0,
         Err(error) => run.uncaught(&error),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct UncaughtHttp(usize);
+    impl Http for UncaughtHttp {
+        fn get(
+            &mut self,
+            _: &str,
+            _: Option<usize>,
+            _: &mut http::Request,
+        ) -> Result<http::Response, http::Failure> {
+            self.0 += 1;
+            if self.0 == 1 {
+                return Ok(http::Response {
+                    url: String::new(),
+                    content_type: "application/json".into(),
+                    body: br#"{"value":[],"@odata.nextLink":"https://example.invalid/next"}"#
+                        .to_vec(),
+                });
+            }
+            Err(http::Failure::Uncaught {
+                class: "UnicodeEncodeError",
+                message: "boom".into(),
+            })
+        }
+        fn sleep(&mut self, _: f64) {}
+        fn today(&mut self) -> String {
+            "2026-01-01".into()
+        }
+    }
+
+    #[test]
+    fn a_version_with_an_invalid_end_is_refused() {
+        let version = Json::obj([
+            ("start", Json::str("2025-01-01")),
+            ("end", Json::str("soon")),
+        ]);
+        let error = version_on(&[version], "2025-06-01").err().unwrap();
+        assert_eq!(error.to_string(), "invalid Register version end");
+    }
+
+    #[test]
+    fn versions_batch_validation_and_cli_edge_cases() {
+        assert_eq!(as_invalid_batch(Exc::Runtime("x".into())).to_string(), "x");
+        let ids = vec!["C2004A05138".to_string()];
+        let mk = |row: Json| Json::obj([("value", Json::Array(vec![row]))]);
+        assert!(batch_rows(&mk(Json::obj([("titleId", Json::Int(1.into()))])), &ids).is_err());
+        assert!(
+            batch_rows(
+                &mk(Json::obj([(
+                    "titleId",
+                    Json::Str(PyStr::Lone(vec![0xd800]))
+                )])),
+                &ids
+            )
+            .is_err()
+        );
+        let good = Json::obj([
+            ("titleId", Json::str("C2004A05138")),
+            ("start", Json::str("2025-01-01T00:00:00Z")),
+            ("compilationNumber", Json::str("C1")),
+            ("registerId", Json::str("C2025C00001")),
+        ]);
+        let dup = Json::obj([("value", Json::Array(vec![good.clone(), good]))]);
+        assert_eq!(batch_rows(&dup, &ids).unwrap(), None);
+        let mut h = UncaughtHttp(1);
+        h.sleep(0.0);
+        assert_eq!(h.today(), "2026-01-01");
+        let mut r = Run::default();
+        assert!(resolve_in_force_on(&mut h, ".", "bad", false, &mut r).is_err());
+        assert!(run_cli(&mut h, ".", &["--report-omissions".into()], &mut r).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        let build = dir.path().join("build");
+        std::fs::create_dir(&build).unwrap();
+        let b = build.to_string_lossy().into_owned();
+        std::fs::write(
+            build.join("titles_all.json"),
+            r#"[{"id":"C2004A05138","name":"Act","isPrincipal":true,"collection":[1]}]"#,
+        )
+        .unwrap();
+        assert!(matches!(run(&mut h, &b, &mut r), Err(Exc::Type(m)) if m.contains("unhashable")));
+        std::fs::write(
+            build.join("titles_all.json"),
+            r#"[{"id":"C2004A05138","name":"Act","isPrincipal":true,"collection":"Act"}]"#,
+        )
+        .unwrap();
+        let mut dated_http = UncaughtHttp(0);
+        assert!(matches!(
+            resolve_in_force_on(&mut dated_http, &b, "2025-01-01", false, &mut r),
+            Err(Exc::UnicodeEncode(_))
+        ));
+    }
 }

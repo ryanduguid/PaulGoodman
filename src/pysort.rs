@@ -413,10 +413,8 @@ impl<E, F: FnMut(usize, usize) -> Result<bool, E>> Sorter<'_, F> {
         dest -= 1;
         pa -= 1;
         na -= 1;
-        if na == 0 {
-            fill_b(self.a, dest, nb);
-            return Ok(());
-        }
+        // merge_at only calls merge_hi when na > nb >= 1, so na >= 2 on entry.
+        debug_assert!(na > 0);
         if nb == 1 {
             copy_a(self.a, dest, pa, na, tmp[at(pb)]);
             return Ok(());
@@ -553,9 +551,8 @@ impl<E, F: FnMut(usize, usize) -> Result<bool, E>> Sorter<'_, F> {
         while self.pending.len() > 1 && self.pending[self.pending.len() - 2].power > power {
             self.merge_at(self.pending.len() - 2)?;
         }
-        if let Some(last) = self.pending.last_mut() {
-            last.power = power;
-        }
+        let top = self.pending.len() - 1;
+        self.pending[top].power = power;
         Ok(())
     }
 
@@ -571,6 +568,22 @@ impl<E, F: FnMut(usize, usize) -> Result<bool, E>> Sorter<'_, F> {
     }
 }
 
+fn verify_sorted(items: &[(u8, usize)], expected: &[(u8, usize)]) -> Result<(), String> {
+    if items != expected {
+        return Err(format!("{items:?} is not the stable sort {expected:?}"));
+    }
+    Ok(())
+}
+
+fn verify_permutation(floats: &[(f64, usize)], len: usize) -> Result<(), String> {
+    let mut seen: Vec<usize> = floats.iter().map(|item| item.1).collect();
+    seen.sort_unstable();
+    if !seen.iter().copied().eq(0..len) {
+        return Err("the sort lost or repeated an item".into());
+    }
+    Ok(())
+}
+
 /// The `python_sort` fuzz target's invariants for one input: under a total
 /// order the sort is the stable sort, and under one that is not (NaN) it
 /// still returns every item once. The unit tests replay seeds through this.
@@ -580,21 +593,14 @@ pub fn check_one_input(data: &[u8]) -> Result<(), String> {
     let mut expected = items.clone();
     expected.sort_by_key(|item| item.0);
     sort(&mut items, |a, b| Ok::<_, ()>(a.0 < b.0)).map_err(|()| "no comparison fails")?;
-    if items != expected {
-        return Err(format!("{items:?} is not the stable sort {expected:?}"));
-    }
+    verify_sorted(&items, &expected)?;
     let mut floats: Vec<(f64, usize)> = data
         .iter()
         .enumerate()
         .map(|(i, &b)| (if b > 240 { f64::NAN } else { f64::from(b % 32) }, i))
         .collect();
     sort(&mut floats, |a, b| Ok::<_, ()>(a.0 < b.0)).map_err(|()| "no comparison fails")?;
-    let mut seen: Vec<usize> = floats.iter().map(|item| item.1).collect();
-    seen.sort_unstable();
-    if !seen.iter().copied().eq(0..data.len()) {
-        return Err("the sort lost or repeated an item".into());
-    }
-    Ok(())
+    verify_permutation(&floats, data.len())
 }
 
 /// The power of the run at `s1` of length `n1`, followed by one of length `n2`.
@@ -626,6 +632,19 @@ mod tests {
     }
 
     #[test]
+    fn the_final_collapse_merges_a_shorter_middle_pair_first() {
+        // Natural runs of 136, 32, 48 and 40 leave three pending runs, the
+        // first shorter than the last.
+        let mut v: Vec<i64> = Vec::new();
+        for (start, len) in [(4000, 136), (3000, 32), (2000, 48), (1000, 40)] {
+            v.extend(start..start + len);
+        }
+        let mut want = v.clone();
+        want.sort();
+        assert_eq!(sorted(v), want);
+    }
+
+    #[test]
     fn sorts_like_a_stable_sort_at_every_size() {
         let mut seed = 0x2545_f491_4f6c_dd1du64;
         for len in (0..300).chain([1000, 4096]) {
@@ -640,6 +659,36 @@ mod tests {
             let mut expected = v.clone();
             expected.sort();
             assert_eq!(sorted(v), expected, "length {len}");
+        }
+    }
+
+    /// Rising blocks, each shuffled, so whole runs already precede the next
+    /// and runs of unequal length are left to the final collapse.
+    #[test]
+    fn sorts_rising_shuffled_blocks() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        for sizes in [
+            &[32, 32][..],
+            &[32, 32, 32, 32, 32],
+            &[64, 32, 32, 256, 32, 64],
+            &[40, 300, 40, 40, 600, 40],
+            &[100, 33, 77, 500, 31, 64, 1000],
+        ] {
+            let mut v = Vec::new();
+            for (block, &size) in sizes.iter().enumerate() {
+                let base = block as i64 * 10_000;
+                let mut part: Vec<i64> = (0..size).map(|i| base + i).collect();
+                for i in (1..part.len()).rev() {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    part.swap(i, (seed % (i as u64 + 1)) as usize);
+                }
+                v.extend(part);
+            }
+            let mut expected = v.clone();
+            expected.sort();
+            assert_eq!(sorted(v), expected, "blocks {sizes:?}");
         }
     }
 
@@ -684,15 +733,57 @@ mod tests {
             Int(i64),
             Str,
         }
-        let mut v = vec![V::Int(42), V::Int(1), V::Str];
+        let mut v = vec![V::Str, V::Str, V::Int(42), V::Int(1)];
         let error = sort(&mut v, |a, b| match (a, b) {
             (V::Int(x), V::Int(y)) => Ok(x < y),
             (V::Str, V::Int(y)) => Err(format!("str < {y}")),
-            (V::Int(x), V::Str) => Err(format!("{x} < str")),
-            (V::Str, V::Str) => Ok(false),
+            _ => Ok(false),
         })
         .unwrap_err();
-        assert_eq!(error, "str < 1");
+        assert_eq!(error, "str < 42");
+    }
+
+    #[test]
+    fn merge_edge_cases_and_invariants() {
+        let check = |mut v: Vec<i32>| {
+            let mut expected = v.clone();
+            expected.sort();
+            sort(&mut v, |a, b| Ok::<_, ()>(a < b)).unwrap();
+            assert_eq!(v, expected);
+        };
+        // merge_lo: na == 1, nb == 1
+        let mut v: Vec<i32> = (0..31).chain([100, 50]).chain(101..132).collect();
+        check(v.clone());
+        // merge_lo: na == 1, nb == 2
+        v = (0..31).chain([100, 50, 60]).chain(101..131).collect();
+        check(v);
+        // merge_hi: na == 2, nb == 1
+        check((0..30).chain([90, 100, 50]).chain(101..132).collect());
+        // merge_hi galloping exit on na == 0
+        let a = std::iter::once(5).chain(100..148).chain([200]);
+        let b = (1..=4).chain(6..=11).chain(150..172);
+        check(a.chain(b).collect());
+        // merge_at: na == 0 after reversing a descending run (len > 64)
+        check((0..40).rev().chain(40..80).collect());
+        // merge_force_collapse: pending = [250, 32, 68, 50] has powers 1 <= 2 <= 3 and hits n -= 1
+        let four = (1000..1250)
+            .chain(700..732)
+            .chain(400..468)
+            .chain(100..150)
+            .collect();
+        check(four);
+        // merge_at: gallop_right error
+        let mut err_in: Vec<i32> = (10..42).chain(0..32).collect();
+        let err = sort(&mut err_in, |a, b| {
+            if (*a, *b) == (0, 10) {
+                Err("boom")
+            } else {
+                Ok(a < b)
+            }
+        });
+        assert_eq!(err, Err("boom"));
+        assert!(super::verify_sorted(&[(1, 0)], &[(0, 0)]).is_err());
+        assert!(super::verify_permutation(&[(0.0, 0), (0.0, 0)], 2).is_err());
     }
 
     #[test]
