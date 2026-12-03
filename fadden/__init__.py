@@ -30,6 +30,7 @@ STAGES = (
     "state",
     "as_at",
     "compare_builds",
+    "diff",
     "search",
     "authorities",
     "witness",
