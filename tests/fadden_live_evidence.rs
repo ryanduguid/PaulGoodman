@@ -1864,7 +1864,12 @@ fn a_manifest_that_grows_after_opening_is_refused() {
 /// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
 /// the `/var` link, and a capture refuses a path with a link among its ancestors.
 fn tempdir() -> tempfile::TempDir {
-    tempfile::Builder::new()
-        .tempdir_in(std::env::temp_dir().canonicalize().unwrap())
-        .unwrap()
+    let base = std::env::temp_dir();
+    // Windows resolves to a `\?\` path no stage accepts, and has no link to resolve.
+    let base = if cfg!(windows) {
+        base
+    } else {
+        base.canonicalize().unwrap()
+    };
+    tempfile::Builder::new().tempdir_in(base).unwrap()
 }
