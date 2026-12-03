@@ -1,3 +1,16 @@
+# v0.10.0
+
+This candidate contains the corpus builder source and, for the first time, the `fadden` and `tax-radar-au` executables. It excludes generated legislation and live evidence.
+
+- Executables: the release carries `fadden` and `tax-radar-au` for Linux (musl), macOS and Windows on x86_64 and arm64, 6 targets in all. Each target's archive has its own SPDX 2.3 SBOM, and the release has one `SHA256SUMS` and one provenance bundle. Every target builds and passes `cargo test --locked` before anything is published. `README.md` shows how to install and verify one. Both executables accept `--version` (#390).
+- `fadden diff ROOT REGISTER_ID SECTION FROM_DATE TO_DATE` shows what changed in one provision between 2 dates, read from the compilations the corpus already holds (#375).
+- `download`, `retry13` and `quick` run in the Rust `fadden` binary; `python -m fadden <stage>` still works and runs it (#357).
+- `search cite-check` finds each draft's sentence ends and lines once, so a long draft no longer takes time in the square of its length: 300 sentences went from 2.92 s to 0.025 s, with unchanged results (#374).
+- Extracted manifest rows are qualified by a public JSON schema (#363).
+- An empty `User-agent:` line in `robots.txt` no longer displaces the `*` group (#367).
+- Continuous integration: Rust line coverage is measured in Codecov and the patch status must read 100% (#369, #370); `cargo audit` denies unsound and yanked crates on pull requests and unmaintained ones weekly (#366); the golden replay runs in parallel (#373); the Windows publication tests also run on Linux through a ctypes fake (#365).
+- Documentation: `BUILD.md` and `docs/build-evidence.md` give the search build's time and size from a full build of 27 November 2026 (#368, #384).
+
 # v0.9.0
 
 This candidate contains the corpus builder source. It excludes generated legislation and live evidence.
