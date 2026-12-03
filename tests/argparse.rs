@@ -298,8 +298,8 @@ fn a_sub_command_without_help_has_no_help_row_and_bad_ints_are_refused() {
 #[test]
 fn an_appended_int_is_kept_and_a_bad_one_refused() {
     let parser = Parser::new("c").arg(Action::append("--n", Value::None).int());
-    let ns = outcome(&parser, &["--n", "7", "--n", "9"]).unwrap();
-    assert_eq!(ns.list("n"), ["7", "9"]);
+    let ns = outcome(&parser, &["--n", "7", "--n", " 9", "--n", "0_7"]).unwrap();
+    assert_eq!(ns.list("n"), ["7", "9", "7"]);
     let (code, error) = outcome(&parser, &["--n", "7", "--n", "x"]).unwrap_err();
     assert_eq!(code, 2);
     assert!(
