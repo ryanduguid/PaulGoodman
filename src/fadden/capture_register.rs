@@ -1888,16 +1888,16 @@ fn write_new(path: &str, content: &[u8]) -> std::io::Result<()> {
 }
 
 /// `_rename_no_replace(staging, output)`: never replaces a destination on
-/// Windows or Linux; elsewhere `os.rename`, as the Python stage does.
+/// Windows, Linux or macOS; elsewhere `os.rename`, as the Python stage does.
 fn promote(staging: &str, output: &str) -> Result<(), OsError> {
     if let Some(error) = injected(Step::Promote(staging, output)) {
         return Err(error);
     }
-    #[cfg(any(windows, target_os = "linux"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     {
         pyos::rename_no_replace(staging, output)
     }
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
         std::fs::rename(staging, output)
             .map_err(|e| OsError::two(&e, staging, output, Style::Native))

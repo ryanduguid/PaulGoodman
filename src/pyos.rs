@@ -834,6 +834,7 @@ pub fn rename_no_replace(staging: &str, output: &str) -> Result<(), OsError> {
     // executable has no dynamic symbols to look up. AT_FDCWD and
     // RENAME_NOREPLACE; never fall back to an overwriting rename.
     // SAFETY: both paths are NUL-terminated and outlive the call.
+    // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
     let result = unsafe {
         libc::syscall(
             libc::SYS_renameat2,
@@ -861,6 +862,7 @@ pub fn rename_no_replace(staging: &str, output: &str) -> Result<(), OsError> {
         return Err(OsError::new(&error, Some(output), Style::Errno));
     };
     // SAFETY: both paths are NUL-terminated and outlive the call.
+    // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
     if unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) } != 0 {
         let error = std::io::Error::last_os_error();
         return Err(OsError::new(&error, Some(output), Style::Errno));
