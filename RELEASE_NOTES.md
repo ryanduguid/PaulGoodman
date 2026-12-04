@@ -5,7 +5,7 @@
 - `fadden diff_title ROOT REGISTER_ID FROM_DATE TO_DATE` lists the sections of a whole title that were added, removed or changed between 2 dates, each with its heading and no text; `fadden diff` then shows a section's text (#391).
 - Fix: the static musl executables could not promote a capture or an evidence bundle into place, because they looked up the no-replace rename at run time. They now call it directly (#395).
 - Fix: on macOS a capture moved into place with a plain rename, which replaces an empty directory. It now uses the no-replace rename, as on Linux and Windows (#395).
-- Fix: `fadden export-monitor-contract` refuses an output path that is another name for an input, such as the same file in a different case on a case-insensitive volume, so it no longer overwrites its own input (#395).
+- Fix: `fadden export_monitor_contract` refuses an output path that is another name for an input, such as the same file in a different case on a case-insensitive volume, so it no longer overwrites its own input (#395).
 - Fix: `fadden dist` promotion never replaces an existing directory, empty or not (#395).
 - Continuous integration: every pull request now builds and tests all 6 release targets, so a fault in one target no longer waits for a tag (#395).
 - Fix: the live-evidence file check read `st_nlink` as 64 bits, but it is 32 bits on arm64 Linux, and the macOS targets had the same fault in `st_mode`, `st_dev` and `st_nlink`. It now widens each field to the width it keeps (#393).
