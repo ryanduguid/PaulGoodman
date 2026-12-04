@@ -38,7 +38,7 @@ const KEYWORDS: [&str; 5] = [
 // Acts alone leave out the operative detail: the ITAA, GST and TAA Regulations
 // and the FBT rate determinations are all legislative instruments.
 const COLLECTIONS: [&str; 3] = ["Act", "LegislativeInstrument", "NotifiableInstrument"];
-const SELECT: &str = "id,name,isPrincipal,isInForce,collection,year,number,status";
+const SELECT: &str = "id,name,isPrincipal,isInForce,collection,year,number,status,hasCommencedUnincorporatedAmendments";
 
 /// Tax law no keyword reaches, by Register id: in-force principal Acts whose
 /// names hold none of `KEYWORDS`, each read on the Register on 13 November 2026.

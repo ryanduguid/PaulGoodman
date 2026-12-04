@@ -63,8 +63,11 @@ and `--json` prints one object per title.
 compilation does not show application, saving or transitional provisions
 elsewhere, modification by another law, or an amendment with retrospective
 effect registered after the build was retrieved, and the Legislation Act 2003
-does not require a new compilation for one. Read the Register's version
-history and endnotes for any question about a past date.
+does not require a new compilation for one. Where `sources.json` gives a title
+`has_unincorporated_amendments: true`, the Register reported on the retrieval
+date that an amendment to it had commenced and was not yet in a compilation:
+read the Register's version history and endnotes for it before relying on the
+text. A `false` or an absent flag is no finding that nothing affects the title.
 
 ### Dates in search
 
@@ -79,7 +82,7 @@ matches are not quotation matches; `--exact` matches only the words typed. It do
 
 | Status | Rows | What it covers | Next step |
 | --- | --- | --- | --- |
-| `captured` | Returned | The build holds the compilation for that date. It is not a finding that the text was the law then | Read the Register's version history and endnotes for a past date |
+| `captured` | Returned | The build holds the compilation for that date. It is not a finding that the text was the law then | Read the Register's version history and endnotes for a past date, and for any title with `has_unincorporated_amendments: true` |
 | `before_compilation` | Refused | The date is before this compilation's start, so the build holds no text for it | Read the Register's earlier compilations |
 | `superseded` | Refused | A later version had started by that date, and the Register had no compilation for it when the build ran | A later version started; check the Register and application provisions |
 | `after_retrieval` | Refused | The date is after the build retrieved this title, so the build cannot say what changed | Run `check_current` and read the Register |
@@ -113,10 +116,15 @@ Register as a current version with no `registerId`. The Register API also sets
 `hasCommencedUnincorporatedAmendments` on its title; on 5 November 2026 the same
 253 in-force versions met both tests and none with a `registerId` carried the
 flag. `check_current` counts such a title under no published compilation,
-and a build marks it `version_is_current: false`. A build stores neither flag,
-so `as_at`, which makes no request, cannot report an amendment that commenced
-after the build was retrieved: run `check_current` for that. Neither command
-reports amendments that have not commenced.
+and a build marks it `version_is_current: false`. `discover` keeps the title's
+flag in each manifest row (`hasCommencedUnincorporatedAmendments`, optional in
+`docs/manifest-md.schema.json`) and `finalize` publishes it in `sources.json`
+as the title's `has_unincorporated_amendments`, a boolean the Register gave on
+the retrieval date; a title whose manifest row lacks it has no such key. The
+Register's list of the affecting instruments is not in its public API, so a
+build names none. `as_at`, which makes no request, cannot report an amendment
+that commenced after the build was retrieved: run `check_current` for that.
+Neither command reports amendments that have not commenced.
 
 A consumer that quotes a row should accept a quotation only when it appears
 in the row text. `quote_in_text` in the Rust crate's `fadden::as_at` module does that check after Unicode

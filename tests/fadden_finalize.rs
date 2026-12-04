@@ -429,6 +429,29 @@ fn a_report_that_fails_leaves_no_record() {
 }
 
 /// test_retrieval_inventory_and_assembly_are_direct_exact_phases, read from
+/// A title publishes the Register's unincorporated-amendments flag only when
+/// the manifest kept it, so a build that predates the flag is not told 'no'.
+#[test]
+fn a_title_publishes_the_register_unincorporated_amendments_flag_when_kept() {
+    let tree = phase_fixture();
+    let mut rows: Value =
+        serde_json::from_str(&read(&tree.scratch.join("manifest_md.json"))).unwrap();
+    rows[0]["hasCommencedUnincorporatedAmendments"] = json!(true);
+    rows[1]["hasCommencedUnincorporatedAmendments"] = json!("yes");
+    tree.write_json("manifest_md.json", &rows);
+    tree.run(DATE).0.unwrap();
+    let titles = tree.sources()["titles"].clone();
+    assert!(titles[0].get("has_unincorporated_amendments").is_none());
+    assert_eq!(titles[1]["has_unincorporated_amendments"], json!(true));
+    rows[1]["hasCommencedUnincorporatedAmendments"] = json!(false);
+    tree.write_json("manifest_md.json", &rows);
+    tree.run(DATE).0.unwrap();
+    assert_eq!(
+        tree.sources()["titles"][0]["has_unincorporated_amendments"],
+        json!(false)
+    );
+}
+
 /// sources.json and the report.
 #[test]
 fn inventory_assembly_matches_python() {

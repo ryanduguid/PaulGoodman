@@ -887,6 +887,11 @@ fn source_title(a: &Title) -> Result<Json, Exc> {
         ("words", a.or_null("words")),
         ("epub_bytes", a.or_null("bytes")),
     ];
+    // Only a flag the Register supplied: a manifest read before the build kept
+    // it publishes none, rather than a false `no`.
+    if let Some(flag @ Json::Bool(_)) = a.get("hasCommencedUnincorporatedAmendments") {
+        fields.push(("has_unincorporated_amendments", flag.clone()));
+    }
     fields.extend(source_title_paths(a, id)?);
     Ok(obj(fields))
 }

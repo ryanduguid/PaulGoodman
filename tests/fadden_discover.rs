@@ -585,7 +585,7 @@ fn the_named_titles_follow_the_keyword_titles_after_one_request() {
     assert_eq!(s.events[n - 2], "sleep 3");
     assert_eq!(
         s.events[n - 1],
-        "GET https://api.prod.legislation.gov.au/v1/titles?$filter=id%20eq%20%27C2004A00653%27%20or%20id%20eq%20%27C2004A01074%27%20or%20id%20eq%20%27C2017A00063%27&$select=id,name,isPrincipal,isInForce,collection,year,number,status"
+        "GET https://api.prod.legislation.gov.au/v1/titles?$filter=id%20eq%20%27C2004A00653%27%20or%20id%20eq%20%27C2004A01074%27%20or%20id%20eq%20%27C2017A00063%27&$select=id,name,isPrincipal,isInForce,collection,year,number,status,hasCommencedUnincorporatedAmendments"
     );
 }
 
@@ -658,4 +658,26 @@ fn a_named_title_a_keyword_already_matches_is_reported_and_listed_once() {
     let listed = json!([levy, named[0], named[1]]);
     assert_eq!(read(&co.module.join("titles_all.json")), listed);
     assert_eq!(read(&co.module.join("titles_principal.json")), listed);
+}
+
+#[test]
+fn discovery_asks_for_and_keeps_the_register_unincorporated_amendments_flag() {
+    let co = checkout();
+    let mut flagged = title("C2099A00001", "Tax Act", true, "Act");
+    flagged["hasCommencedUnincorporatedAmendments"] = json!(true);
+    let mut s = script(|search| match search {
+        0 => vec![vec![flagged.clone()]],
+        _ => vec![vec![]],
+    });
+    let (result, _) = run(&mut s, &co.module);
+    assert!(result.is_ok());
+    assert!(s.events[0].contains("hasCommencedUnincorporatedAmendments"));
+    let kept = read(&co.module.join("titles_all.json"));
+    let row = kept
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "C2099A00001")
+        .unwrap();
+    assert_eq!(row["hasCommencedUnincorporatedAmendments"], json!(true));
 }

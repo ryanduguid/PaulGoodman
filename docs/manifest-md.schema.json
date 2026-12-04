@@ -81,6 +81,9 @@
           "whole_act"
         ]
       },
+      "hasCommencedUnincorporatedAmendments": {
+        "type": "boolean"
+      },
       "version_is_current": {
         "type": "boolean"
       },
