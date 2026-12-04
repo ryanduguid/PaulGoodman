@@ -96,12 +96,13 @@ mod search_index;
 
 const PLATFORM: &str = if cfg!(windows) { "windows" } else { "linux" };
 
-/// Cases whose Linux recording needs a file system that tells `OUT/FILE.JSON` from
-/// `out/file.json`, which macOS's default does not.
-const CASE_BLIND: &[(&str, usize)] = &[
-    ("export_monitor_contract", 0),
-    ("export_monitor_contract", 9),
-];
+/// A case whose Linux recording needs a file system that tells `OUT/FILE.JSON` from
+/// `out/file.json`. On macOS's default volume the tool finds the file and refuses
+/// the output as an input instead, which `preflight_refuses_every_input_output_collision_without_changing_bytes`
+/// (`tests/fadden_monitor_contract.rs`) asserts there.
+fn case_blind(family: &str, case: &Value) -> bool {
+    family == "export_monitor_contract" && case["input"]["argv"][0] == "OUT/MONITOR-BASELINE.JSON"
+}
 
 static MANAGED_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\.(stage|backup|publication-bundles|monitor-contract|live-evidence|register-capture)-[0-9a-f]{32}").unwrap()
@@ -749,7 +750,7 @@ fn family(name: &str) {
                 let Some(case) = cases.get(index) else {
                     return found;
                 };
-                if cfg!(target_os = "macos") && CASE_BLIND.contains(&(name, index)) {
+                if cfg!(target_os = "macos") && case_blind(name, case) {
                     continue;
                 }
                 found.extend(run_case(name, case, &module, dates).map(|p| (index, p)));
