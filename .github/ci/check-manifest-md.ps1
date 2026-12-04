@@ -23,7 +23,8 @@ foreach ($edit in @(
     { param($rows) $rows[0].Remove('sourceUrl') },
     { param($rows) $rows[0].words = -1 },
     { param($rows) $rows[1].version_is_current = $true },
-    { param($rows) $rows[0].retrieved = '2026-02-29' }
+    { param($rows) $rows[0].retrieved = '2026-02-29' },
+    { param($rows) $rows[0].hasCommencedUnincorporatedAmendments = 'yes' }
 )) {
     $rows = ConvertFrom-Json -InputObject $source -AsHashtable -DateKind String -NoEnumerate
     & $edit $rows
@@ -32,4 +33,4 @@ foreach ($edit in @(
         throw 'Invalid manifest row passed validation'
     }
 }
-Write-Output 'Validated cached and superseded rows and rejected 5 invalid variants.'
+Write-Output 'Validated cached and superseded rows and rejected 6 invalid variants.'
