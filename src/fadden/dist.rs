@@ -92,21 +92,14 @@ pub fn set_preflight_hook(hook: impl FnMut() + 'static) {
     PREFLIGHT_HOOK.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
 }
 
-/// `os.rename(src, dst)`, which never replaces an existing directory here.
+/// `os.rename(src, dst)` that never replaces an existing destination, a
+/// directory included (`pyos::rename_no_replace`).
 fn rename(src: &str, dst: &str) -> Result<(), Exc> {
     let injected = RENAME_HOOK.with(|h| h.borrow_mut().as_mut().and_then(|hook| hook(src, dst)));
     if let Some(error) = injected {
         return Err(Exc::Os(error));
     }
-    #[cfg(windows)]
-    {
-        pyos::rename_new(src, dst)?;
-    }
-    #[cfg(not(windows))]
-    {
-        std::fs::rename(src, dst).map_err(|e| OsError::two(&e, src, dst, Style::Native))?;
-    }
-    Ok(())
+    Ok(pyos::rename_no_replace(src, dst)?)
 }
 
 // ------------------------------------------------- managed sibling paths

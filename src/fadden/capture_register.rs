@@ -1887,21 +1887,13 @@ fn write_new(path: &str, content: &[u8]) -> std::io::Result<()> {
     std::io::Write::write_all(&mut file, content)
 }
 
-/// `_rename_no_replace(staging, output)`: never replaces a destination on
-/// Windows, Linux or macOS; elsewhere `os.rename`, as the Python stage does.
+/// `_rename_no_replace(staging, output)`: never replaces a destination; where
+/// the platform cannot refuse atomically it fails (`pyos::rename_no_replace`).
 fn promote(staging: &str, output: &str) -> Result<(), OsError> {
     if let Some(error) = injected(Step::Promote(staging, output)) {
         return Err(error);
     }
-    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-    {
-        pyos::rename_no_replace(staging, output)
-    }
-    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-    {
-        std::fs::rename(staging, output)
-            .map_err(|e| OsError::two(&e, staging, output, Style::Native))
-    }
+    pyos::rename_no_replace(staging, output)
 }
 
 /// The three contract paths a capture writes.

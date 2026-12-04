@@ -18,6 +18,9 @@ use tax_radar_au::pyjson::{self, Json};
 use tax_radar_au::pyos::OsError;
 use tax_radar_au::pypath::PyPath;
 
+#[path = "support/destinations.rs"]
+mod destinations;
+
 /// A change to the projected baseline and observation.
 type Mutation = fn(&mut Value, &mut Value);
 
@@ -1020,30 +1023,44 @@ fn main_reports_each_bundle_and_bounds_errors() {
     }
 }
 
-/// Off Windows and Linux there is no no-replace directory rename; the export
-/// refuses rather than falling back to one that overwrites.
-#[cfg(target_os = "linux")]
+/// A destination of any kind that appears after the final absence check is
+/// kept: promotion refuses rather than replace it.
 #[test]
-fn linux_promotes_with_renameat2_and_never_replaces() {
-    let w = Work::new();
-    let output = w.root.join("bundles");
-    let racer = output.clone();
-    let outcome = with_faults(
-        move |step| {
-            if let Step::Promote(..) = step {
-                std::fs::create_dir(&racer).unwrap();
-            }
-            None
-        },
-        || w.export(),
-    );
-    let text = message(outcome.unwrap_err());
-    assert!(
-        text.starts_with(
-            "publication bundle output could not be promoted: [Errno 17] File exists: "
-        ),
-        "{text}"
-    );
+fn promotion_never_replaces_a_destination_that_appears_last() {
+    for (kind, make) in destinations::kinds() {
+        let w = Work::new();
+        let output = w.root.join("bundles");
+        let reference = w.root.join("reference");
+        make(&reference);
+        let racer = output.clone();
+        let outcome = with_faults(
+            move |step| {
+                if let Step::Promote(..) = step {
+                    make(&racer);
+                }
+                None
+            },
+            || w.export(),
+        );
+        let text = message(outcome.unwrap_err());
+        assert!(
+            text.starts_with("publication bundle output could not be promoted: "),
+            "{kind}: {text}"
+        );
+        // Linux and macOS name the refusal; Windows words it its own way.
+        #[cfg(unix)]
+        assert!(
+            text.starts_with(
+                "publication bundle output could not be promoted: [Errno 17] File exists: "
+            ),
+            "{kind}: {text}"
+        );
+        assert_eq!(
+            destinations::describe(&output),
+            destinations::describe(&reference),
+            "{kind}"
+        );
+    }
 }
 
 // Ported from PublicationRecoveryTests in tests/corpus/test_output_security.py.

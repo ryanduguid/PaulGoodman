@@ -855,8 +855,7 @@ pub fn rename_no_replace(staging: &str, output: &str) -> Result<(), OsError> {
 /// `renamex_np` with `RENAME_EXCL`, macOS's refusal to replace.
 #[cfg(target_os = "macos")]
 pub fn rename_no_replace(staging: &str, output: &str) -> Result<(), OsError> {
-    use std::os::unix::ffi::OsStrExt;
-    let c = |s: &str| std::ffi::CString::new(std::ffi::OsStr::new(s).as_bytes());
+    let c = std::ffi::CString::new;
     let (Ok(from), Ok(to)) = (c(staging), c(output)) else {
         let error = std::io::Error::from_raw_os_error(libc::EINVAL);
         return Err(OsError::new(&error, Some(output), Style::Errno));

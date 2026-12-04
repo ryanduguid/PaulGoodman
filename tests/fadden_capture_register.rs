@@ -21,6 +21,9 @@ use tax_radar_au::pyjson::{self, Json};
 use tax_radar_au::pyos::OsError;
 use tax_radar_au::pypath::PyPath;
 
+#[path = "support/destinations.rs"]
+mod destinations;
+
 const CURRENT_URL: &str = "https://api.prod.legislation.gov.au/v1/versions?%24top=1&\
     %24filter=titleId%20eq%20%27C2004A00467%27%20and%20isCurrent%20eq%20true&\
     %24select=titleId%2Cstart%2CcompilationNumber%2CregisterId%2CisCurrent%2Cstatus%2CregisteredAt";
@@ -2725,29 +2728,37 @@ fn a_staging_name_collision_is_never_removed() {
     assert!(!w.root.join("capture").exists());
 }
 
-/// An empty destination that appears after the final absence check is kept:
-/// promotion never replaces it.
+/// A destination of any kind that appears after the final absence check is
+/// kept: promotion never replaces it.
 #[test]
 fn promotion_never_replaces_a_destination_that_appears_last() {
-    let w = Work::new();
-    let manifest = w.manifest(&json!([manifest_row(json!({}))]));
-    let destination = w.root.join("capture");
-    let racer = destination.clone();
-    let outcome = with_hooks(
-        move |step| {
-            if let Step::Promote(..) = step {
-                std::fs::create_dir(&racer).unwrap();
-            }
-            None
-        },
-        || capture_register_run(s(&manifest), s(&destination), &mut session()),
-    );
-    assert_eq!(
-        message(outcome.unwrap_err()),
-        "capture output could not be promoted."
-    );
-    assert!(destination.is_dir());
-    assert_eq!(std::fs::read_dir(&destination).unwrap().count(), 0);
+    for (kind, make) in destinations::kinds() {
+        let w = Work::new();
+        let manifest = w.manifest(&json!([manifest_row(json!({}))]));
+        let destination = w.root.join("capture");
+        let reference = w.root.join("reference");
+        make(&reference);
+        let racer = destination.clone();
+        let outcome = with_hooks(
+            move |step| {
+                if let Step::Promote(..) = step {
+                    make(&racer);
+                }
+                None
+            },
+            || capture_register_run(s(&manifest), s(&destination), &mut session()),
+        );
+        assert_eq!(
+            message(outcome.unwrap_err()),
+            "capture output could not be promoted.",
+            "{kind}"
+        );
+        assert_eq!(
+            destinations::describe(&destination),
+            destinations::describe(&reference),
+            "{kind}"
+        );
+    }
 }
 
 /// Without `renameat2` the Linux capture refuses to promote rather than fall
