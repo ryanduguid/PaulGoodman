@@ -40,7 +40,9 @@
 //! titles in one request, so each script gained the Register's answer and each
 //! output was re-recorded with those titles appended. Cases 8 and 9 have no
 //! Python counterpart: a named title the Register no longer holds in force, and
-//! one a keyword already matches.
+//! one a keyword already matches. Every request also selects the title's
+//! `hasCommencedUnincorporatedAmendments`, which 43b5e0c did not, so the
+//! request log is compared with that one field name removed.
 //!
 //! `dist`: 2 wording fixes depart from Python on purpose. REMOVED.md names the
 //! contact allowlist's size as that, where Python called it the contacts the
@@ -270,6 +272,9 @@ fn snapshot(
             if rel == "http.log"
                 && matches!(family, "discover" | "versions" | "retry13" | "download")
             {
+                // `discover` also selects the title's unincorporated-amendments
+                // flag, which Python's request log lacks (see the module comment).
+                let text = text.replace(",hasCommencedUnincorporatedAmendments", "");
                 sha256(&WHOLE_SLEEP.replace_all(&text, "sleep $1"))
             } else {
                 sha256(&departed(family, &rel, &text))
