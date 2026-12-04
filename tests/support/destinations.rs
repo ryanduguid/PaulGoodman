@@ -11,19 +11,18 @@ pub type Make = fn(&Path);
 
 /// Each kind of destination, with how to make one at a path that does not exist.
 pub fn kinds() -> Vec<(&'static str, Make)> {
-    let mut kinds: Vec<(&'static str, Make)> = vec![
+    vec![
         ("empty directory", |p| std::fs::create_dir(p).unwrap()),
         ("file", |p| std::fs::write(p, b"keep").unwrap()),
         ("non-empty directory", |p| {
             std::fs::create_dir(p).unwrap();
             std::fs::write(p.join("keep"), b"keep").unwrap();
         }),
-    ];
-    #[cfg(unix)]
-    kinds.push(("symlink", |p| {
-        std::os::unix::fs::symlink("elsewhere", p).unwrap();
-    }));
-    kinds
+        #[cfg(unix)]
+        ("symlink", |p| {
+            std::os::unix::fs::symlink("elsewhere", p).unwrap();
+        }),
+    ]
 }
 
 /// What is at `path`, without following a link.
