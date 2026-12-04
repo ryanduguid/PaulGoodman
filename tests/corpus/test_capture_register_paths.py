@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
@@ -486,14 +487,46 @@ class OutputBoundaryTests(unittest.TestCase):
         self.assertEqual(list(target.iterdir()), [])
         self.assertEqual((source / "file").read_bytes(), b"new")
 
-    def test_promotion_off_linux_is_a_plain_rename(self) -> None:
+    def test_promotion_on_windows_uses_the_refusing_rename(self) -> None:
         source, target = self.root / "source", self.root / "target"
-        source.mkdir()
-        (source / "file").write_bytes(b"new")
-        with mock.patch.object(capture_module, "sys", mock.Mock(platform="darwin")):
+        with mock.patch.object(capture_module, "sys", mock.Mock(platform="win32")),                 mock.patch.object(capture_module.os, "rename") as rename:
             capture_module._rename_no_replace(source, target)
-        self.assertFalse(source.exists())
-        self.assertEqual((target / "file").read_bytes(), b"new")
+        rename.assert_called_once_with(source, target)
+
+    def test_promotion_on_darwin_asks_for_rename_excl(self) -> None:
+        source, target = self.root / "source", self.root / "target"
+        renamex_np = mock.Mock(return_value=0)
+        libc = mock.Mock(renamex_np=renamex_np)
+        with mock.patch.object(capture_module, "sys", mock.Mock(platform="darwin")),                 mock.patch.object(capture_module.ctypes, "CDLL", return_value=libc),                 mock.patch.object(capture_module.os, "rename") as rename:
+            capture_module._rename_no_replace(source, target)
+        renamex_np.assert_called_once_with(os.fsencode(source), os.fsencode(target), 4)
+        rename.assert_not_called()
+
+    def test_promotion_on_darwin_refuses_an_existing_destination(self) -> None:
+        source, target = self.root / "source", self.root / "target"
+        for code in (errno.EEXIST, errno.ENOTEMPTY):
+            with self.subTest(code=code):
+                libc = mock.Mock(renamex_np=mock.Mock(return_value=-1))
+                with mock.patch.object(capture_module, "sys", mock.Mock(platform="darwin")),                         mock.patch.object(capture_module.ctypes, "CDLL", return_value=libc),                         mock.patch.object(capture_module.ctypes, "get_errno", return_value=code):
+                    with self.assertRaises(OSError) as raised:
+                        capture_module._rename_no_replace(source, target)
+                self.assertEqual(raised.exception.errno, code)
+
+    def test_promotion_on_darwin_fails_closed_without_renamex_np(self) -> None:
+        source, target = self.root / "source", self.root / "target"
+        with mock.patch.object(capture_module, "sys", mock.Mock(platform="darwin")),                 mock.patch.object(capture_module.ctypes, "CDLL", return_value=object()),                 mock.patch.object(capture_module.os, "rename") as rename:
+            with self.assertRaises(OSError) as raised:
+                capture_module._rename_no_replace(source, target)
+        self.assertEqual(raised.exception.errno, errno.ENOTSUP)
+        rename.assert_not_called()
+
+    def test_promotion_on_an_unknown_platform_refuses_without_renaming(self) -> None:
+        source, target = self.root / "source", self.root / "target"
+        with mock.patch.object(capture_module, "sys", mock.Mock(platform="freebsd14")),                 mock.patch.object(capture_module.os, "rename") as rename:
+            with self.assertRaises(OSError) as raised:
+                capture_module._rename_no_replace(source, target)
+        self.assertEqual(raised.exception.errno, errno.ENOTSUP)
+        rename.assert_not_called()
 
     @unittest.skipUnless(capture_module.sys.platform == "linux", "renameat2 is Linux-only")
     def test_promotion_fails_closed_without_renameat2(self) -> None:
