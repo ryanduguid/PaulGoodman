@@ -180,6 +180,8 @@ Background:
 
 Live Register capture, synthetic observations and publication candidates have distinct contracts. A successful capture or export does not authorise publication.
 
+Capture refuses any path with a symlinked ancestor. On macOS, `/tmp` and `$TMPDIR` sit under symlinks, so pass a resolved path, for example under your home directory or `/private/tmp`.
+
 ## Development
 
 [AGENTS.md](AGENTS.md) lists every check CI runs, [CONTRIBUTING.md](CONTRIBUTING.md) sets the data boundary and the extraction rules, and [RELEASING.md](RELEASING.md) holds the release rules.

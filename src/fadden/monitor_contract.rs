@@ -1087,8 +1087,13 @@ pub fn publish_pair(
     let observation_path = pypath::join(&directory, "register-observation.json");
     let sources = pypath::realpath(sources)?;
     let facts = pypath::realpath(facts)?;
+    // The same file under another name (a hard link, or another case on a
+    // case-insensitive volume) is an input too; an output not yet there is not.
+    let same_file =
+        |a: &str, b: &str| matches!((pyos::file_id(a), pyos::file_id(b)), (Ok(x), Ok(y)) if x == y);
     for (label, path) in [("sources", &sources), ("observation facts", &facts)] {
-        let path_is = |other: &str| PyPath::new(path).same(&PyPath::new(other));
+        let path_is =
+            |other: &str| PyPath::new(path).same(&PyPath::new(other)) || same_file(path, other);
         if path_is(&baseline_path) || path_is(&observation_path) {
             return Err(contract_error(format!(
                 "monitor output would replace an input ({label}): {path}."

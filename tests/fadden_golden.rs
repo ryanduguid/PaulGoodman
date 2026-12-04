@@ -96,6 +96,14 @@ mod search_index;
 
 const PLATFORM: &str = if cfg!(windows) { "windows" } else { "linux" };
 
+/// A case whose Linux recording needs a file system that tells `OUT/FILE.JSON` from
+/// `out/file.json`. On macOS's default volume the tool finds the file and refuses
+/// the output as an input instead, which `preflight_refuses_every_input_output_collision_without_changing_bytes`
+/// (`tests/fadden_monitor_contract.rs`) asserts there.
+fn case_blind(family: &str, case: &Value) -> bool {
+    family == "export_monitor_contract" && case["input"]["argv"][0] == "OUT/MONITOR-BASELINE.JSON"
+}
+
 static MANAGED_NAME: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\.(stage|backup|publication-bundles|monitor-contract|live-evidence|register-capture)-[0-9a-f]{32}").unwrap()
 });
@@ -595,7 +603,7 @@ fn os_today() -> String {
 
 /// Run one case and return what differs from the recording, if anything.
 fn run_case(family: &str, case: &Value, shared_module: &Path, dates: &[String]) -> Option<String> {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let work = dir.path().join("work");
     std::fs::create_dir(&work).unwrap();
     let input = &case["input"];
@@ -727,7 +735,7 @@ fn family(name: &str) {
         .join(format!("{name}.cases.json"));
     let cases: Vec<Value> = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     assert!(!cases.is_empty(), "{name} has no cases");
-    let shared = tempfile::tempdir().unwrap();
+    let shared = tempdir();
     let module = shared.path().join("fadden");
     copy_module(&module);
     // Each case has its own directory and only reads the shared module, so the
@@ -742,6 +750,9 @@ fn family(name: &str) {
                 let Some(case) = cases.get(index) else {
                     return found;
                 };
+                if cfg!(target_os = "macos") && case_blind(name, case) {
+                    continue;
+                }
                 found.extend(run_case(name, case, &module, dates).map(|p| (index, p)));
             }
         };
@@ -780,7 +791,7 @@ fn family(name: &str) {
 #[test]
 fn the_build_record_check_fails_closed() {
     use serde_json::json;
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let corpus = dir.path().join("corpus");
     let module = dir.path().join("fadden");
     let binary = Path::new(env!("CARGO_BIN_EXE_fadden"));
@@ -1013,7 +1024,7 @@ fn download_matches_python() {
 fn dated_cli_keeps_a_complete_report_and_an_independent_legacy_manifest() {
     use serde_json::json;
 
-    let scratch = tempfile::tempdir().unwrap();
+    let scratch = tempdir();
     let module = scratch.path().join("fadden");
     std::fs::create_dir(&module).unwrap();
     std::fs::write(scratch.path().join("pyproject.toml"), "").unwrap();
@@ -1074,4 +1085,17 @@ fn dated_cli_keeps_a_complete_report_and_an_independent_legacy_manifest() {
         serde_json::from_str(&std::fs::read_to_string(&legacy_path).unwrap()).unwrap();
     assert_eq!(manifest, report["resolved"]);
     assert_eq!(std::fs::read_to_string(&report_path).unwrap(), report_text);
+}
+
+/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
+/// the `/var` link, and a capture refuses a path with a link among its ancestors.
+fn tempdir() -> tempfile::TempDir {
+    let base = std::env::temp_dir();
+    // Windows resolves to a `\?\` path no stage accepts, and has no link to resolve.
+    let base = if cfg!(windows) {
+        base
+    } else {
+        base.canonicalize().unwrap()
+    };
+    tempfile::Builder::new().tempdir_in(base).unwrap()
 }

@@ -1887,21 +1887,13 @@ fn write_new(path: &str, content: &[u8]) -> std::io::Result<()> {
     std::io::Write::write_all(&mut file, content)
 }
 
-/// `_rename_no_replace(staging, output)`: never replaces a destination on
-/// Windows or Linux; elsewhere `os.rename`, as the Python stage does.
+/// `_rename_no_replace(staging, output)`: never replaces a destination; where
+/// the platform cannot refuse atomically it fails (`pyos::rename_no_replace`).
 fn promote(staging: &str, output: &str) -> Result<(), OsError> {
     if let Some(error) = injected(Step::Promote(staging, output)) {
         return Err(error);
     }
-    #[cfg(any(windows, target_os = "linux"))]
-    {
-        pyos::rename_no_replace(staging, output)
-    }
-    #[cfg(not(any(windows, target_os = "linux")))]
-    {
-        std::fs::rename(staging, output)
-            .map_err(|e| OsError::two(&e, staging, output, Style::Native))
-    }
+    pyos::rename_no_replace(staging, output)
 }
 
 /// The three contract paths a capture writes.
@@ -2217,16 +2209,17 @@ mod tests {
     #[test]
     fn manifest_generated_object_and_staged_graph_cover_error_branches() {
         let dir = tempfile::tempdir().unwrap();
-        let big = dir.path().join("big.json");
+        let root = dir.path().canonicalize().unwrap();
+        let big = root.join("big.json");
         std::fs::write(&big, vec![b' '; MAX_MANIFEST_BYTES as usize + 1]).unwrap();
         assert!(load_manifest(&PyPath::new(big.to_str().unwrap())).is_err());
-        let deep = dir.path().join("deep.json");
+        let deep = root.join("deep.json");
         std::fs::write(&deep, "[".repeat(2 * pyjson::MAX_DEPTH)).unwrap();
         assert!(matches!(
             load_manifest(&PyPath::new(deep.to_str().unwrap())),
             Err(Exc::Recursion(_))
         ));
-        let dup = dir.path().join("dup.json");
+        let dup = root.join("dup.json");
         std::fs::write(&dup, r#"{"a":1,"a":2}"#).unwrap();
         assert!(load_generated_object(dup.to_str().unwrap()).is_err());
         assert!(matches!(
@@ -2234,7 +2227,7 @@ mod tests {
             Err(Exc::Recursion(_))
         ));
         let mut run = Run::default();
-        let out = dir.path().join("out");
+        let out = root.join("out");
         let argv = vec![
             deep.to_str().unwrap().into(),
             "--out".into(),
@@ -2244,7 +2237,7 @@ mod tests {
             main_with(&argv, &mut run, &mut |_| Box::new(ErrSession)).unwrap(),
             1
         );
-        let stage = dir.path().join("stage");
+        let stage = root.join("stage");
         std::fs::create_dir_all(stage.join("evidence")).unwrap();
         std::fs::write(
             stage.join("monitor-baseline.json"),

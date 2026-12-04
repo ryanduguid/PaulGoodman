@@ -796,6 +796,22 @@ fn fail_second_rename(p: &Promotion, before_raising: impl Fn(&Path) + 'static) -
 }
 
 #[test]
+fn an_empty_directory_that_appears_at_the_target_is_not_replaced() {
+    let p = promotion();
+    std::fs::create_dir(p.stage()).unwrap();
+    std::fs::write(p.stage().join("new.txt"), "new").unwrap();
+    dist::set_rename_hook(|_, dst| {
+        std::fs::create_dir(dst).unwrap();
+        None
+    });
+    let outcome = p.promote();
+    dist::set_rename_hook(|_, _| None);
+    assert!(outcome.is_err());
+    assert_eq!(std::fs::read_dir(p.target()).unwrap().count(), 0);
+    assert!(p.stage().join("new.txt").is_file());
+}
+
+#[test]
 fn a_target_that_reappears_is_not_rolled_back_over() {
     let p = promotion();
     let target = p.target();
@@ -1635,7 +1651,8 @@ fn copied_files_keep_their_times_and_mode() {
     assert_eq!(copied.modified().unwrap(), old);
 }
 
-#[cfg(unix)]
+// APFS refuses a file name that is not valid Unicode, so the case cannot be built there.
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn a_name_that_is_not_unicode_stops_the_verifier() {
     use std::os::unix::ffi::OsStrExt;

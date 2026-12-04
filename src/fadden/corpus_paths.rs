@@ -492,7 +492,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().to_string_lossy().into_owned();
         #[cfg(not(windows))]
-        assert_eq!(child("/", &["tmp"]).unwrap(), "/tmp");
+        assert_eq!(
+            child("/", &["tmp"]).unwrap(),
+            std::fs::canonicalize("/tmp").unwrap().to_str().unwrap()
+        );
         assert!(child(&root, &[".."]).is_err());
         assert!(refuse_unlisted_titles(&root, &BTreeSet::new()).is_ok());
         assert_eq!(

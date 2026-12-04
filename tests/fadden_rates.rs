@@ -208,7 +208,8 @@ fn a_title_directory_sources_json_does_not_list_stops_the_export() {
 
 /// Python lists a name that is not UTF-8 as a surrogate-escaped str: sorted by
 /// code point (U+DCFF between U+0061 and U+E000) and printed as `\udcff`.
-#[cfg(unix)]
+// APFS refuses a file name that is not valid Unicode, so the case cannot be built there.
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn a_title_entry_name_that_is_not_utf8_is_refused_as_python_names_it() {
     use std::os::unix::ffi::OsStrExt;

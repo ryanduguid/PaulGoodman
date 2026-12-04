@@ -21,6 +21,9 @@ use tax_radar_au::pyjson::{self, Json};
 use tax_radar_au::pyos::OsError;
 use tax_radar_au::pypath::PyPath;
 
+#[path = "support/destinations.rs"]
+mod destinations;
+
 const CURRENT_URL: &str = "https://api.prod.legislation.gov.au/v1/versions?%24top=1&\
     %24filter=titleId%20eq%20%27C2004A00467%27%20and%20isCurrent%20eq%20true&\
     %24select=titleId%2Cstart%2CcompilationNumber%2CregisterId%2CisCurrent%2Cstatus%2CregisteredAt";
@@ -227,7 +230,7 @@ struct Work {
 
 impl Work {
     fn new() -> Work {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir();
         let root = dir.path().to_path_buf();
         Work { _dir: dir, root }
     }
@@ -2323,7 +2326,7 @@ fn public_graph_validator_accepts_generated_graph_and_rejects_mutation() {
 
 /// A fresh copy of a generated graph, edited, and the validator's verdict.
 fn refused(source: &Path, name: &str, change: impl FnOnce(&mut Value)) -> String {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = tempdir();
     let graph = dir.path().join("capture");
     std::fs::create_dir_all(graph.join("evidence")).unwrap();
     for entry in [
@@ -2725,29 +2728,37 @@ fn a_staging_name_collision_is_never_removed() {
     assert!(!w.root.join("capture").exists());
 }
 
-/// An empty destination that appears after the final absence check is kept:
-/// promotion never replaces it.
+/// A destination of any kind that appears after the final absence check is
+/// kept: promotion never replaces it.
 #[test]
 fn promotion_never_replaces_a_destination_that_appears_last() {
-    let w = Work::new();
-    let manifest = w.manifest(&json!([manifest_row(json!({}))]));
-    let destination = w.root.join("capture");
-    let racer = destination.clone();
-    let outcome = with_hooks(
-        move |step| {
-            if let Step::Promote(..) = step {
-                std::fs::create_dir(&racer).unwrap();
-            }
-            None
-        },
-        || capture_register_run(s(&manifest), s(&destination), &mut session()),
-    );
-    assert_eq!(
-        message(outcome.unwrap_err()),
-        "capture output could not be promoted."
-    );
-    assert!(destination.is_dir());
-    assert_eq!(std::fs::read_dir(&destination).unwrap().count(), 0);
+    for (kind, make) in destinations::kinds() {
+        let w = Work::new();
+        let manifest = w.manifest(&json!([manifest_row(json!({}))]));
+        let destination = w.root.join("capture");
+        let reference = w.root.join("reference");
+        make(&reference);
+        let racer = destination.clone();
+        let outcome = with_hooks(
+            move |step| {
+                if let Step::Promote(..) = step {
+                    make(&racer);
+                }
+                None
+            },
+            || capture_register_run(s(&manifest), s(&destination), &mut session()),
+        );
+        assert_eq!(
+            message(outcome.unwrap_err()),
+            "capture output could not be promoted.",
+            "{kind}"
+        );
+        assert_eq!(
+            destinations::describe(&destination),
+            destinations::describe(&reference),
+            "{kind}"
+        );
+    }
 }
 
 /// Without `renameat2` the Linux capture refuses to promote rather than fall
@@ -3171,4 +3182,17 @@ fn cli_requires_manifest_and_output_arguments() {
         outcome,
         Err(tax_radar_au::argparse::Exit::Error(_))
     ));
+}
+
+/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
+/// the `/var` link, and a capture refuses a path with a link among its ancestors.
+fn tempdir() -> tempfile::TempDir {
+    let base = std::env::temp_dir();
+    // Windows resolves to a `\?\` path no stage accepts, and has no link to resolve.
+    let base = if cfg!(windows) {
+        base
+    } else {
+        base.canonicalize().unwrap()
+    };
+    tempfile::Builder::new().tempdir_in(base).unwrap()
 }

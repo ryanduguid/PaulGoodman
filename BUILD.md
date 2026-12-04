@@ -179,8 +179,9 @@ failure removes only that private staging directory. The bundle is metadata-only
 and contains no source extract, impact assessment or explainer.
 
 Directory promotion refuses a destination that appears after validation. This
-operation uses Windows rename or Linux `renameat2(RENAME_NOREPLACE)` and fails
-closed where neither is available. In an installed wheel, the producer version
+operation uses Windows rename, Linux `renameat2(RENAME_NOREPLACE)` (the system
+call, so static musl builds work) or macOS `renamex_np(RENAME_EXCL)`, and fails
+closed where none is available. In an installed wheel, the producer version
 comes from distribution metadata; a source checkout uses its `VERSION` file.
 
 The publication adapter and its fixtures still accept only `mode: synthetic`

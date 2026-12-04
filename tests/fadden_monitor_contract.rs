@@ -746,9 +746,10 @@ fn preflight_refuses_every_input_output_collision_without_changing_bytes() {
             let collision = w.out.join(output);
             std::fs::write(&collision, original).unwrap();
             let mut shown = s(&collision).to_string();
-            if cfg!(windows) {
-                // pathlib compares Windows paths without regard to case.
-                shown = shown.to_uppercase();
+            // Windows, and macOS's default volume, find a file whatever its case.
+            let upper = shown.to_uppercase();
+            if cfg!(windows) || (cfg!(target_os = "macos") && Path::new(&upper).exists()) {
+                shown = upper;
             }
             let (sources, facts) = if input == "sources" {
                 (shown.as_str(), s(&w.facts))
@@ -763,6 +764,28 @@ fn preflight_refuses_every_input_output_collision_without_changing_bytes() {
             assert_eq!(std::fs::read(&collision).unwrap(), original);
             std::fs::remove_file(&collision).unwrap();
         }
+    }
+}
+
+#[test]
+fn preflight_refuses_an_input_that_is_another_name_for_an_output() {
+    let w = Work::new();
+    std::fs::create_dir(&w.out).unwrap();
+    for (input, output) in [
+        (&w.sources, "monitor-baseline.json"),
+        (&w.facts, "register-observation.json"),
+    ] {
+        let alias = w.out.join(output);
+        std::fs::hard_link(input, &alias).unwrap();
+        let before = std::fs::read(input).unwrap();
+        let text = message(w.publish().unwrap_err());
+        assert!(
+            text.starts_with("monitor output would replace an input"),
+            "{text}"
+        );
+        assert_eq!(std::fs::read(&alias).unwrap(), before);
+        assert!(w.leftovers().is_empty());
+        std::fs::remove_file(&alias).unwrap();
     }
 }
 
