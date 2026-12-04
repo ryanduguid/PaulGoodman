@@ -810,7 +810,7 @@ pub fn set_renameat2_missing(missing: bool) {
 }
 
 /// `OSError(errno.ENOTSUP, message)`.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "macos")))]
 fn unsupported(message: &str) -> OsError {
     let error = std::io::Error::from_raw_os_error(libc::ENOTSUP);
     let mut error = OsError::new(&error, None, Style::Errno);
