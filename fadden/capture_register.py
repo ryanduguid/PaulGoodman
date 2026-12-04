@@ -1344,13 +1344,28 @@ def _rename_no_replace(source: Path, target: Path) -> None:
 
     Windows' rename already refuses an existing destination. On Linux a plain
     rename replaces an empty directory, so this uses renameat2 with
-    RENAME_NOREPLACE and fails closed where the C library or the filesystem
-    does not provide it.
+    RENAME_NOREPLACE; on macOS it uses renamex_np with RENAME_EXCL. It fails
+    closed where the C library or the filesystem does not provide the call, and
+    on any other platform.
     """
-    if sys.platform != "linux":
+    if sys.platform == "win32":
         # Maintainer CLI; the paths are a command-line argument or fixed names under one.
         os.rename(source, target)  # NOSONAR
         return
+    if sys.platform == "darwin":
+        libc = ctypes.CDLL(None, use_errno=True)
+        renamex_np = getattr(libc, "renamex_np", None)
+        if renamex_np is None:
+            raise OSError(errno.ENOTSUP, "renamex_np is unavailable", str(target))
+        renamex_np.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
+        renamex_np.restype = ctypes.c_int
+        rename_excl = 4
+        if renamex_np(os.fsencode(source), os.fsencode(target), rename_excl) != 0:
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error), str(target))
+        return
+    if sys.platform != "linux":
+        raise OSError(errno.ENOTSUP, "no atomic no-replace rename on this platform", str(target))
     libc = ctypes.CDLL(None, use_errno=True)
     renameat2 = getattr(libc, "renameat2", None)
     if renameat2 is None:
