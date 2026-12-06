@@ -15,10 +15,6 @@ from typing import Sequence
 
 from fadden import STAGES
 
-# Stages the Rust `fadden` binary runs (Cargo.toml): every stage, each with its
-# Python command line. This dispatcher runs the binary for them.
-RUST_STAGES = frozenset({"as_at", "authorities", "capture_register", "check_current", "compare_builds", "diff", "diff_title", "discover", "dist", "dist_verify", "download", "export_live_evidence_bundles", "export_monitor_contract", "export_publication_bundles", "extract", "finalize", "pii_scan", "pii_scan2", "probe13", "quick", "rates", "retry13", "rulings", "rulings_targets", "search", "state", "versions", "witness"})
-
 
 def rust_binary() -> str | None:
     """FADDEN_BIN, else a Cargo release or debug build in this checkout, else PATH."""

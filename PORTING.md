@@ -2,8 +2,8 @@
 
 The `download`, `retry13` and `quick` stages now run in the Rust `fadden`
 binary, as do `capture_register`, `export_live_evidence_bundles` and
-`check_current`: every stage now runs there. `python -m fadden <stage>` runs the binary through
-`RUST_STAGES` in `fadden/__main__.py`, with the same command lines, outputs,
+`check_current`: every stage now runs there. `python -m fadden <stage>` runs the binary for every
+stage `fadden/__main__.py` lists, with the same command lines, outputs,
 files and exit statuses.
 
 | Retired Python module | Rust replacement |

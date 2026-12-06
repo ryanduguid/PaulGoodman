@@ -1042,5 +1042,27 @@
     "VERSION"
    ]
   }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null
+    },
+    "steps": [
+     [
+      1,
+      "",
+      "RuntimeError: corpus stages require a source checkout or deployed build directory; installed package directories are read-only inputs\n"
+     ]
+    ]
+   }
+  },
+  "index": 24,
+  "input": {
+   "argv": [],
+   "files": [],
+   "project": []
+  }
  }
 ]

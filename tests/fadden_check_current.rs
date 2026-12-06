@@ -344,6 +344,22 @@ fn installed_locations_are_refused_before_side_effects() {
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_sources_file_linked_outside_the_corpus_is_refused() {
+    let c = checkout();
+    let project = c.corpus.parent().unwrap();
+    sources(project, &json!([title(1, "Act")]));
+    std::os::unix::fs::symlink(project.join("sources.json"), c.corpus.join("sources.json"))
+        .unwrap();
+    let (result, stdout, events) = check(&c.module, vec![], &[]);
+    assert_eq!(
+        result.unwrap_err(),
+        "ValueError: path escapes the corpus root"
+    );
+    assert!(stdout.is_empty() && events.is_empty());
+}
+
 #[test]
 fn a_checkout_reads_its_corpus_and_a_shipped_copy_its_own_directory() {
     let c = checkout();

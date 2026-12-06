@@ -13,7 +13,7 @@ use super::{
 use crate::argparse::Exit;
 
 /// The stages this binary runs: every stage `python -m fadden` lists.
-/// `python -m fadden` forwards each of these here (`RUST_STAGES`), and the
+/// `python -m fadden` forwards each of these here, and the
 /// publication workflow runs `capture_register` and
 /// `export_live_evidence_bundles` from a release build.
 pub const STAGES: [&str; 28] = [

@@ -70,9 +70,8 @@ class FaddenCliTests(unittest.TestCase):
         )
         roster = re.search(r"pub const STAGES: \[&str; \d+\] = \[(.*?)\];", cli, re.DOTALL)
         self.assertIsNotNone(roster)
-        self.assertEqual(dispatcher.RUST_STAGES, set(re.findall(r'"(\w+)"', roster[1])))
         # Every documented stage runs in the binary; none falls back to Python.
-        self.assertEqual(dispatcher.RUST_STAGES, set(STAGES))
+        self.assertEqual(set(STAGES), set(re.findall(r'"(\w+)"', roster[1])))
 
     def test_an_unknown_stage_is_refused_before_anything_runs(self) -> None:
         import fadden.__main__ as dispatcher
@@ -89,7 +88,7 @@ class FaddenCliTests(unittest.TestCase):
     def test_rust_stages_run_the_fadden_binary_with_their_arguments(self) -> None:
         import fadden.__main__ as dispatcher
 
-        for stage in sorted(dispatcher.RUST_STAGES):
+        for stage in STAGES:
             with self.subTest(stage=stage), \
                     mock.patch.object(dispatcher, "rust_binary", return_value="fadden-bin"), \
                     mock.patch.object(dispatcher.subprocess, "run") as run:

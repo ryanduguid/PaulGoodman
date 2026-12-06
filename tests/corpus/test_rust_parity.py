@@ -76,7 +76,8 @@ def _prepare(work: Path, case: dict) -> Path:
     work.mkdir(parents=True)
     module = MODULE
     project = case["input"].get("project")
-    if project:
+    # An empty list is a copied package with no checkout markers: an installed one.
+    if project is not None:
         module = work / "proj" / "fadden"
         shutil.copytree(MODULE, module, ignore=shutil.ignore_patterns("__pycache__"))
         for name in project:
