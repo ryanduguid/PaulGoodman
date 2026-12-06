@@ -71,9 +71,8 @@ fn versions(http: &mut dyn Http, filter: &str, rid: &str) -> Result<Option<Vec<J
     Ok(http::fetch_json(http, &url)?.and_then(|d| version_rows(&d, rid).ok()))
 }
 
-/// Check every title in the corpus `sources.json` names, with the module in
-/// `module`; `argv[0]`, when given and not empty, keeps one collection.
-pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) -> Result<(), Exc> {
+/// The corpus's `sources.json`, after refusing an installed package directory.
+fn sources(module: &str) -> Result<Json, Exc> {
     let directory = script_dir_in(module, "check_current.py")?;
     // Finalize ships the Python module at the corpus root, beside sources.json;
     // a checkout's output is under its `corpus/` directory.
@@ -86,7 +85,12 @@ pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) ->
     };
     require_builder_layout(&directory)?;
     let source = crate::pyio::read_text(&child(&root, &["sources.json"])?)?;
-    let src = pyjson::loads_standard(&source).map_err(json_error)?;
+    pyjson::loads_standard(&source).map_err(json_error)
+}
+
+/// The titles to check, or None once the collection filter has kept none.
+fn titles(module: &str, argv: &[String], run: &mut Run) -> Result<Option<Json>, Exc> {
+    let src = sources(module)?;
     // sources.json before instruments were added called this key "acts".
     let mut acts = match get(&src, "titles")? {
         Some(titles) if titles.truthy() => titles.clone(),
@@ -104,7 +108,7 @@ pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) ->
                 "No titles in collection {}.",
                 crate::py::repr_str(want)
             ));
-            return Ok(());
+            return Ok(None);
         }
         acts = Json::Array(kept);
     }
@@ -121,60 +125,96 @@ pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) ->
         ]
         .concat(),
     )?;
+    Ok(Some(acts))
+}
 
+/// What the Register says of one title.
+enum Outcome {
+    Unchanged,
+    /// A later compilation is published: its number and start date.
+    Superseded(Json, String),
+    /// The version in force, from this date, has no document yet.
+    Unpublished(String),
+    /// Repealed, ceased or sunset.
+    Gone,
+    Failed,
+    /// The current row's date or document id did not validate.
+    Unreadable,
+}
+
+/// Look up one title. A repealed or ceased title comes back as its own
+/// current row, so the status is read before the compilation fields; an empty
+/// current result is asked again without the `isCurrent` filter.
+fn classify(http: &mut dyn Http, a: &Json, rid: &str) -> Result<Outcome, Exc> {
+    let current = format!("titleId eq '{rid}' and isCurrent eq true");
+    let Some(rows) = versions(http, &current, rid)? else {
+        return Ok(Outcome::Failed);
+    };
+    let Some(row) = rows.first() else {
+        // Every row version_rows returns is this title's.
+        let any = versions(http, &format!("titleId eq '{rid}'"), rid)?;
+        http.sleep(DELAY);
+        return Ok(match any {
+            Some(rows) if !rows.is_empty() => Outcome::Gone,
+            _ => Outcome::Failed,
+        });
+    };
+    if !matches!(row.get("status"), None | Some(Json::Null))
+        && row.get("status").and_then(Json::as_str) != Some("InForce")
+    {
+        return Ok(Outcome::Gone);
+    }
+    let Ok((day, document)) =
+        version_date(row.get("start")).and_then(|day| compilation_id(row).map(|id| (day, id)))
+    else {
+        return Ok(Outcome::Unreadable);
+    };
+    let number = row.get("compilationNumber").unwrap_or(&Json::Null);
+    if str_points(number) == str_points(getitem(a, "compilation_number")?)
+        && getitem(a, "compilation_date")?.as_str() == Some(day.as_str())
+    {
+        return Ok(Outcome::Unchanged);
+    }
+    // A current version with no document is a compilation the Register has
+    // yet to publish: re-downloading it answers 404.
+    Ok(match document {
+        None => Outcome::Unpublished(day),
+        Some(_) => Outcome::Superseded(number.clone(), day),
+    })
+}
+
+/// `"  %-12s " % a["register_id"]`, which every report line starts with.
+fn lead(a: &Json) -> Result<Vec<u32>, Exc> {
+    Ok([
+        text("  "),
+        padded(getitem(a, "register_id")?, 12),
+        text(" "),
+    ]
+    .concat())
+}
+
+/// Check every title in the corpus `sources.json` names, with the module in
+/// `module`; `argv[0]`, when given and not empty, keeps one collection.
+pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) -> Result<(), Exc> {
+    let Some(acts) = titles(module, argv, run)? else {
+        return Ok(());
+    };
     let titles = iterate(&acts)?;
-    let (mut unchanged, mut stale, mut nodoc, mut gone, mut errors) =
-        (0, Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut unchanged = 0;
+    let (mut stale, mut nodoc, mut gone, mut errors) = (vec![], vec![], vec![], vec![]);
     for (i, a) in (1..).zip(&titles) {
         let rid = register_id(getitem(a, "register_id")?)?;
-        match versions(
-            http,
-            &format!("titleId eq '{rid}' and isCurrent eq true"),
-            &rid,
-        )? {
-            None => errors.push(a),
-            Some(rows) if rows.is_empty() => {
-                // Distinguish sunset or repealed from a failed lookup. Every
-                // row version_rows returns is this title's.
-                let any = versions(http, &format!("titleId eq '{rid}'"), &rid)?;
+        match classify(http, a, &rid)? {
+            Outcome::Unchanged => unchanged += 1,
+            Outcome::Superseded(number, day) => stale.push((a, number, day)),
+            Outcome::Unpublished(day) => nodoc.push((a, day)),
+            Outcome::Gone => gone.push(a),
+            Outcome::Failed => errors.push(a),
+            Outcome::Unreadable => {
+                // Python's `continue`: no progress line and one wait.
+                errors.push(a);
                 http.sleep(DELAY);
-                if any.is_some_and(|rows| !rows.is_empty()) {
-                    gone.push(a);
-                } else {
-                    errors.push(a);
-                }
-            }
-            Some(rows)
-                if !matches!(rows[0].get("status"), None | Some(Json::Null))
-                    && rows[0].get("status").and_then(Json::as_str) != Some("InForce") =>
-            {
-                // A repealed or ceased title comes back as its own current row:
-                // the status is the in-force fact, read before the compilation.
-                gone.push(a);
-            }
-            Some(rows) => {
-                let row = &rows[0];
-                let Ok((now_d, document_id)) = version_date(row.get("start"))
-                    .and_then(|day| compilation_id(row).map(|id| (day, id)))
-                else {
-                    errors.push(a);
-                    http.sleep(DELAY);
-                    continue;
-                };
-                let now_c = row.get("compilationNumber").unwrap_or(&Json::Null);
-                if str_points(now_c) != str_points(getitem(a, "compilation_number")?)
-                    || getitem(a, "compilation_date")?.as_str() != Some(now_d.as_str())
-                {
-                    // A current version with no document is a compilation the
-                    // Register has yet to publish: re-downloading answers 404.
-                    if document_id.is_none() {
-                        nodoc.push((a, now_d));
-                    } else {
-                        stale.push((a, now_c.clone(), now_d));
-                    }
-                } else {
-                    unchanged += 1;
-                }
+                continue;
             }
         }
         if i % 25 == 0 {
@@ -184,7 +224,6 @@ pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) ->
         }
         http.sleep(DELAY);
     }
-
     run.print(&format!(
         "\nunchanged: {unchanged}   superseded: {}   no compilation published: {}   \
          no longer in force: {}   lookup failed: {}",
@@ -193,31 +232,35 @@ pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) ->
         gone.len(),
         errors.len()
     ));
+    report_moved(run, &nodoc, &stale)?;
+    report_gone_and_failed(run, &gone, &errors)
+}
+
+/// Each line is printed before the next is read, so a field missing from a
+/// later title fails after the earlier lines, as in Python.
+fn report_moved(
+    run: &mut Run,
+    nodoc: &[(&Json, String)],
+    stale: &[(&Json, Json, String)],
+) -> Result<(), Exc> {
     if !nodoc.is_empty() {
         run.print(
             "\nNO COMPILATION PUBLISHED for the version now in force. The text here is the last \
              one the Register holds, already marked version_is_current: false. Re-downloading \
              returns 404 until the Register publishes the compilation:",
         );
-        for (a, day) in &nodoc {
-            let line = [
-                text("  "),
-                padded(getitem(a, "register_id")?, 12),
-                text(" holds "),
-                str_points(getitem(a, "compilation_date")?),
-                text(&format!(", in force since {day}  ")),
-                name(a, 44)?,
-            ];
-            run.print_points(&line.concat())?;
+        for (a, day) in nodoc {
+            let held = str_points(getitem(a, "compilation_date")?);
+            let since = text(&format!(", in force since {day}  "));
+            run.print_points(&[lead(a)?, text("holds "), held, since, name(a, 44)?].concat())?;
         }
     }
     if !stale.is_empty() {
         run.print("\nSUPERSEDED, re-download these:");
-        for (a, number, day) in &stale {
+        for (a, number, day) in stale {
             let line = [
-                text("  "),
-                padded(getitem(a, "register_id")?, 12),
-                text(" comp "),
+                lead(a)?,
+                text("comp "),
                 str_points(getitem(a, "compilation_number")?),
                 text(" ("),
                 str_points(getitem(a, "compilation_date")?),
@@ -229,37 +272,28 @@ pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) ->
             run.print_points(&line.concat())?;
         }
     }
+    Ok(())
+}
+
+fn report_gone_and_failed(run: &mut Run, gone: &[&Json], errors: &[&Json]) -> Result<(), Exc> {
     if !gone.is_empty() {
         run.print(
             "\nNO LONGER IN FORCE (repealed, or sunset under Part 4 of the Legislation Act 2003). \
              Drop these:",
         );
-        for a in &gone {
+        for a in gone {
             let collection = get(a, "collection")?
                 .filter(|c| c.truthy())
                 .cloned()
                 .unwrap_or_else(|| Json::str("-"));
-            let line = [
-                text("  "),
-                padded(getitem(a, "register_id")?, 12),
-                text(" "),
-                padded(&collection, 22),
-                text(" "),
-                name(a, 50)?,
-            ];
+            let line = [lead(a)?, padded(&collection, 22), text(" "), name(a, 50)?];
             run.print_points(&line.concat())?;
         }
     }
     if !errors.is_empty() {
         run.print("\nLOOKUP FAILED:");
-        for a in &errors {
-            let line = [
-                text("  "),
-                padded(getitem(a, "register_id")?, 12),
-                text(" "),
-                name(a, 60)?,
-            ];
-            run.print_points(&line.concat())?;
+        for a in errors {
+            run.print_points(&[lead(a)?, name(a, 60)?].concat())?;
         }
     }
     Ok(())
