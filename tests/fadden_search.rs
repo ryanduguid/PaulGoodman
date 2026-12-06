@@ -3889,6 +3889,7 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
     const ORDERS: &str = "F2004B00108";
     const DET: &str = "F2099L00099";
     const GST_FREE: &str = "F2025L00029";
+    const NO1_DET: &str = "F2017L00001";
     let c = case();
     let mut titles = sample_titles();
     titles.insert(
@@ -4027,6 +4028,20 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
             )],
         ),
     );
+    titles.insert(
+        NO1_DET,
+        (
+            "Sample Incidental Determination 2017 (No. 1)",
+            vec![row(
+                NO1_DET,
+                1,
+                Some("1"),
+                "Incidental item.",
+                "1 Incidental",
+                None,
+            )],
+        ),
+    );
     write_corpus(&c.root, &titles, &[]);
     build(&c);
     let connection = search::open_index(&s(&c.out)).unwrap();
@@ -4044,6 +4059,7 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
     let orders_row = format!("{ORDERS}:0001:1");
     let det_row = format!("{DET}:0001:1");
     let gst_free_row = format!("{GST_FREE}:0001:1");
+    let no1_det_row = format!("{NO1_DET}:0001:1");
 
     let cases: &[(&str, &str)] = &[
         ("ITAA 1997 s 104-10", &itaa_row),
@@ -4103,6 +4119,18 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
         (
             "section 1 in Schedule 1 to the Sample Levy Determination 2099",
             &det_row,
+        ),
+        (
+            "Sample Incidental Determination 2017 (No. 1) s 1",
+            &no1_det_row,
+        ),
+        (
+            "Sample Incidental Determination 2017 (No. 1) (Cth) s 1",
+            &no1_det_row,
+        ),
+        (
+            "section 1 of the Sample Incidental Determination 2017 (No. 1) (Cth)",
+            &no1_det_row,
         ),
         (
             "Income Tax Assessment (1997 Act) Regulations 2021 s 1",
@@ -4241,6 +4269,22 @@ fn refs_refuses_invalid_ambiguous_container_range_and_missing_citations() {
         ("section 2-1 (Cth)", "not in the index"),
         (
             "section 2-1 of the Sample Levy Act 2099 (Cth) extra",
+            "not in the index",
+        ),
+        ("Sample Levy Act 2099 (NSW) s 2-1", "not in the index"),
+        ("Sample Levy Act 2099 (Tas) s 2-1", "not in the index"),
+        ("Sample Levy Act 2099 (No. 2) s 2-1", "not in the index"),
+        (
+            "d\u{0131}v 2 of the Sample Levy Act 2099",
+            "not in the index",
+        ),
+        ("Sample Levy Act 2099 subd\u{0131}v 2-A", "not in the index"),
+        (
+            "section 6.1 and section 2-1 of the Sample Levy Act 2099",
+            "not in the index",
+        ),
+        (
+            "Division 6.1 and section 2-1 of the Sample Levy Act 2099",
             "not in the index",
         ),
     ] {

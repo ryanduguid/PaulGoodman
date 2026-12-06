@@ -2428,19 +2428,18 @@ const SHORT_KEYWORDS: [(&str, &str); 8] = [
 
 const REFS_KW_BODY: &str = r"(?:(?P<long>(?:sub)?(?:section|paragraph|subparagraph|division)s?)\s+|(?P<short>ss|s|subs|subsec|para|subpara|div|subdiv)(?:\.\s*|\s+))(?=\d)";
 
-fn full_keyword(keyword: &str) -> &'static str {
+fn full_keyword(keyword: &str) -> Option<&'static str> {
     let lower = keyword.to_ascii_lowercase();
     SHORT_KEYWORDS
         .iter()
         .find(|(short, _)| *short == lower)
-        .expect("short keyword")
-        .1
+        .map(|(_, full)| *full)
 }
 
-fn matched_keyword<'a>(caps: &pyre::Caps<'a>) -> &'a str {
+fn matched_keyword<'a>(caps: &pyre::Caps<'a>) -> Option<&'a str> {
     match caps.name("long") {
-        Some(m) => m.as_str(),
-        None => full_keyword(caps.name("short").expect("keyword group").as_str()),
+        Some(m) => Some(m.as_str()),
+        None => caps.name("short").and_then(|m| full_keyword(m.as_str())),
     }
 }
 
@@ -2464,7 +2463,7 @@ fn canonical_citation(target: &str) -> Option<String> {
     if let Some(caps) =
         pyre::re(&format!("^{REFS_KW_BODY}(?P<rest>.*)$"), pyre::I).match_at(clean, 0)
     {
-        let kw = matched_keyword(&caps);
+        let kw = matched_keyword(&caps)?;
         let rest = caps.name("rest").expect("rest").as_str();
         return Some(format!("{kw} {rest}"));
     }
@@ -2474,7 +2473,7 @@ fn canonical_citation(target: &str) -> Option<String> {
     )
     .match_at(clean, 0)?;
     let mut act = caps.name("act").expect("act").as_str().to_string();
-    let kw = matched_keyword(&caps);
+    let kw = matched_keyword(&caps)?;
     let mut rest = caps.name("rest").expect("rest").as_str().to_string();
     let (schedule, suffix) = if let Some((s, extra)) = take_schedule(
         &mut rest,
@@ -2522,16 +2521,10 @@ fn resolve_candidate_title(
     if let Some(rid) = lookup_title(clean, names)? {
         return Ok(Some(rid));
     }
-    let mut base = clean.to_string();
-    let trailing = pyre::re(r"\s*\((?:[^()\n]|\([^()\n]*\))*\)\s*$", 0);
-    while let Some(m) = trailing.search(&base) {
-        base.truncate(m.get(0).expect("group 0").start());
-        base = base.trim_end().trim_end_matches('*').trim_end().to_string();
-    }
-    if base == clean {
+    let Some(base) = clean.strip_suffix("(Cth)") else {
         return Ok(None);
-    }
-    lookup_title(&base, names)
+    };
+    lookup_title(base.trim_end().trim_end_matches('*').trim_end(), names)
 }
 
 fn resolve_refs_title(
@@ -2585,9 +2578,12 @@ fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String
             "{target} names multiple provisions; name a single section"
         )));
     }
-    let Some((kind, key, act, _, end)) = found.into_iter().next() else {
+    let Some((kind, key, act, citation, end)) = found.into_iter().next() else {
         return Err(refused(format!("{target} is not in the index")));
     };
+    if !draft.starts_with(&citation) {
+        return Err(refused(format!("{target} is not in the index")));
+    }
     if pyre::re(&format!(r"\s+to\s+(?:(?i:{REFS_KW_BODY}))?(?:{LABEL})"), 0)
         .match_at(&draft, end)
         .is_some()
