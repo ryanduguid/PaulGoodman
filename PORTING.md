@@ -1,7 +1,7 @@
 # Rust port notes
 
 The `download`, `retry13` and `quick` stages now run in the Rust `fadden`
-binary. `python -m fadden <stage>` runs the binary for them through
+binary, as do `capture_register` and `export_live_evidence_bundles`. `python -m fadden <stage>` runs the binary for them through
 `RUST_STAGES` in `fadden/__main__.py`, with the same command lines, outputs,
 files and exit statuses.
 
@@ -50,6 +50,15 @@ the transfer limits, HTTPS-only redirects, rollback failures and a full 9-Act
   imports. `finalize` copies all 3 to a finished corpus's root so anyone
   holding the corpus can check it for staleness with Python's standard library
   alone, without this repository or a Rust build.
-- `capture_register.py` and `export_live_evidence_bundles.py`. The second uses
-  Windows file locking and transactions through `ctypes`, and both have their
-  own Windows live-evidence CI.
+- `capture_register.py` and `export_live_evidence_bundles.py`, until a live
+  publication run has used the binary. `python -m fadden` and the publication
+  workflow run `src/fadden/capture_register.rs` and `src/fadden/live_evidence.rs`
+  (the Windows transaction included, through `windows-sys`);
+  `tests/corpus/test_rust_parity.py` keeps the Python modules equal to the
+  binary until they are retired. The binary's live HTTPS path from the hosted
+  runner is not yet proven: every parity case runs the `fake-http` build against
+  scripted responses, so the first live publication run is the proof, and the
+  Python modules stay until that run succeeds. The parity evidence covers the
+  capture cases on Linux and Windows, and the export transaction's success cases
+  on Windows only (on Linux all 20 export cases are refusals); the publication
+  workflow runs on Windows.

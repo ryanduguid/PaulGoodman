@@ -13,9 +13,9 @@ use super::{
 use crate::argparse::Exit;
 
 /// The stages this binary runs; the others remain in the Python package.
-/// `capture_register` and `export_live_evidence_bundles` are here for
-/// verification only: `python -m fadden` still runs their Python stages,
-/// which the publication workflow uses.
+/// `python -m fadden` forwards each of these here (`RUST_STAGES`), and the
+/// publication workflow runs `capture_register` and
+/// `export_live_evidence_bundles` from a release build.
 pub const STAGES: [&str; 27] = [
     "as_at",
     "authorities",
