@@ -149,10 +149,12 @@ authenticated release and publisher-admission steps remain separately
 authorised.
 
 `python -m fadden capture_register` and `export_live_evidence_bundles` run the
-Python stages, and the publication workflow uses them. The `fadden` binary also
-carries both stages (`fadden capture_register`, `fadden
-export_live_evidence_bundles`) so the port can be checked against them; using
-the binary in the publication workflow needs its own authorised change.
+`fadden` binary (`src/fadden/capture_register.rs`, `src/fadden/live_evidence.rs`)
+with the same command lines, so build it first with `cargo build --locked
+--release`. The publication workflow builds that binary and runs both stages
+from it. `fadden/capture_register.py` and `fadden/export_live_evidence_bundles.py`
+remain until a live publication run has used the binary;
+`tests/corpus/test_rust_parity.py` keeps them byte for byte equal to it.
 
 ## Exporting publication evidence bundles
 

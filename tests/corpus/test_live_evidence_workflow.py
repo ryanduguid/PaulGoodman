@@ -717,19 +717,16 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
         active = self._active_run_lines(step)
         self.assertGreaterEqual(step.count("Join-Path $env:RUNNER_TEMP"), 2)
         self.assertEqual(
-            active.count(
-                "uv run --locked python -m fadden capture_register -- "
-                "fadden/manifest_md.json --out $captureDir"
-            ),
+            active.count("& $fadden capture_register fadden/manifest_md.json --out $captureDir"),
             1,
         )
         self.assertEqual(
             active.count(
-                "$summary = @(uv run --locked python -m fadden "
-                "export_live_evidence_bundles -- $captureDir --out $candidateDir)"
+                "$summary = @(& $fadden export_live_evidence_bundles $captureDir --out $candidateDir)"
             ),
             1,
         )
+        self.assertNotIn("python -m fadden", step)
         self.assertIn("$summary.Count -ne 2", step)
         self.assertIn("^(candidate_count|release_tag)=(.+)$", step)
         self.assertIn("^(0|[1-9][0-9]{0,3})$", step)
@@ -739,6 +736,38 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
         self.assertIn("candidate_count=$candidateCount", step)
         self.assertIn("release_tag=$releaseTag", step)
         self.assertGreaterEqual(step.count("$env:GITHUB_OUTPUT"), 4)
+
+    def test_the_release_binary_is_built_and_present_before_capture_and_any_publication(self) -> None:
+        workflow = self._workflow()
+        steps = self._steps()
+        build_index = steps.index(self._step_containing("- name: Build the fadden binary"))
+        export_index = steps.index(self._step_containing("id: export"))
+        self.assertEqual(export_index, build_index + 1)
+        self.assertEqual(
+            self._active_run_lines(steps[build_index]),
+            [
+                "$ErrorActionPreference = 'Stop'",
+                "rustup toolchain install",
+                "if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain installation failed.' }",
+                "cargo build --locked --release --bin fadden",
+                "if ($LASTEXITCODE -ne 0) { throw 'The fadden build failed.' }",
+            ],
+        )
+        active = self._active_run_lines(steps[export_index])
+        self.assertEqual(
+            active[3:6],
+            [
+                "$fadden = Join-Path $env:GITHUB_WORKSPACE 'target/release/fadden.exe'",
+                "if (-not (Test-Path -LiteralPath $fadden -PathType Leaf)) "
+                "{ throw 'The fadden binary is missing.' }",
+                "$env:FADDEN_MODULE_DIR = Join-Path $env:GITHUB_WORKSPACE 'fadden'",
+            ],
+        )
+        # A failed or missing build stops the job: no later step may run regardless.
+        self.assertNotIn("continue-on-error", workflow)
+        self.assertNotRegex(workflow, r"\b(?:always|failure|cancelled)\(\)")
+        for later in steps[export_index + 1 :]:
+            self.assertNotIn("cargo", later)
 
     def test_capture_start_time_is_read_without_datetime_coercion(self) -> None:
         """ConvertFrom-Json turns an ISO 8601 scalar into a culture-formatted DateTime.

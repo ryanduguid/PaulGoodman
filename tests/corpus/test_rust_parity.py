@@ -4,10 +4,10 @@
 """Live parity: the Python capture and export stages against the Rust binary.
 
 ``tests/fadden_golden.rs`` holds the binary to Python's output as it was when
-the binary was written. This runs today's Python stages and the binary side by
-side over the same golden case inputs and requires the same exit statuses, the
-same output and the same file bytes, so neither twin can drift before the
-publication workflow moves to the binary. ``FADDEN_PARITY_BIN`` names a build
+the binary was written. This runs today's Python stages, the binary and the
+binary through ``python -m fadden`` side by side over the same golden case
+inputs and requires the same exit statuses, the same output and the same file
+bytes, so neither twin can drift whilst both remain. ``FADDEN_PARITY_BIN`` names a build
 with the ``fake-http`` feature; without it the test is skipped, unless
 ``FADDEN_PARITY_REQUIRED`` is set (as CI does), when a missing binary fails.
 Each family reports how many of its cases ran, and all of them must.
@@ -113,11 +113,11 @@ def _environment(work: Path, case: dict) -> dict[str, str]:
     return env
 
 
-def run_case(family: str, case: dict, root: Path) -> tuple[list, dict, list, dict]:
-    """Run one case through Python and through the binary, in twin directories."""
+def run_case(family: str, case: dict, root: Path) -> list[tuple[list, dict]]:
+    """Run one case through Python, the binary and ``python -m fadden``, each in its own directory."""
     steps = case["input"].get("steps") or [case["input"]["argv"]]
     outcomes = []
-    for side in ("python", "rust"):
+    for side in ("python", "rust", "dispatcher"):
         work = root / side / "work"
         module = _prepare(work, case)
         env = _environment(work, case)
@@ -126,12 +126,18 @@ def run_case(family: str, case: dict, root: Path) -> tuple[list, dict, list, dic
             if side == "python":
                 env["PYTHONPATH"] = str(module.parent)
                 command = [sys.executable, str(RUNNER), family, *argv]
-            else:
+            elif side == "rust":
                 env["FADDEN_MODULE_DIR"] = str(module)
                 command = [str(Path(BINARY).resolve()), family, *argv]
+            else:
+                # The publication route: the dispatcher picks the binary from
+                # FADDEN_BIN and sets FADDEN_MODULE_DIR to the imported package.
+                env["PYTHONPATH"] = str(module.parent)
+                env["FADDEN_BIN"] = str(Path(BINARY).resolve())
+                command = [sys.executable, "-m", "fadden", family, "--", *argv]
             results += _run(command, work, env)
-        outcomes += [results, _tree(work)]
-    return outcomes[0], outcomes[1], outcomes[2], outcomes[3]
+        outcomes.append((results, _tree(work)))
+    return outcomes
 
 
 class RustParityTests(unittest.TestCase):
@@ -156,12 +162,13 @@ class RustParityTests(unittest.TestCase):
                     self.subTest(family=family, case=case["index"]),
                     tempfile.TemporaryDirectory() as temporary,
                 ):
-                    python_steps, python_tree, rust_steps, rust_tree = run_case(
+                    (python_steps, python_tree), *binary_routes = run_case(
                         family, case, Path(temporary)
                     )
                     ran += 1
-                    self.assertEqual(python_steps, rust_steps)
-                    self.assertEqual(python_tree, rust_tree)
+                    for route, (steps, tree) in zip(("binary", "dispatcher"), binary_routes):
+                        self.assertEqual(python_steps, steps, route)
+                        self.assertEqual(python_tree, tree, route)
             # CI greps this line, so a stage that ran no cases fails the job.
             sys.stderr.write(f"\nparity {family}: {ran} of {len(cases)} cases ran\n")
             self.assertEqual(ran, len(cases))

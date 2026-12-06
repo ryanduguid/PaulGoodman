@@ -1,5 +1,9 @@
 ## Capturing live Register evidence
 
+Both live-evidence stages run in the `fadden` binary; `python -m fadden` forwards
+them to it, so build it first with `cargo build --locked --release`. The
+publication workflow runs the same binary.
+
 The live capture command checks every title in a rich corpus manifest and
 retains the exact bounded Federal Register metadata response bytes behind its
 decision:

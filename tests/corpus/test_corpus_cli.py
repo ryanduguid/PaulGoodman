@@ -6,6 +6,7 @@ import argparse
 import contextlib
 import importlib.util
 import io
+import re
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -38,16 +39,50 @@ class FaddenCliTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 importlib.import_module(f"fadden.{stage}")
 
-    def test_stage_dispatch_forwards_remaining_arguments(self) -> None:
+    def test_live_evidence_stages_run_the_binary_and_never_fall_back_to_python(self) -> None:
+        import fadden.__main__ as dispatcher
+
         for stage in ("capture_register", "export_live_evidence_bundles"):
-            with self.subTest(stage=stage), mock.patch("importlib.import_module") as importer:
-                module = mock.Mock()
-                module.main.return_value = 0
-                importer.return_value = module
-                forwarded = ["a.json", "--out", "out"]
-                self.assertEqual(main([stage, "--", *forwarded]), 0)
-                importer.assert_called_once_with(f"fadden.{stage}")
-                module.main.assert_called_once_with(forwarded)
+            with self.subTest(stage=stage), \
+                    mock.patch("importlib.import_module") as importer, \
+                    mock.patch.object(dispatcher, "rust_binary", return_value="fadden-bin"), \
+                    mock.patch.object(dispatcher.subprocess, "run") as run:
+                run.return_value.returncode = 0
+                self.assertEqual(main([stage, "--", "a.json", "--out", "out"]), 0)
+                self.assertEqual(run.call_args.args[0], ["fadden-bin", stage, "a.json", "--out", "out"])
+                importer.assert_not_called()
+            # No binary: exit 1 with the build command, and the Python stage is not run.
+            with self.subTest(stage=stage, binary=None), \
+                    mock.patch("importlib.import_module") as importer, \
+                    mock.patch.object(dispatcher, "rust_binary", return_value=None), \
+                    mock.patch.object(dispatcher.subprocess, "run") as run, \
+                    mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                self.assertEqual(main([stage, "--", "a.json", "--out", "out"]), 1)
+                self.assertIn(f"the {stage} stage is the Rust fadden binary", stderr.getvalue())
+                importer.assert_not_called()
+                run.assert_not_called()
+
+    def test_the_dispatcher_sends_the_binary_exactly_the_stages_it_runs(self) -> None:
+        import fadden.__main__ as dispatcher
+
+        cli = (Path(dispatcher.__file__).resolve().parents[1] / "src" / "fadden" / "cli.rs").read_text(
+            encoding="utf-8"
+        )
+        roster = re.search(r"pub const STAGES: \[&str; \d+\] = \[(.*?)\];", cli, re.DOTALL)
+        assert roster is not None
+        self.assertEqual(dispatcher.RUST_STAGES, set(re.findall(r'"(\w+)"', roster[1])))
+
+    def test_an_unknown_stage_is_refused_before_anything_runs(self) -> None:
+        import fadden.__main__ as dispatcher
+
+        with mock.patch("importlib.import_module") as importer, \
+                mock.patch.object(dispatcher.subprocess, "run") as run, \
+                mock.patch("sys.stderr", new_callable=io.StringIO), \
+                self.assertRaises(SystemExit) as raised:
+            main(["capture_registers", "a.json"])
+        self.assertEqual(raised.exception.code, 2)
+        importer.assert_not_called()
+        run.assert_not_called()
 
     def test_rust_stages_run_the_fadden_binary_with_their_arguments(self) -> None:
         import fadden.__main__ as dispatcher
@@ -107,10 +142,13 @@ class FaddenCliTests(unittest.TestCase):
     def test_a_separator_left_by_argparse_is_stripped(self) -> None:
         # Whether argparse keeps "--" in a REMAINDER list depends on the
         # interpreter version, so the parsed result is fixed here.
+        import fadden.__main__ as dispatcher
+
         parsed = argparse.Namespace(stage="capture_register", stage_args=["--", "2026-08-22"])
-        with mock.patch.object(argparse.ArgumentParser, "parse_args", return_value=parsed):
-            stage_main = self._dispatch("capture_register")
-        stage_main.assert_called_once_with(["2026-08-22"])
+        with mock.patch.object(argparse.ArgumentParser, "parse_args", return_value=parsed), \
+                mock.patch.object(dispatcher, "run_rust_stage", return_value=0) as run:
+            self.assertEqual(main(["capture_register"]), 0)
+        run.assert_called_once_with("capture_register", ["2026-08-22"])
 
     def test_stage_roster_is_the_documented_pipeline(self) -> None:
         self.assertEqual(
