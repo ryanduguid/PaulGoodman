@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import argparse
-import importlib
 import os
 import shutil
 import subprocess
@@ -15,10 +14,6 @@ from pathlib import Path
 from typing import Sequence
 
 from fadden import STAGES
-
-# Stages the Rust `fadden` binary runs (Cargo.toml); the ported ones keep
-# their command lines. This dispatcher runs the binary for them.
-RUST_STAGES = frozenset({"as_at", "authorities", "compare_builds", "diff", "diff_title", "discover", "dist", "dist_verify", "download", "export_monitor_contract", "export_publication_bundles", "extract", "finalize", "pii_scan", "pii_scan2", "probe13", "quick", "rates", "retry13", "rulings", "rulings_targets", "search", "state", "versions", "witness"})
 
 
 def rust_binary() -> str | None:
@@ -71,21 +66,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     forwarded = list(args.stage_args)
     if forwarded and forwarded[0] == "--":
         forwarded = forwarded[1:]
-    if args.stage in RUST_STAGES:
-        return run_rust_stage(args.stage, forwarded)
-
-    module = importlib.import_module(f"fadden.{args.stage}")
-    func = getattr(module, "main")
-    saved = sys.argv
-    sys.argv = [args.stage, *forwarded]
-    try:
-        if args.stage in {"capture_register", "export_live_evidence_bundles"}:
-            result = func(forwarded)
-        else:
-            result = func()
-    finally:
-        sys.argv = saved
-    return int(result or 0)
+    return run_rust_stage(args.stage, forwarded)
 
 
 if __name__ == "__main__":

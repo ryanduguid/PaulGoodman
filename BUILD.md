@@ -75,9 +75,10 @@ queue input, not an authorised-text claim, legal conclusion or workflow change.
 
 ## Capturing live Register evidence
 
-`capture_register.py` observes every title in a rich corpus manifest directly
-against the Federal Register and preserves the exact bounded HTTP 200 response
-bytes used for each decision:
+The `capture_register` stage of the `fadden` binary, reached through
+`python -m fadden capture_register`, observes every title in a rich corpus
+manifest directly against the Federal Register and preserves the exact bounded
+HTTP 200 response bytes used for each decision:
 
 ```bash
 python -m fadden capture_register -- fadden/manifest_md.json --out build/register-capture-20260829
@@ -149,10 +150,18 @@ authenticated release and publisher-admission steps remain separately
 authorised.
 
 `python -m fadden capture_register` and `export_live_evidence_bundles` run the
-Python stages, and the publication workflow uses them. The `fadden` binary also
-carries both stages (`fadden capture_register`, `fadden
-export_live_evidence_bundles`) so the port can be checked against them; using
-the binary in the publication workflow needs its own authorised change.
+`fadden` binary (`src/fadden/capture_register.rs`, `src/fadden/live_evidence.rs`)
+with the same command lines, so build it first with `cargo build --locked
+--release`. The publication workflow builds that binary and runs both stages
+from it. `fadden/capture_register.py` and `fadden/export_live_evidence_bundles.py`
+remain until a live publication run has used the binary;
+`tests/corpus/test_rust_parity.py` keeps them byte for byte equal to it.
+The binary's live HTTPS path from the hosted runner is not yet proven: every
+parity case runs the `fake-http` build against scripted responses, so the
+first live publication run is the proof, and the Python modules stay until
+that run succeeds. The parity evidence covers the capture cases on Linux and
+Windows, and the export transaction's success cases on Windows only (on Linux
+all 20 export cases are refusals); the publication workflow runs on Windows.
 
 ## Exporting publication evidence bundles
 
@@ -1102,11 +1111,10 @@ From an empty checkout, run the stages in order. Stage names are unchanged;
 the dispatcher lives at `python -m fadden <stage>`. Intermediate JSON files
 are written beside the stage modules under `fadden/`.
 
-Every stage except `check_current`, `capture_register` and
-`export_live_evidence_bundles` is the Rust `fadden` binary, built
+Every stage is the Rust `fadden` binary, built
 with `cargo build --locked --release`; the dispatcher runs it with the same
 arguments and the binary keeps their command lines, messages and exit
-statuses. `FADDEN_BIN` names another build of it. An exception those Python
+statuses. `FADDEN_BIN` names another build of it. An exception the Python
 stages did not catch printed a traceback; the binary prints its last line.
 
 ```bash

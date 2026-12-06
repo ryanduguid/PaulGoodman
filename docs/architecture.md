@@ -26,8 +26,9 @@ real defect. The short version:
 - **Never filter images by byte size.** Doing so deleted a GST decision
   flowchart and a maintenance-income formula.
 - **The same-named helpers in the evidence stages are not duplicates.**
-  `capture_register.py`, `export_live_evidence_bundles.py` and the
-  publication and monitor exporters (now `src/fadden/publication_bundles.rs`
+  `capture_register.py`, `export_live_evidence_bundles.py` (now run by the
+  binary as `src/fadden/capture_register.rs` and `src/fadden/live_evidence.rs`)
+  and the publication and monitor exporters (now `src/fadden/publication_bundles.rs`
   and `src/fadden/monitor_contract.rs`) shared 14 private helper names when
   all 4 were Python, and every one of them had drifted. None of the pairs was
   byte-identical, so none belongs in a shared helper module. Some carry a

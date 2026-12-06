@@ -20,11 +20,16 @@
 //! the wording fixes the finalize and dist paragraphs list back to Python's
 //! text before hashing.
 //!
-//! `capture_register`, `rulings`, `probe13`, `discover`, `versions`,
-//! `retry13` and `download` fetch over HTTP, so their cases need the scripted responses of the `fake-http`
+//! `capture_register`, `check_current`, `rulings`, `probe13`, `discover`,
+//! `versions`, `retry13` and `download` fetch over HTTP, so their cases need the scripted responses of the `fake-http`
 //! feature: `cargo test --features fake-http --test fadden_golden`. That build
 //! leaves out the other cases, which the default run covers and which never
 //! reach the script. How hard can it be? (Top Gear)
+//!
+//! `check_current`: the cases were recorded from the Python stage at the
+//! revision that ported it, on Linux only; finalize still ships that module,
+//! and on Windows `tests/corpus/test_rust_parity.py` compares the binary with
+//! it case by case instead.
 //!
 //! `compare_builds`: the cases were re-recorded against a stricter
 //! `compare_builds.py` that refuses repeated JSON members, rows naming another
@@ -950,6 +955,13 @@ fn finalize_matches_python() {
 #[test]
 fn capture_register_matches_python() {
     family("capture_register");
+}
+
+// Recorded on Linux only (see the module comment).
+#[cfg(all(feature = "fake-http", not(windows)))]
+#[test]
+fn check_current_matches_python() {
+    family("check_current");
 }
 
 #[cfg(not(feature = "fake-http"))]

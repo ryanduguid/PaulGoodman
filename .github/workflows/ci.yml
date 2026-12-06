@@ -271,6 +271,17 @@ jobs:
       # The Python-parity fixtures and the download, retry13 and quick tests that
       # fetch need the scripted responses; the default run covers the rest.
       - run: cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
+      # Today's Python capture and export stages must still match the binary
+      # byte for byte; Windows runs the export transaction itself.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: cargo build --locked --features fake-http --bin fadden
+      # A missing binary fails here instead of skipping, and each stage must report
+      # that all of its (at least 1) cases ran with nothing skipped.
+      - name: check the Python capture and export stages against the binary
+        shell: bash
+        run: python tests/corpus/parity_gate.py target/debug/fadden
       # Linux always compiles the release profile so the Ubuntu test jobs reuse
       # its binaries; Windows compiles the release profile on main.
       - if: github.event_name != 'pull_request' || matrix.os == 'ubuntu-latest'

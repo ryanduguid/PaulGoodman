@@ -52,17 +52,31 @@ jobs:
           version: "0.13.5"
           enable-cache: false
 
+      # No build cache: this job tags and attests what the binary writes.
+      - name: Build the fadden binary
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # rust-toolchain.toml pins the channel.
+          rustup toolchain install
+          if ($LASTEXITCODE -ne 0) { throw 'Rust toolchain installation failed.' }
+          cargo build --locked --release --bin fadden
+          if ($LASTEXITCODE -ne 0) { throw 'The fadden build failed.' }
+
       - name: Capture and export live evidence
         id: export
         run: |
           $ErrorActionPreference = 'Stop'
           $captureDir = Join-Path $env:RUNNER_TEMP 'register-capture'
           $candidateDir = Join-Path $env:RUNNER_TEMP 'live-evidence'
+          $fadden = Join-Path $env:GITHUB_WORKSPACE 'target/release/fadden.exe'
+          if (-not (Test-Path -LiteralPath $fadden -PathType Leaf)) { throw 'The fadden binary is missing.' }
+          # As `python -m fadden` sets it for the same stages.
+          $env:FADDEN_MODULE_DIR = Join-Path $env:GITHUB_WORKSPACE 'fadden'
 
-          uv run --locked python -m fadden capture_register -- fadden/manifest_md.json --out $captureDir
+          & $fadden capture_register fadden/manifest_md.json --out $captureDir
           if ($LASTEXITCODE -ne 0) { throw 'Federal Register capture failed.' }
 
-          $summary = @(uv run --locked python -m fadden export_live_evidence_bundles -- $captureDir --out $candidateDir)
+          $summary = @(& $fadden export_live_evidence_bundles $captureDir --out $candidateDir)
           if ($LASTEXITCODE -ne 0) { throw 'Live evidence export failed.' }
           if ($summary.Count -ne 2) { throw 'Live evidence export returned an invalid summary.' }
 
