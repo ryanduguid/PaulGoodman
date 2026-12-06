@@ -542,6 +542,7 @@ python -m fadden search query search.sqlite 8-1 --title C2004A05138
 python -m fadden search define search.sqlite assessable income
 python -m fadden search define search.sqlite taxable supply --title C2004A00446 --follow
 python -m fadden search refs search.sqlite C2004A05138:0035:8-1
+python -m fadden search refs search.sqlite 'ITAA 1997 s 104-10'
 python -m fadden search refs search.sqlite C2004A00446:0025:9-5 --terms
 python -m fadden search cite-check search.sqlite draft.md --title C2004A05138
 python -m fadden search quote search.sqlite C2004A05138:0035:8-1 'You can deduct from your assessable income'
@@ -618,7 +619,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   means each title in scope was `captured`. The command exits
   1 if any title was refused, and refuses a date that is not `YYYY-MM-DD`. See
   [dates in search](docs/scope.md#dates-in-search).
-- `refs` lists the sections, Divisions and numbered Subdivisions a row cites,
+- `refs` takes a `row_id` or a citation naming its title (such as `ITAA 1997 s 104-10` or `section 104-10 of the ITAA 1997`) and lists the sections, Divisions and numbered Subdivisions the row cites,
   and the rows that cite its section, Division or Subdivision. A list such as
   `sections 8-1, 8-5 and 8-10` gives one reference per item and ends at an
   item numbered unlike the first, so `section 8-1 and 2 other provisions`

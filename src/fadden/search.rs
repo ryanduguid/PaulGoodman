@@ -2415,14 +2415,201 @@ fn sql_value(value: &Json) -> Sql {
     }
 }
 
-/// What `row_id` cites, and rows that cite its section, Division or Subdivision.
-pub fn refs(connection: &Connection, row_id: &str) -> Result<Json, Exc> {
+const SHORT_KEYWORDS: [(&str, &str); 8] = [
+    ("s", "section"),
+    ("ss", "sections"),
+    ("subs", "subsection"),
+    ("subsec", "subsection"),
+    ("para", "paragraph"),
+    ("subpara", "subparagraph"),
+    ("div", "division"),
+    ("subdiv", "subdivision"),
+];
+
+const REFS_KW_BODY: &str = r"(?:(?P<long>(?:sub)?(?:section|paragraph|subparagraph|division)s?)\s+|(?P<short>ss|s|subs|subsec|para|subpara|div|subdiv)(?:\.\s*|\s+))(?=\d)";
+
+fn full_keyword(keyword: &str) -> &'static str {
+    let lower = keyword.to_ascii_lowercase();
+    SHORT_KEYWORDS
+        .iter()
+        .find(|(short, _)| *short == lower)
+        .expect("short keyword")
+        .1
+}
+
+fn matched_keyword<'a>(caps: &pyre::Caps<'a>) -> &'a str {
+    match caps.name("long") {
+        Some(m) => m.as_str(),
+        None => full_keyword(caps.name("short").expect("keyword group").as_str()),
+    }
+}
+
+/// Normalise a single `refs` citation (`ITAA 1997 s 104-10`, `s 8-1 of the ...`,
+/// `section 8-1 of the ...`) to the provision-first form `citations` reads.
+fn canonical_citation(target: &str) -> Option<String> {
+    let clean = crate::py::split_whitespace(&normalise(target)).join(" ");
+    let clean = clean.strip_suffix('.').unwrap_or(&clean);
+    if clean.is_empty() {
+        return None;
+    }
+    if let Some(caps) =
+        pyre::re(&format!("^{REFS_KW_BODY}(?P<rest>.*)$"), pyre::I).match_at(clean, 0)
+    {
+        let kw = matched_keyword(&caps);
+        let rest = caps.name("rest").expect("rest").as_str();
+        return Some(format!("{kw} {rest}"));
+    }
+    let caps = pyre::re(
+        &format!(r"^(?P<act>.+?)(?:,\s*|\s+){REFS_KW_BODY}(?P<rest>.*)$"),
+        pyre::I,
+    )
+    .match_at(clean, 0)?;
+    let mut act = caps.name("act").expect("act").as_str().to_string();
+    let kw = matched_keyword(&caps);
+    let mut rest = caps.name("rest").expect("rest").as_str().to_string();
+    let schedule_tail = pyre::re(
+        r"(?:,\s*|\s+(?:in|of)\s+)((?-i:Schedule\s+\d+[A-Z]?))$",
+        pyre::I,
+    );
+    let act_schedule = pyre::re(
+        r"(?:,\s*|\s+(?:to|of|in)\s+|\s+)((?-i:Schedule\s+\d+[A-Z]?))$",
+        pyre::I,
+    );
+    let schedule = if let Some(found) = schedule_tail.search(&rest) {
+        let m = found.get(0).expect("group 0");
+        let name = found.get(1).expect("group 1").as_str().to_string();
+        rest.truncate(m.start());
+        Some(name)
+    } else if let Some(found) = act_schedule.search(&act) {
+        let m = found.get(0).expect("group 0");
+        let name = found.get(1).expect("group 1").as_str().to_string();
+        act.truncate(m.start());
+        Some(name)
+    } else {
+        None
+    };
+    Some(match schedule {
+        Some(s) => format!("{kw} {rest} in {s} to {act}"),
+        None => format!("{kw} {rest} of {act}"),
+    })
+}
+
+fn resolve_refs_title(
+    draft: &str,
+    end: usize,
+    act: Option<&str>,
+    names: &BTreeMap<String, String>,
+) -> Result<Option<String>, &'static str> {
+    let tail = draft[end..].trim();
+    if tail.is_empty()
+        || (act.is_some() && pyre::fullmatch(r"\((?:[^()\n]|\([^()\n]*\))*\)", 0, tail))
+    {
+        let breaks = Breaks::new(draft);
+        return match citation_target(draft, &breaks, end, act, None, names) {
+            (rid, None) => Ok(rid),
+            (_, Some(reason)) => Err(reason),
+        };
+    }
+    let candidate = match act {
+        Some(name) => format!("{name} {tail}"),
+        None => {
+            let lead = pyre::re(
+                r"^(?:of|in)\s+(?:Schedule\s+\d+[A-Z]?\s+(?:to|of)\s+)?(?:the\s+)?\*?",
+                0,
+            );
+            let Some(m) = lead.match_at(tail, 0) else {
+                return Ok(None);
+            };
+            tail[m.get(0).expect("group 0").end()..].to_string()
+        }
+    };
+    match names.get(&candidate) {
+        Some(rid) if rid == SHARED_NAME => Err("2 titles share this name"),
+        Some(rid) => Ok(Some(rid.clone())),
+        None => Ok(None),
+    }
+}
+
+fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String, Exc> {
+    let Some(draft) = canonical_citation(target) else {
+        return Err(refused(format!("{target} is not in the index")));
+    };
+    let found = citations(&draft);
+    if found.len() > 1 {
+        return Err(refused(format!(
+            "{target} names multiple provisions; name a single section"
+        )));
+    }
+    let Some((kind, key, act, _, end)) = found.into_iter().next() else {
+        return Err(refused(format!("{target} is not in the index")));
+    };
+    if pyre::re(&format!(r"\s+to\s+(?:{LABEL})"), 0)
+        .match_at(&draft, end)
+        .is_some()
+    {
+        return Err(refused(format!(
+            "{target} is a range of sections, not a single section"
+        )));
+    }
+    let names = title_names(connection)?;
+    let rid = match resolve_refs_title(&draft, end, act.as_deref(), &names) {
+        Ok(Some(rid)) => rid,
+        Ok(None) => return Err(refused(format!("{target} is not in the index"))),
+        Err(reason) => return Err(refused(format!("{target} is ambiguous: {reason}"))),
+    };
+    let (rows, _) = cited_rows(connection, &rid, &kind, &key)?;
+    if rows.is_empty() {
+        let mut message = format!("{target} is not in the index");
+        if kind == "section" {
+            let nearest = nearest_sections(connection, &rid, &key)?;
+            if !nearest.is_empty() {
+                let held: Vec<String> = nearest.iter().map(pyvalue::py_str).collect();
+                message.push_str(&format!(" (nearest held sections: {})", held.join(", ")));
+            }
+        }
+        return Err(refused(message));
+    }
+    if kind != "section" {
+        return Err(refused(format!(
+            "{target} names a {kind}, not a single section"
+        )));
+    }
+    if rows.len() > 1 {
+        let ids: Vec<String> = rows
+            .iter()
+            .map(|r| pyvalue::py_str(field(r, "row_id")))
+            .collect();
+        return Err(refused(format!(
+            "{target} is ambiguous: several rows share this number ({})",
+            ids.join(", ")
+        )));
+    }
+    Ok(pyvalue::py_str(field(&rows[0], "row_id")))
+}
+
+/// What `target` (an existing `row_id` or a citation) cites, and rows that cite
+/// its section, Division or Subdivision.
+pub fn refs(connection: &Connection, target: &str) -> Result<Json, Exc> {
     let row_sql = "SELECT r.*, t.register_page, t.source_url FROM rows r \
 JOIN titles t ON t.register_id = r.register_id WHERE r.row_id = ?";
-    let found = rows_of(connection, row_sql, &[Sql::Text(row_id.into())])?;
-    let Some(row) = found.into_iter().next() else {
-        return Err(refused(format!("{row_id} is not in the index")));
+    let (row_id, row) = match rows_of(connection, row_sql, &[Sql::Text(target.into())])?
+        .into_iter()
+        .next()
+    {
+        Some(row) => (target.to_string(), row),
+        None => {
+            let row_id = resolve_refs_citation(connection, target)?;
+            let row = rows_of(connection, row_sql, &[Sql::Text(row_id.clone())])?
+                .into_iter()
+                .next()
+                .expect("resolved row in index");
+            (row_id, row)
+        }
     };
+    refs_for_row(connection, &row_id, row)
+}
+
+fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json, Exc> {
     let mut outbound = Vec::new();
     let out_sql = "SELECT * FROM refs WHERE from_row_id = ? ORDER BY rowid";
     for reference in rows_of(connection, out_sql, &[Sql::Text(row_id.into())])? {
@@ -3112,7 +3299,11 @@ fn parser() -> Parser {
             Some("sections a row cites and rows citing it"),
             |p| {
                 p.arg(Action::positional("index"))
-                    .arg(Action::positional("row_id"))
+                    .arg(
+                        Action::positional("row_id")
+                            .metavar("TARGET")
+                            .help("row id or citation, such as 'ITAA 1997 s 104-10'"),
+                    )
                     .arg(
                         Action::flag("--terms")
                             .help("also list the asterisked defined terms the row uses"),
@@ -3875,9 +4066,10 @@ fn execute_refs(
     run: &mut Run,
 ) -> Result<i32, Exc> {
     let mut caps = Caps::of(args)?;
-    let row_id = args.str("row_id").unwrap_or_default();
-    let mut report = refs(connection, &row_id)?;
+    let target = args.str("row_id").unwrap_or_default();
+    let mut report = refs(connection, &target)?;
     if args.flag("terms") {
+        let row_id = pyvalue::py_str(report.at("row_id"));
         let (terms, unresolved) = defined_terms(connection, &row_id)?;
         report = with_field(report, "terms", Json::Array(terms));
         report = with_field(report, "unresolved_terms", Json::Int(unresolved.into()));

@@ -440,6 +440,22 @@ fn a_state_index_is_searched_only_when_its_source_is_named() {
     let (code, _, stderr) =
         search_cli(&["refs", &index, &format!("{REG}:0002:2"), "--source", "qld"]);
     assert_eq!(code, 0, "{stderr}");
+    let (code, cite_out, stderr) = search_cli(&[
+        "refs",
+        &index,
+        "Land Tax Regulation 2021 s 2",
+        "--source",
+        "qld",
+        "--json",
+    ]);
+    assert_eq!(code, 0, "{stderr}");
+    assert!(cite_out.contains(&format!("{REG}:0002:2")), "{cite_out}");
+    let (code, _, stderr) = search_cli(&["refs", &index, "Land Tax Regulation 2021 s 2"]);
+    assert_eq!(code, 1);
+    assert!(
+        stderr.contains("the index holds qld legislation, not commonwealth; pass --source qld"),
+        "{stderr}"
+    );
     let (code, _, stderr) = search_cli(&[
         "query",
         &index,
