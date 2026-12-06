@@ -2444,6 +2444,15 @@ fn matched_keyword<'a>(caps: &pyre::Caps<'a>) -> &'a str {
     }
 }
 
+fn take_schedule(text: &mut String, pattern: &str) -> Option<(String, Option<String>)> {
+    let found = pyre::re(pattern, pyre::I).search(text)?;
+    let m = found.get(0).expect("group 0");
+    let schedule = found.get(1).expect("group 1").as_str().to_string();
+    let suffix = found.get(2).map(|g| g.as_str().to_string());
+    text.truncate(m.start());
+    Some((schedule, suffix))
+}
+
 /// Normalise a single `refs` citation (`ITAA 1997 s 104-10`, `s 8-1 of the ...`,
 /// `section 8-1 of the ...`) to the provision-first form `citations` reads.
 fn canonical_citation(target: &str) -> Option<String> {
@@ -2467,31 +2476,62 @@ fn canonical_citation(target: &str) -> Option<String> {
     let mut act = caps.name("act").expect("act").as_str().to_string();
     let kw = matched_keyword(&caps);
     let mut rest = caps.name("rest").expect("rest").as_str().to_string();
-    let schedule_tail = pyre::re(
-        r"(?:,\s*|\s+(?:in|of)\s+)((?-i:Schedule\s+\d+[A-Z]?))$",
-        pyre::I,
-    );
-    let act_schedule = pyre::re(
-        r"(?:,\s*|\s+(?:to|of|in)\s+|\s+)((?-i:Schedule\s+\d+[A-Z]?))$",
-        pyre::I,
-    );
-    let schedule = if let Some(found) = schedule_tail.search(&rest) {
-        let m = found.get(0).expect("group 0");
-        let name = found.get(1).expect("group 1").as_str().to_string();
-        rest.truncate(m.start());
-        Some(name)
-    } else if let Some(found) = act_schedule.search(&act) {
-        let m = found.get(0).expect("group 0");
-        let name = found.get(1).expect("group 1").as_str().to_string();
-        act.truncate(m.start());
-        Some(name)
+    let (schedule, suffix) = if let Some((s, extra)) = take_schedule(
+        &mut rest,
+        r"(?:,\s*|\s+(?:in|of)\s+)((?-i:Schedule\s+\d+[A-Z]?))(?:\s+(\([^()\n]+\)))?$",
+    ) {
+        (Some(s), extra)
+    } else if let Some((s, extra)) = take_schedule(
+        &mut act,
+        r"(?:,\s*|\s+(?:to|of|in)\s+|\s+)((?-i:Schedule\s+\d+[A-Z]?))(?:\s+(\([^()\n]+\)))?$",
+    ) {
+        (Some(s), extra)
     } else {
-        None
+        (None, None)
     };
+    if let Some(paren) = suffix {
+        act.push(' ');
+        act.push_str(&paren);
+    }
     Some(match schedule {
         Some(s) => format!("{kw} {rest} in {s} to {act}"),
         None => format!("{kw} {rest} of {act}"),
     })
+}
+
+fn lookup_title(
+    written: &str,
+    names: &BTreeMap<String, String>,
+) -> Result<Option<String>, &'static str> {
+    let key = ABBREVIATIONS
+        .iter()
+        .find(|(abbreviation, _)| *abbreviation == written)
+        .map_or(written, |(_, full)| *full);
+    match names.get(key) {
+        Some(rid) if rid == SHARED_NAME => Err("2 titles share this name"),
+        Some(rid) => Ok(Some(rid.clone())),
+        None => Ok(None),
+    }
+}
+
+fn resolve_candidate_title(
+    candidate: &str,
+    names: &BTreeMap<String, String>,
+) -> Result<Option<String>, &'static str> {
+    let clean = candidate.trim().trim_matches('*').trim();
+    if let Some(rid) = lookup_title(clean, names)? {
+        return Ok(Some(rid));
+    }
+    let mut base = clean.to_string();
+    let trailing = pyre::re(r"\s*\((?:[^()\n]|\([^()\n]*\))*\)\s*$", 0);
+    while let Some(m) = trailing.search(&base) {
+        base.truncate(m.get(0).expect("group 0").start());
+        base = base.trim_end().trim_end_matches('*').trim_end().to_string();
+    }
+    if base == clean {
+        return Ok(None);
+    }
+    lookup_title(&base, names)
 }
 
 fn resolve_refs_title(
@@ -2500,34 +2540,29 @@ fn resolve_refs_title(
     act: Option<&str>,
     names: &BTreeMap<String, String>,
 ) -> Result<Option<String>, &'static str> {
-    let tail = draft[end..].trim();
-    if tail.is_empty()
-        || (act.is_some() && pyre::fullmatch(r"\((?:[^()\n]|\([^()\n]*\))*\)", 0, tail))
-    {
-        let breaks = Breaks::new(draft);
-        return match citation_target(draft, &breaks, end, act, None, names) {
-            (rid, None) => Ok(rid),
-            (_, Some(reason)) => Err(reason),
-        };
+    let raw_tail = &draft[end..];
+    let tail = raw_tail.trim();
+    if tail.is_empty() && act.is_none() {
+        return Err("no title is named");
     }
     let candidate = match act {
-        Some(name) => format!("{name} {tail}"),
+        Some(name) => format!("{name}{}", raw_tail.trim_end()),
         None => {
-            let lead = pyre::re(
-                r"^(?:of|in)\s+(?:Schedule\s+\d+[A-Z]?\s+(?:to|of)\s+)?(?:the\s+)?\*?",
-                0,
-            );
-            let Some(m) = lead.match_at(tail, 0) else {
+            let after_schedule = pyre::re(r"\s(?:of|in)\s+Schedule\s+\d+[A-Z]?$", 0)
+                .search(&draft[..end])
+                .is_some();
+            let lead = if after_schedule {
+                r"^(?:of|to)\s+(?:the\s+)?\*?"
+            } else {
+                r"^(?:of|in)\s+(?:the\s+)?\*?"
+            };
+            let Some(m) = pyre::re(lead, 0).match_at(tail, 0) else {
                 return Ok(None);
             };
             tail[m.get(0).expect("group 0").end()..].to_string()
         }
     };
-    match names.get(&candidate) {
-        Some(rid) if rid == SHARED_NAME => Err("2 titles share this name"),
-        Some(rid) => Ok(Some(rid.clone())),
-        None => Ok(None),
-    }
+    resolve_candidate_title(&candidate, names)
 }
 
 fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String, Exc> {
@@ -2535,7 +2570,17 @@ fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String
         return Err(refused(format!("{target} is not in the index")));
     };
     let found = citations(&draft);
-    if found.len() > 1 {
+    let multi_label = found.len() == 1
+        && (pyre::re(
+            &format!(r"^{KEYWORD}s?\s+{LABEL}{LIST_SEPARATOR}{LABEL}"),
+            0,
+        )
+        .match_at(&draft[..found[0].4], 0)
+        .is_some()
+            || pyre::re(&format!(r"(?:{LIST_SEPARATOR})(?i:{REFS_KW_BODY})"), 0)
+                .match_at(&draft, found[0].4)
+                .is_some());
+    if found.len() > 1 || multi_label {
         return Err(refused(format!(
             "{target} names multiple provisions; name a single section"
         )));
@@ -2543,7 +2588,7 @@ fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String
     let Some((kind, key, act, _, end)) = found.into_iter().next() else {
         return Err(refused(format!("{target} is not in the index")));
     };
-    if pyre::re(&format!(r"\s+to\s+(?:{LABEL})"), 0)
+    if pyre::re(&format!(r"\s+to\s+(?:(?i:{REFS_KW_BODY}))?(?:{LABEL})"), 0)
         .match_at(&draft, end)
         .is_some()
     {
@@ -2803,16 +2848,26 @@ fn given_title(connection: &Connection, title: Option<&str>) -> Result<Option<St
     Ok(Some(rid))
 }
 
+fn record_title_name(names: &mut BTreeMap<String, String>, name: String, rid: &str) {
+    names
+        .entry(name)
+        .and_modify(|slot: &mut String| *slot = SHARED_NAME.to_string())
+        .or_insert_with(|| rid.to_string());
+}
+
 /// Each title name and its register ID. Two titles sharing a name leave a citation of
 /// that name ambiguous, not absent, so the name maps to `SHARED_NAME`.
 fn title_names(connection: &Connection) -> Result<BTreeMap<String, String>, Exc> {
     let mut names = BTreeMap::new();
     for row in rows_of(connection, "SELECT name, register_id FROM titles", &[])? {
+        let name = field(&row, "name").as_str().unwrap_or_default().to_string();
         let rid = field(&row, "register_id").as_str().unwrap_or_default();
-        names
-            .entry(field(&row, "name").as_str().unwrap_or_default().to_string())
-            .and_modify(|slot: &mut String| *slot = SHARED_NAME.to_string())
-            .or_insert_with(|| rid.to_string());
+        let norm = normalise(&name);
+        let same = norm == name;
+        record_title_name(&mut names, name, rid);
+        if !same {
+            record_title_name(&mut names, norm, rid);
+        }
     }
     Ok(names)
 }

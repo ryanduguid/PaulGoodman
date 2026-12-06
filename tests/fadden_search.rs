@@ -3884,6 +3884,11 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
     const GST: &str = "C2004A00446";
     const COMMA_ACT: &str = "C1974A00001";
     const NO2_ACT: &str = "C2099A00003";
+    const REG1997: &str = "F2021L00206";
+    const AASB: &str = "F2021L00963";
+    const ORDERS: &str = "F2004B00108";
+    const DET: &str = "F2099L00099";
+    const GST_FREE: &str = "F2025L00029";
     let c = case();
     let mut titles = sample_titles();
     titles.insert(
@@ -3942,7 +3947,14 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
         COMMA_ACT,
         (
             "Income Tax (Dividends, Interest and Royalties Withholding Tax) Act 1974",
-            vec![row(COMMA_ACT, 1, Some("5"), "Rate is 10%.", "5 Rate", None)],
+            vec![row(
+                COMMA_ACT,
+                1,
+                Some("5"),
+                "Rate is 10%.",
+                "5 Rate",
+                Some("Schedule 1"),
+            )],
         ),
     );
     titles.insert(
@@ -3959,6 +3971,62 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
             )],
         ),
     );
+    titles.insert(
+        REG1997,
+        (
+            "Income Tax Assessment (1997 Act) Regulations 2021",
+            vec![row(
+                REG1997,
+                1,
+                Some("1"),
+                "Name of regulations.",
+                "1 Name",
+                None,
+            )],
+        ),
+    );
+    titles.insert(
+        AASB,
+        (
+            "Accounting Standard AASB 2021-5 Leases",
+            vec![row(AASB, 1, Some("1"), "Scope.", "1 Scope", None)],
+        ),
+    );
+    titles.insert(
+        ORDERS,
+        (
+            "Superannuation (Family Law \u{2014} Parliamentary Contributory Superannuation Act 1948) Orders 2004",
+            vec![row(ORDERS, 1, Some("1"), "Citation.", "1 Citation", None)],
+        ),
+    );
+    titles.insert(
+        DET,
+        (
+            "Sample Levy Determination 2099",
+            vec![row(
+                DET,
+                1,
+                Some("1"),
+                "Instrument rate.",
+                "1 Instrument",
+                Some("Schedule 1"),
+            )],
+        ),
+    );
+    titles.insert(
+        GST_FREE,
+        (
+            "A New Tax System (Goods and Services Tax) (GST\u{2011}free Food) Determination 2025",
+            vec![row(
+                GST_FREE,
+                1,
+                Some("1"),
+                "GST-free item.",
+                "1 Item",
+                None,
+            )],
+        ),
+    );
     write_corpus(&c.root, &titles, &[]);
     build(&c);
     let connection = search::open_index(&s(&c.out)).unwrap();
@@ -3971,6 +4039,11 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
     let rules_row = format!("{INSTRUMENT}:0001:1");
     let comma_row = format!("{COMMA_ACT}:0001:5");
     let no2_row = format!("{NO2_ACT}:0001:3");
+    let reg_row = format!("{REG1997}:0001:1");
+    let aasb_row = format!("{AASB}:0001:1");
+    let orders_row = format!("{ORDERS}:0001:1");
+    let det_row = format!("{DET}:0001:1");
+    let gst_free_row = format!("{GST_FREE}:0001:1");
 
     let cases: &[(&str, &str)] = &[
         ("ITAA 1997 s 104-10", &itaa_row),
@@ -4009,6 +4082,61 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
         ),
         ("Sample Levy Act (No. 2) 2099 s 3", &no2_row),
         ("section 3 of the Sample Levy Act (No. 2) 2099", &no2_row),
+        ("Sample Levy Act (No. 2) 2099 (Cth) s 3", &no2_row),
+        (
+            "Income Tax (Dividends, Interest and Royalties Withholding Tax) Act 1974 (Cth) s 5",
+            &comma_row,
+        ),
+        ("section 104-10 of the *ITAA 1997*", &itaa_row),
+        ("section 104-10 of the *ITAA 1997* (Cth)", &itaa_row),
+        ("TAA 1953 s 12-35 in Schedule 1 (Cth)", &taa_row),
+        ("TAA 1953 Schedule 1 (Cth) s 12-35", &taa_row),
+        ("s 12-35 in Schedule 1 of the TAA 1953", &taa_row),
+        (
+            "Income Tax (Dividends, Interest and Royalties Withholding Tax) Act 1974 Schedule 1 s 5",
+            &comma_row,
+        ),
+        (
+            "section 5 in Schedule 1 to the Income Tax (Dividends, Interest and Royalties Withholding Tax) Act 1974",
+            &comma_row,
+        ),
+        (
+            "section 1 in Schedule 1 to the Sample Levy Determination 2099",
+            &det_row,
+        ),
+        (
+            "Income Tax Assessment (1997 Act) Regulations 2021 s 1",
+            &reg_row,
+        ),
+        (
+            "section 1 of the Income Tax Assessment (1997 Act) Regulations 2021",
+            &reg_row,
+        ),
+        ("Accounting Standard AASB 2021-5 Leases s 1", &aasb_row),
+        (
+            "section 1 of the Accounting Standard AASB 2021-5 Leases",
+            &aasb_row,
+        ),
+        (
+            "Superannuation (Family Law \u{2014} Parliamentary Contributory Superannuation Act 1948) Orders 2004 s 1",
+            &orders_row,
+        ),
+        (
+            "section 1 of the Superannuation (Family Law \u{2014} Parliamentary Contributory Superannuation Act 1948) Orders 2004",
+            &orders_row,
+        ),
+        (
+            "A New Tax System (Goods and Services Tax) (GST\u{2011}free Food) Determination 2025 s 1",
+            &gst_free_row,
+        ),
+        (
+            "A New Tax System (Goods and Services Tax) (GST\u{2010}free Food) Determination 2025 s 1",
+            &gst_free_row,
+        ),
+        (
+            "section 1 of the A New Tax System (Goods and Services Tax) (GST\u{2011}free Food) Determination 2025",
+            &gst_free_row,
+        ),
     ];
 
     for (citation, row_id) in cases {
@@ -4016,6 +4144,15 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
         let got = value(&search::refs(&connection, citation).unwrap());
         assert_eq!(got, expected, "{citation}");
     }
+
+    // Held `ITAA 1997` must not resolve a longer unheld Amendment Act title.
+    let error = search::refs(&connection, "ITAA 1997 Amendment Act 2025 s 1")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("not in the index") && !error.contains("nearest held"),
+        "{error}"
+    );
 
     let dir = c.out.parent().unwrap();
     let (code, out, err) = cli(
@@ -4067,15 +4204,23 @@ fn refs_refuses_invalid_ambiguous_container_range_and_missing_citations() {
         ("Sample Levy Act 2099 Subdiv 2-A", "subdivision"),
         ("sections 2-1 to 3-1 of the Sample Levy Act 2099", "range"),
         ("Sample Levy Act 2099 s 2-1 to 3-1", "range"),
+        ("Sample Levy Act 2099 s 2-1 to s 3-1", "range"),
         (
             "sections 2-1 and 3-1 of the Sample Levy Act 2099",
             "multiple",
         ),
         ("Sample Levy Act 2099 ss 2-1 and 3-1", "multiple"),
+        ("sections 2-1 and 4 of the Sample Levy Act 2099", "multiple"),
+        ("Sample Levy Act 2099 ss 2-1 and 4", "multiple"),
+        ("sections 1 and 2-1 of the Sample Levy Act 2099", "multiple"),
+        ("Sample Levy Act 2099 s 2-1 and s 4", "multiple"),
         ("Sample Levy Act 2099 s 9", "nearest held sections: 4"),
         ("Missing Act 2099 s 9", "not in the index"),
         ("ITAA 1997 s 104-10", "not in the index"),
-        ("ITAA 1997 Amendment Act 2025 s 1", "not in the index"),
+        (
+            "Sample Levy Act 2099 Amendment Act 2025 s 1",
+            "not in the index",
+        ),
         ("Itaa 1997 s 104-10", "not in the index"),
         ("section 1 of the ITAA 1997 s 8-1", "not in the index"),
         ("Sample Levy Act 2099 s 2-1 extra", "not in the index"),
@@ -4095,15 +4240,21 @@ fn refs_refuses_invalid_ambiguous_container_range_and_missing_citations() {
         ),
         ("section 2-1 (Cth)", "not in the index"),
         (
-            "section 104-10 of the Sample Levy Act 2099 (Cth) extra",
+            "section 2-1 of the Sample Levy Act 2099 (Cth) extra",
             "not in the index",
         ),
     ] {
         let error = search::refs(&connection, input).unwrap_err().to_string();
         assert!(error.contains(fragment), "{input:?}: {error:?}");
+        if fragment == "not in the index" {
+            assert!(!error.contains("nearest held"), "{input:?}: {error:?}");
+        }
         let (code, out, err) = cli(&["refs", "index.sqlite", input], dir);
         assert_eq!((code, out.as_str()), (1, ""), "{input:?}");
         assert!(err.contains(fragment), "{input:?}: {err:?}");
+        if fragment == "not in the index" {
+            assert!(!err.contains("nearest held"), "{input:?}: {err:?}");
+        }
     }
 
     // Ambiguous section lists both matching row IDs.
