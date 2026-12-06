@@ -1,7 +1,7 @@
 # Copyright 2026 Ryan Duguid
 # SPDX-License-Identifier: Apache-2.0
 
-"""Live parity: the Python capture and export stages against the Rust binary.
+"""Live parity: the Python capture, export and staleness stages against the Rust binary.
 
 ``tests/fadden_golden.rs`` holds the binary to Python's output as it was when
 the binary was written. This runs today's Python stages, the binary and the
@@ -32,7 +32,7 @@ MODULE = REPO / "fadden"
 RUNNER = Path(__file__).resolve().with_name("parity_stage.py")
 BINARY = os.environ.get("FADDEN_PARITY_BIN")
 REQUIRED = bool(os.environ.get("FADDEN_PARITY_REQUIRED"))
-FAMILIES = ("capture_register", "export_live_evidence_bundles")
+FAMILIES = ("capture_register", "check_current", "export_live_evidence_bundles")
 # Generated staging, backup and temporary names differ run to run.
 MANAGED = re.compile(r"\.(stage|backup|live-evidence|register-capture)-[0-9a-f]{32}")
 TEMPORARY = re.compile(r"\.[0-9a-f]{32}\.tmp")

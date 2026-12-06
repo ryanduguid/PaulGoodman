@@ -71,6 +71,8 @@ class FaddenCliTests(unittest.TestCase):
         roster = re.search(r"pub const STAGES: \[&str; \d+\] = \[(.*?)\];", cli, re.DOTALL)
         self.assertIsNotNone(roster)
         self.assertEqual(dispatcher.RUST_STAGES, set(re.findall(r'"(\w+)"', roster[1])))
+        # Every documented stage runs in the binary; none falls back to Python.
+        self.assertEqual(dispatcher.RUST_STAGES, set(STAGES))
 
     def test_an_unknown_stage_is_refused_before_anything_runs(self) -> None:
         import fadden.__main__ as dispatcher
@@ -127,17 +129,6 @@ class FaddenCliTests(unittest.TestCase):
             ):
                 self.assertEqual(dispatcher.rust_binary(), "/usr/bin/fadden")
             which.assert_called_once_with("fadden")
-
-    def _dispatch(self, *argv: str) -> mock.Mock:
-        with mock.patch("importlib.import_module") as importer:
-            module = mock.Mock()
-            module.main.return_value = None
-            importer.return_value = module
-            self.assertEqual(main(list(argv)), 0)
-        return module.main
-
-    def test_a_stage_without_parameters_is_called_bare(self) -> None:
-        self._dispatch("check_current").assert_called_once_with()
 
     def test_a_separator_left_by_argparse_is_stripped(self) -> None:
         # Whether argparse keeps "--" in a REMAINDER list depends on the

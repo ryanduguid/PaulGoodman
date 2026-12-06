@@ -1,0 +1,1046 @@
+[
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "460b7bf29bd3349fd68f47b7ebb054d34224e81f2564b6cba7d8392405dfe3e7",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "0dcc79577c3a06b1a24f9256450eaac0c51b4732a272d15b13f63b2a7aaae5ff",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "9379b41b1b25e3256e33a2ad1068567623c4bc7f6b04caa876057c4ffe2bf2a0"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 5 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 2   superseded: 1   no compilation published: 1   no longer in force: 1   lookup failed: 0\n\nNO COMPILATION PUBLISHED for the version now in force. The text here is the last one the Register holds, already marked version_is_current: false. Re-downloading returns 404 until the Register publishes the compilation:\n  C2099A00003  holds 2099-01-01, in force since 2099-04-01  Synthetic Act 3\n\nSUPERSEDED, re-download these:\n  C2099A00002  comp 1 (2099-01-01) -> comp 2 (2099-03-01)  Synthetic Act 2\n\nNO LONGER IN FORCE (repealed, or sunset under Part 4 of the Legislation Act 2003). Drop these:\n  C2099A00004  Act                    Synthetic Act 4\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 0,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00002\",\n   \"name\": \"Synthetic Act 2\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00003\",\n   \"name\": \"Synthetic Act 3\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00004\",\n   \"name\": \"Synthetic Act 4\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00005\",\n   \"name\": \"Synthetic Act 5\",\n   \"collection\": \"Act\",\n   \"compilation_number\": 4,\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00002\\\", \\\"start\\\": \\\"2099-03-01T10:00:00+10:00\\\", \\\"compilationNumber\\\": \\\"2\\\", \\\"registerId\\\": \\\"C2099C00002\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00003\\\", \\\"start\\\": \\\"2099-04-01\\\", \\\"compilationNumber\\\": \\\"2\\\", \\\"registerId\\\": null, \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00004\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": null, \\\"registerId\\\": null, \\\"status\\\": \\\"Repealed\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00005\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"4\\\", \\\"registerId\\\": \\\"C2099C00005\\\", \\\"status\\\": null}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "d53b29acdf52ed0710b3a3acb11e8e347836515bcd1bcfb164c0820049816c8c",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "dd53a228b6e0ef09f16bc6af9a4d8024545904777ce6884d190fc7a899830b08",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "28a6a09a50b92535d1e56e6b736ff402b12a82bd539f65492e097a34f1ee3c26"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 3 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 0   superseded: 0   no compilation published: 0   no longer in force: 1   lookup failed: 2\n\nNO LONGER IN FORCE (repealed, or sunset under Part 4 of the Legislation Act 2003). Drop these:\n  C2099A00001  -                      Synthetic Act 1\n\nLOOKUP FAILED:\n  C2099A00002  Synthetic Act 2\n  C2099A00003  Synthetic Act 3\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 1,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": null,\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00002\",\n   \"name\": \"Synthetic Act 2\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00003\",\n   \"name\": \"Synthetic Act 3\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": []}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": []}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": []}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": []}\"}, {\"error\": \"URLError\"}, {\"error\": \"URLError\"}, {\"error\": \"URLError\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "1b5d428a1e849bd88bcee7e317ef2143f14a62a2bdca71b96643bda142ae4378",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "8e572524adad5636dfd30e8899b44374e46567d50a0b2b1d2ce44f6c0101913f",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "05c9d199d36dc7b4919d377338bf490bffaa88dd8f76927c64e022ad61e30c60"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 3 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 0   superseded: 0   no compilation published: 0   no longer in force: 0   lookup failed: 3\n\nLOOKUP FAILED:\n  C2099A00001  Synthetic Act 1\n  C2099A00002  Synthetic Act 2\n  C2099A00003  Synthetic Act 3\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 2,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00002\",\n   \"name\": \"Synthetic Act 2\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00003\",\n   \"name\": \"Synthetic Act 3\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"error\": \"URLError\"}, {\"status\": 500}, {\"status\": 200, \"body\": \"{\\\"error\\\": \\\"x\\\"}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00009\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00009\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"[1]\"}, {\"status\": 200, \"body\": \"not json\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": 3}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "662536927b659fc319eea9130e4246e88255238330a4a683bd294ca6bf66db20",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "b73d2a80f01ed0afc755cc3655e87b00f2d2f7330475cd3185cabf381ebbd2dd",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "eae46e2b725822819836b3f0106923b39444576cd5482c0761fed31b7d1772d0"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 4 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 0   superseded: 0   no compilation published: 0   no longer in force: 0   lookup failed: 4\n\nLOOKUP FAILED:\n  C2099A00001  Synthetic Act 1\n  C2099A00002  Synthetic Act 2\n  C2099A00003  Synthetic Act 3\n  C2099A00004  Synthetic Act 4\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 3,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00002\",\n   \"name\": \"Synthetic Act 2\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00003\",\n   \"name\": \"Synthetic Act 3\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00004\",\n   \"name\": \"Synthetic Act 4\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-02-30\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00002\\\", \\\"start\\\": \\\"2099-01-01T00:00:00+00:99\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00002\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00003\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00004\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"../x\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "e6ca0370b3195daa724ff0557ccb7709e1c713f3e1f181030c0eb68f55766794",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "32c2fbd51f65d780160d614343eff85c3398a22bc8abb156f5379612706f32f7",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "4ea226d258c8e22816e834fc88dbfa6b8289ff31a437c148c5264f9da4e2e322"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 1   superseded: 0   no compilation published: 0   no longer in force: 0   lookup failed: 0\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 4,
+  "input": {
+   "argv": [
+    "LegislativeInstrument",
+    "ignored"
+   ],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00002\",\n   \"name\": \"Synthetic Act 2\",\n   \"collection\": \"LegislativeInstrument\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00002\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00002\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "1b9e7b8664fb81dc98fec6d6f0bf21beae5f00070fc2bd800f2704a28e9a7d08",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      0,
+      "No titles in collection 'Nope'.\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 5,
+  "input": {
+   "argv": [
+    "Nope"
+   ],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "a59e190cc666a634d0192d4025c314c92916ed8f5d85ed8654943459ef9fb77b",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "1b9e7b8664fb81dc98fec6d6f0bf21beae5f00070fc2bd800f2704a28e9a7d08",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "b829f95f6683b9912248079be34f98726e16727ec2565e37c2aa2e887b5fba42"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 1   superseded: 0   no compilation published: 0   no longer in force: 0   lookup failed: 0\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 6,
+  "input": {
+   "argv": [
+    ""
+   ],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "a59e190cc666a634d0192d4025c314c92916ed8f5d85ed8654943459ef9fb77b",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "d5ad3db12361943f41940a34e0eb40d0050fe2c2bae65816e5851d3dbb7e11a0",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "5a98a88c4a9f6ce84f428e6201a424ad1bfc70581bf8a2d69d3919f68a473eb3"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 0   superseded: 1   no compilation published: 0   no longer in force: 0   lookup failed: 0\n\nSUPERSEDED, re-download these:\n  C2099A00001  comp 1 (2099-01-01) -> comp 3 (2099-01-01)  Synthetic Act 1\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 7,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [],\n \"acts\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"3\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "4d06534e18e9907316621c7f391bfc20253988798086ee7613cdff805d930d7a",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "73a40405b534f65fd610cbd6c37d27529e3617253657c9e464847a7040c72d68",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "5df58eb889ce89c544d983b751cdce6c46ed82d42af04dfdc02ff1c124c1b020"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 26 titles against the Register.  Roughly 1 minutes.\n\n  checked 25/26\n\nunchanged: 26   superseded: 0   no compilation published: 0   no longer in force: 0   lookup failed: 0\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 8,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00002\",\n   \"name\": \"Synthetic Act 2\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00003\",\n   \"name\": \"Synthetic Act 3\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00004\",\n   \"name\": \"Synthetic Act 4\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00005\",\n   \"name\": \"Synthetic Act 5\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00006\",\n   \"name\": \"Synthetic Act 6\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00007\",\n   \"name\": \"Synthetic Act 7\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00008\",\n   \"name\": \"Synthetic Act 8\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00009\",\n   \"name\": \"Synthetic Act 9\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00010\",\n   \"name\": \"Synthetic Act 10\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00011\",\n   \"name\": \"Synthetic Act 11\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00012\",\n   \"name\": \"Synthetic Act 12\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00013\",\n   \"name\": \"Synthetic Act 13\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00014\",\n   \"name\": \"Synthetic Act 14\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00015\",\n   \"name\": \"Synthetic Act 15\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00016\",\n   \"name\": \"Synthetic Act 16\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00017\",\n   \"name\": \"Synthetic Act 17\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00018\",\n   \"name\": \"Synthetic Act 18\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00019\",\n   \"name\": \"Synthetic Act 19\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00020\",\n   \"name\": \"Synthetic Act 20\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00021\",\n   \"name\": \"Synthetic Act 21\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00022\",\n   \"name\": \"Synthetic Act 22\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00023\",\n   \"name\": \"Synthetic Act 23\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00024\",\n   \"name\": \"Synthetic Act 24\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00025\",\n   \"name\": \"Synthetic Act 25\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00026\",\n   \"name\": \"Synthetic Act 26\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00002\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00002\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00003\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00003\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00004\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00004\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00005\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00005\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00006\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00006\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00007\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00007\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00008\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00008\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00009\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00009\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00010\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00010\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00011\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00011\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00012\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00012\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00013\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00013\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00014\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00014\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00015\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00015\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00016\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00016\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00017\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00017\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00018\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00018\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00019\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00019\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00020\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00020\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00021\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00021\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00022\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00022\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00023\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00023\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00024\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00024\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00025\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00025\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00026\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00026\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "b6678481476987b301d3fbced6a1125616052ab68d74ca9b5f6e657bf543d050",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "Built 2099-06-01. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n",
+      "ValueError: invalid Federal Register identifier\n"
+     ]
+    ]
+   }
+  },
+  "index": 9,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001' or isCurrent eq true\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "",
+      "FileNotFoundError: [Errno 2] No such file or directory: 'ROOT/proj/corpus/sources.json'\n"
+     ]
+    ]
+   }
+  },
+  "index": 10,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "a59e190cc666a634d0192d4025c314c92916ed8f5d85ed8654943459ef9fb77b",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/fadden/sources.json": "1b9e7b8664fb81dc98fec6d6f0bf21beae5f00070fc2bd800f2704a28e9a7d08",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "b829f95f6683b9912248079be34f98726e16727ec2565e37c2aa2e887b5fba42"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 1   superseded: 0   no compilation published: 0   no longer in force: 0   lookup failed: 0\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 11,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/fadden/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "021fb596db81e6d02bf3d2586ee3981fe519f275c0ac9ca76bbcf2ebb4097d96",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "",
+      "json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n"
+     ]
+    ]
+   }
+  },
+  "index": 12,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "",
+      "AttributeError: 'list' object has no attribute 'get'\n"
+     ]
+    ]
+   }
+  },
+  "index": 13,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "[]"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "ad6dc932be1ff79ec2374a5f3d4f686784fb6aef6e0894c638c44795bf961c96",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "",
+      "KeyError: 'retrieved'\n"
+     ]
+    ]
+   }
+  },
+  "index": 14,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "9e10c594934c98874ed376b9c749d6db9e610da5ea42b882ae05178a99a1dacc",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "",
+      "KeyError: 'acts'\n"
+     ]
+    ]
+   }
+  },
+  "index": 15,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"x\"\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "6905594eb9183dde13b58be38402c26d5434e2c668c2e6c8db5174ce7b31c75f",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "",
+      "TypeError: object of type 'int' has no len()\n"
+     ]
+    ]
+   }
+  },
+  "index": 16,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"x\",\n \"titles\": 5\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "f48e152f96942c595e0fae27a66e427487a6800e17e58f68b152f31a5445f98a",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "Built x. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n",
+      "TypeError: string indices must be integers, not 'str'\n"
+     ]
+    ]
+   }
+  },
+  "index": 17,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"x\",\n \"titles\": [\n  \"C2099A00001\"\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "94c11beb1adaa0eaaed40883e5a2c3eb5515ddcfcfe19894a530f67ce3354a7b",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "Built x. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n",
+      "TypeError: string indices must be integers, not 'str'\n"
+     ]
+    ]
+   }
+  },
+  "index": 18,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"x\",\n \"titles\": {\n  \"a\": 1\n }\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "ef3199a45f0e79a1337a35257cee6557258e6976e8f5f052bdc222f22a61d674",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "",
+      "AttributeError: 'str' object has no attribute 'get'\n"
+     ]
+    ]
+   }
+  },
+  "index": 19,
+  "input": {
+   "argv": [
+    "Act"
+   ],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"x\",\n \"titles\": [\n  \"a\"\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "a59e190cc666a634d0192d4025c314c92916ed8f5d85ed8654943459ef9fb77b",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "1022c8a3718e7b8035720f65caa08a456f63ab77caa79de015cb40aa855031e1",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "5b9e6884fda679dbccb0ff2c54e6adaf78592d1c964d7fe24322e7773a675c1a"
+    },
+    "steps": [
+     [
+      1,
+      "Built 2099-06-01. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 0   superseded: 1   no compilation published: 0   no longer in force: 0   lookup failed: 0\n\nSUPERSEDED, re-download these:\n",
+      "KeyError: 'name'\n"
+     ]
+    ]
+   }
+  },
+  "index": 20,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"2\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "316444877612dcf957b8210a34a4970906b4a72d9b26424fab44762e4a50e62b",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "5eae786c6b6c13c209c3cb2f3b007069644fd9731dfc9f2f653897761e097d04",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "030b9289d57a11989a8626559216260d96ef683e497af05860bf2d9c07c07e87"
+    },
+    "steps": [
+     [
+      0,
+      "Built 2099-06-01. Checking 3 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 0   superseded: 1   no compilation published: 0   no longer in force: 1   lookup failed: 1\n\nSUPERSEDED, re-download these:\n  C2099A00001  comp 1 (2099-01-01) -> comp 2 (2099-01-01)  ['a', 'b']\n\nNO LONGER IN FORCE (repealed, or sunset under Part 4 of the Legislation Act 2003). Drop these:\n  C2099A00003  -                      Synthetic Act 3\n\nLOOKUP FAILED:\n  C2099A00002  NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\n",
+      ""
+     ]
+    ]
+   }
+  },
+  "index": 21,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": [\n    \"a\",\n    \"b\"\n   ],\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00002\",\n   \"name\": \"NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  },\n  {\n   \"register_id\": \"C2099A00003\",\n   \"name\": \"Synthetic Act 3\",\n   \"collection\": \"\",\n   \"compilation_number\": \"1\",\n   \"compilation_date\": \"2099-01-01\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"2\\\", \\\"registerId\\\": \\\"C2099C00001\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}, {\"error\": \"URLError\"}, {\"error\": \"URLError\"}, {\"error\": \"URLError\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": []}\"}, {\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00003\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"1\\\", \\\"registerId\\\": \\\"C2099C00003\\\", \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "16dbc5710b3c9f9c4b4c474d976eb78a6898bc69079bc0d1acf0f47fe16e9f68",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c9725890d097e04728161c29f833d9c02807b5b1d1f340cced4457117a2c8503"
+    },
+    "steps": [
+     [
+      1,
+      "Built ['x']. Checking 2 titles against the Register.  Roughly 1 minutes.\n\n",
+      "TypeError: string indices must be integers, not 'str'\n"
+     ]
+    ]
+   }
+  },
+  "index": 22,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": [\n  \"x\"\n ],\n \"titles\": \"ab\"\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": []}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ },
+ {
+  "expected": {
+   "linux": {
+    "files": {
+     "http.log": "a59e190cc666a634d0192d4025c314c92916ed8f5d85ed8654943459ef9fb77b",
+     "proj": null,
+     "proj/VERSION": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "proj/corpus": null,
+     "proj/corpus/sources.json": "7baa66b6265923efa073f71713e55c38a1171302aebfa454fee921c23c0f6acb",
+     "proj/pyproject.toml": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+     "script.json": "c36b145af110cdbe4d5385d4740895c56fd7a0f85890f722c247278f2229cb4e"
+    },
+    "steps": [
+     [
+      1,
+      "Built 2099-06-01. Checking 1 titles against the Register.  Roughly 1 minutes.\n\n\nunchanged: 0   superseded: 0   no compilation published: 1   no longer in force: 0   lookup failed: 0\n\nNO COMPILATION PUBLISHED for the version now in force. The text here is the last one the Register holds, already marked version_is_current: false. Re-downloading returns 404 until the Register publishes the compilation:\n",
+      "KeyError: 'compilation_date'\n"
+     ]
+    ]
+   }
+  },
+  "index": 23,
+  "input": {
+   "argv": [],
+   "files": [
+    [
+     "proj/corpus/sources.json",
+     {
+      "t": "{\n \"retrieved\": \"2099-06-01\",\n \"titles\": [\n  {\n   \"register_id\": \"C2099A00001\",\n   \"name\": \"Synthetic Act 1\",\n   \"collection\": \"Act\",\n   \"compilation_number\": \"1\"\n  }\n ]\n}"
+     }
+    ],
+    [
+     "script.json",
+     {
+      "t": "{\"responses\": [{\"status\": 200, \"body\": \"{\\\"value\\\": [{\\\"titleId\\\": \\\"C2099A00001\\\", \\\"start\\\": \\\"2099-01-01T00:00:00Z\\\", \\\"compilationNumber\\\": \\\"2\\\", \\\"registerId\\\": null, \\\"status\\\": \\\"InForce\\\"}]}\"}]}"
+     }
+    ]
+   ],
+   "project": [
+    "pyproject.toml",
+    "VERSION"
+   ]
+  }
+ }
+]

@@ -1,7 +1,7 @@
 # Copyright 2026 Ryan Duguid
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run one live-evidence Python stage as the binary's fake-http build runs.
+"""Run one Python stage as the binary's fake-http build runs.
 
 ``python parity_stage.py <stage> <argv...>``. With ``FADDEN_FAKE_HTTP`` naming
 a script (the format ``src/fadden/http.rs`` documents), every Register request
@@ -36,7 +36,7 @@ class _Response:
     def __exit__(self, *_: object) -> None:
         return None
 
-    def read(self, limit: int) -> bytes:
+    def read(self, limit: int | None = None) -> bytes:
         if self._item.get("read_error"):
             raise http.client.IncompleteRead(b"")
         return self._item.get("body", "").encode("latin-1")[:limit]
@@ -55,7 +55,10 @@ class _Script:
             with open(self._log_path, "a", encoding="utf-8", newline="\n") as handle:
                 handle.write(line + "\n")
 
-    def open(self, request: urllib.request.Request, timeout: float) -> _Response:
+    # ``urlopen`` passes the data and timeout positionally; capture's opener by keyword.
+    def open(
+        self, request: urllib.request.Request, data: object = None, timeout: float | None = None
+    ) -> _Response:
         url = request.full_url
         self.log(f"GET {url}")
         item = next(self._responses, None)
@@ -73,7 +76,7 @@ class _Script:
 
 
 def main(stage: str, argv: list[str]) -> int:
-    from fadden import capture_register, export_live_evidence_bundles
+    from fadden import capture_register, check_current, export_live_evidence_bundles
 
     path = os.environ.get("FADDEN_FAKE_HTTP")
     if path:
@@ -84,6 +87,9 @@ def main(stage: str, argv: list[str]) -> int:
         capture_register._utc_now = lambda: script.now
     # As ``python -m fadden`` dispatches, so argparse names the stage.
     sys.argv = [stage, *argv]
+    if stage == "check_current":
+        # A script run: it reads sys.argv and returns None.
+        return check_current.main() or 0
     modules = {
         "capture_register": capture_register,
         "export_live_evidence_bundles": export_live_evidence_bundles,

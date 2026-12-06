@@ -1111,11 +1111,10 @@ From an empty checkout, run the stages in order. Stage names are unchanged;
 the dispatcher lives at `python -m fadden <stage>`. Intermediate JSON files
 are written beside the stage modules under `fadden/`.
 
-Every stage except `check_current`, `capture_register` and
-`export_live_evidence_bundles` is the Rust `fadden` binary, built
+Every stage is the Rust `fadden` binary, built
 with `cargo build --locked --release`; the dispatcher runs it with the same
 arguments and the binary keeps their command lines, messages and exit
-statuses. `FADDEN_BIN` names another build of it. An exception those Python
+statuses. `FADDEN_BIN` names another build of it. An exception the Python
 stages did not catch printed a traceback; the binary prints its last line.
 
 ```bash
