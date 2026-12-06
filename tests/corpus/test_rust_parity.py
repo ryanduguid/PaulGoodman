@@ -8,7 +8,11 @@ the binary was written. This runs today's Python stages and the binary side by
 side over the same golden case inputs and requires the same exit statuses, the
 same output and the same file bytes, so neither twin can drift before the
 publication workflow moves to the binary. ``FADDEN_PARITY_BIN`` names a build
-with the ``fake-http`` feature; without it the test is skipped.
+with the ``fake-http`` feature; without it the test is skipped, unless
+``FADDEN_PARITY_REQUIRED`` is set (as CI does), when a missing binary fails.
+Each family reports how many of its cases ran, and all of them must.
+The rust CI job runs it on Linux and Windows only (not macOS); the export
+cases succeed, rather than refuse, on Windows alone.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ REPO = Path(__file__).resolve().parents[2]
 MODULE = REPO / "fadden"
 RUNNER = Path(__file__).resolve().with_name("parity_stage.py")
 BINARY = os.environ.get("FADDEN_PARITY_BIN")
+REQUIRED = bool(os.environ.get("FADDEN_PARITY_REQUIRED"))
 FAMILIES = ("capture_register", "export_live_evidence_bundles")
 # Generated staging, backup and temporary names differ run to run.
 MANAGED = re.compile(r"\.(stage|backup|live-evidence|register-capture)-[0-9a-f]{32}")
@@ -129,13 +134,23 @@ def run_case(family: str, case: dict, root: Path) -> tuple[list, dict, list, dic
     return outcomes[0], outcomes[1], outcomes[2], outcomes[3]
 
 
-@unittest.skipUnless(BINARY, "FADDEN_PARITY_BIN names no fake-http build of the binary")
 class RustParityTests(unittest.TestCase):
+    def setUp(self) -> None:
+        if REQUIRED:
+            self.assertTrue(
+                BINARY and shutil.which(BINARY),
+                f"FADDEN_PARITY_BIN does not name a built binary: {BINARY!r}",
+            )
+        elif not BINARY:
+            self.skipTest("FADDEN_PARITY_BIN names no fake-http build of the binary")
+
     def test_python_and_rust_stages_agree_on_every_golden_case(self) -> None:
         for family in FAMILIES:
             cases = json.loads(
                 (REPO / "tests" / "golden" / f"{family}.cases.json").read_text(encoding="utf-8")
             )
+            self.assertTrue(cases, f"{family} has no golden cases")
+            ran = 0
             for case in cases:
                 with (
                     self.subTest(family=family, case=case["index"]),
@@ -144,8 +159,12 @@ class RustParityTests(unittest.TestCase):
                     python_steps, python_tree, rust_steps, rust_tree = run_case(
                         family, case, Path(temporary)
                     )
+                    ran += 1
                     self.assertEqual(python_steps, rust_steps)
                     self.assertEqual(python_tree, rust_tree)
+            # CI greps this line, so a stage that ran no cases fails the job.
+            sys.stderr.write(f"\nparity {family}: {ran} of {len(cases)} cases ran\n")
+            self.assertEqual(ran, len(cases))
 
 
 if __name__ == "__main__":
