@@ -54,6 +54,9 @@ libc = "0.2"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
 
 [dev-dependencies]
+# tests/manifest_md_schema.rs checks docs/manifest-md.schema.json; no remote
+# or file reference resolution.
+jsonschema = { version = "0.64.1", default-features = false }
 serde_json = { version = "1.0.145", features = ["preserve_order"] }
 tempfile = "3.27.0"
 
