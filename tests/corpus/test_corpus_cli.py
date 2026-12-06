@@ -69,7 +69,7 @@ class FaddenCliTests(unittest.TestCase):
             encoding="utf-8"
         )
         roster = re.search(r"pub const STAGES: \[&str; \d+\] = \[(.*?)\];", cli, re.DOTALL)
-        assert roster is not None
+        self.assertIsNotNone(roster)
         self.assertEqual(dispatcher.RUST_STAGES, set(re.findall(r'"(\w+)"', roster[1])))
 
     def test_an_unknown_stage_is_refused_before_anything_runs(self) -> None:

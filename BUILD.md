@@ -75,9 +75,10 @@ queue input, not an authorised-text claim, legal conclusion or workflow change.
 
 ## Capturing live Register evidence
 
-`capture_register.py` observes every title in a rich corpus manifest directly
-against the Federal Register and preserves the exact bounded HTTP 200 response
-bytes used for each decision:
+The `capture_register` stage of the `fadden` binary, reached through
+`python -m fadden capture_register`, observes every title in a rich corpus
+manifest directly against the Federal Register and preserves the exact bounded
+HTTP 200 response bytes used for each decision:
 
 ```bash
 python -m fadden capture_register -- fadden/manifest_md.json --out build/register-capture-20260829
@@ -155,6 +156,12 @@ with the same command lines, so build it first with `cargo build --locked
 from it. `fadden/capture_register.py` and `fadden/export_live_evidence_bundles.py`
 remain until a live publication run has used the binary;
 `tests/corpus/test_rust_parity.py` keeps them byte for byte equal to it.
+The binary's live HTTPS path from the hosted runner is not yet proven: every
+parity case runs the `fake-http` build against scripted responses, so the
+first live publication run is the proof, and the Python modules stay until
+that run succeeds. The parity evidence covers the capture cases on Linux and
+Windows, and the export transaction's success cases on Windows only (on Linux
+all 20 export cases are refusals); the publication workflow runs on Windows.
 
 ## Exporting publication evidence bundles
 

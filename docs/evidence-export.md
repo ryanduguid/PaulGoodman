@@ -3,6 +3,12 @@
 Both live-evidence stages run in the `fadden` binary; `python -m fadden` forwards
 them to it, so build it first with `cargo build --locked --release`. The
 publication workflow runs the same binary.
+The binary's live HTTPS path from the hosted runner is not yet proven: every
+parity case runs the `fake-http` build against scripted responses, so the
+first live publication run is the proof, and the Python modules stay until
+that run succeeds. The parity evidence covers the capture cases on Linux and
+Windows, and the export transaction's success cases on Windows only (on Linux
+all 20 export cases are refusals); the publication workflow runs on Windows.
 
 The live capture command checks every title in a rich corpus manifest and
 retains the exact bounded Federal Register metadata response bytes behind its

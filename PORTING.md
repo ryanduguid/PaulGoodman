@@ -55,4 +55,10 @@ the transfer limits, HTTPS-only redirects, rollback failures and a full 9-Act
   workflow run `src/fadden/capture_register.rs` and `src/fadden/live_evidence.rs`
   (the Windows transaction included, through `windows-sys`);
   `tests/corpus/test_rust_parity.py` keeps the Python modules equal to the
-  binary until they are retired.
+  binary until they are retired. The binary's live HTTPS path from the hosted
+  runner is not yet proven: every parity case runs the `fake-http` build against
+  scripted responses, so the first live publication run is the proof, and the
+  Python modules stay until that run succeeds. The parity evidence covers the
+  capture cases on Linux and Windows, and the export transaction's success cases
+  on Windows only (on Linux all 20 export cases are refusals); the publication
+  workflow runs on Windows.
