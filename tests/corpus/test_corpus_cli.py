@@ -44,22 +44,22 @@ class FaddenCliTests(unittest.TestCase):
 
         for stage in ("capture_register", "export_live_evidence_bundles"):
             with self.subTest(stage=stage), \
-                    mock.patch("importlib.import_module") as importer, \
+                    mock.patch(f"fadden.{stage}.main") as python_stage, \
                     mock.patch.object(dispatcher, "rust_binary", return_value="fadden-bin"), \
                     mock.patch.object(dispatcher.subprocess, "run") as run:
                 run.return_value.returncode = 0
                 self.assertEqual(main([stage, "--", "a.json", "--out", "out"]), 0)
                 self.assertEqual(run.call_args.args[0], ["fadden-bin", stage, "a.json", "--out", "out"])
-                importer.assert_not_called()
+                python_stage.assert_not_called()
             # No binary: exit 1 with the build command, and the Python stage is not run.
             with self.subTest(stage=stage, binary=None), \
-                    mock.patch("importlib.import_module") as importer, \
+                    mock.patch(f"fadden.{stage}.main") as python_stage, \
                     mock.patch.object(dispatcher, "rust_binary", return_value=None), \
                     mock.patch.object(dispatcher.subprocess, "run") as run, \
                     mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
                 self.assertEqual(main([stage, "--", "a.json", "--out", "out"]), 1)
                 self.assertIn(f"the {stage} stage is the Rust fadden binary", stderr.getvalue())
-                importer.assert_not_called()
+                python_stage.assert_not_called()
                 run.assert_not_called()
 
     def test_the_dispatcher_sends_the_binary_exactly_the_stages_it_runs(self) -> None:
@@ -75,13 +75,13 @@ class FaddenCliTests(unittest.TestCase):
     def test_an_unknown_stage_is_refused_before_anything_runs(self) -> None:
         import fadden.__main__ as dispatcher
 
-        with mock.patch("importlib.import_module") as importer, \
+        with mock.patch("fadden.capture_register.main") as python_stage, \
                 mock.patch.object(dispatcher.subprocess, "run") as run, \
                 mock.patch("sys.stderr", new_callable=io.StringIO), \
                 self.assertRaises(SystemExit) as raised:
             main(["capture_registers", "a.json"])
         self.assertEqual(raised.exception.code, 2)
-        importer.assert_not_called()
+        python_stage.assert_not_called()
         run.assert_not_called()
 
     def test_rust_stages_run_the_fadden_binary_with_their_arguments(self) -> None:

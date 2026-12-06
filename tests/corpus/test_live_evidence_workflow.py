@@ -726,7 +726,7 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
             ),
             1,
         )
-        self.assertNotIn("python -m fadden", step)
+        self.assertFalse([line for line in active if "python" in line or "uv run" in line])
         self.assertIn("$summary.Count -ne 2", step)
         self.assertIn("^(candidate_count|release_tag)=(.+)$", step)
         self.assertIn("^(0|[1-9][0-9]{0,3})$", step)
