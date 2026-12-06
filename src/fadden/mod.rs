@@ -11,6 +11,7 @@
 pub mod as_at;
 pub mod authorities;
 pub mod capture_register;
+pub mod check_current;
 pub mod cli;
 pub mod compare_builds;
 pub mod compilations;
@@ -257,9 +258,19 @@ pub struct Run {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     pub code: i32,
+    /// Set by the binary: `flush` then writes to the process's stdout.
+    pub live: bool,
 }
 
 impl Run {
+    /// `print(..., flush=True)`: in the binary, what the stage has printed
+    /// reaches stdout now rather than at exit; elsewhere it stays collected.
+    pub fn flush(&mut self) {
+        if self.live {
+            cli::write_stdout(&std::mem::take(&mut self.stdout));
+        }
+    }
+
     /// `print(text)` to stdout; a surrogate stdout cannot encode stops the run.
     pub fn print_points(&mut self, points: &[u32]) -> Result<(), Exc> {
         let bytes = crate::pyvalue::encode_print(points).map_err(Exc::UnicodeEncode)?;

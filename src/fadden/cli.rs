@@ -5,21 +5,22 @@
 use std::io::Write;
 
 use super::{
-    Run, as_at, authorities, capture_register, compare_builds, diff, discover, dist, dist_verify,
-    download, extract, finalize, live_evidence, monitor_contract, pii_scan, probe13,
+    Run, as_at, authorities, capture_register, check_current, compare_builds, diff, discover, dist,
+    dist_verify, download, extract, finalize, live_evidence, monitor_contract, pii_scan, probe13,
     publication_bundles, quick, rates, retry13, rulings, rulings_targets, search, state, versions,
     witness,
 };
 use crate::argparse::Exit;
 
-/// The stages this binary runs; the others remain in the Python package.
-/// `python -m fadden` forwards each of these here (`RUST_STAGES`), and the
+/// The stages this binary runs: every stage `python -m fadden` lists.
+/// `python -m fadden` forwards each of these here, and the
 /// publication workflow runs `capture_register` and
 /// `export_live_evidence_bundles` from a release build.
-pub const STAGES: [&str; 27] = [
+pub const STAGES: [&str; 28] = [
     "as_at",
     "authorities",
     "capture_register",
+    "check_current",
     "compare_builds",
     "diff",
     "diff_title",
@@ -46,7 +47,7 @@ pub const STAGES: [&str; 27] = [
     "witness",
 ];
 
-const USAGE: &str = "usage: fadden {as_at,authorities,capture_register,compare_builds,diff,diff_title,discover,dist,dist_verify,download,export_live_evidence_bundles,export_monitor_contract,export_publication_bundles,extract,finalize,pii_scan,pii_scan2,probe13,quick,rates,retry13,rulings,rulings_targets,search,state,versions,witness} [arguments ...]\n";
+const USAGE: &str = "usage: fadden {as_at,authorities,capture_register,check_current,compare_builds,diff,diff_title,discover,dist,dist_verify,download,export_live_evidence_bundles,export_monitor_contract,export_publication_bundles,extract,finalize,pii_scan,pii_scan2,probe13,quick,rates,retry13,rulings,rulings_targets,search,state,versions,witness} [arguments ...]\n";
 
 /// Text-mode output: newlines become the platform's line separator.
 #[cfg(windows)]
@@ -67,15 +68,25 @@ fn text_mode(bytes: &[u8]) -> Vec<u8> {
     bytes.to_vec()
 }
 
+/// Write what a stage printed to the process's stdout, in text mode, now.
+pub(super) fn write_stdout(bytes: &[u8]) {
+    let _ = std::io::stdout().write_all(&text_mode(bytes));
+    let _ = std::io::stdout().flush();
+}
+
 /// Run the command line; the result is the exit status.
 pub fn main(argv: &[String]) -> i32 {
-    let mut run = Run::default();
+    let mut run = Run {
+        live: true,
+        ..Run::default()
+    };
     let outcome = match argv.split_first() {
         Some((stage, rest)) if stage == "as_at" => as_at::main(rest, &mut run),
         Some((stage, rest)) if stage == "authorities" => authorities::main(rest, &mut run),
         Some((stage, rest)) if stage == "capture_register" => {
             capture_register::main(rest, &mut run)
         }
+        Some((stage, rest)) if stage == "check_current" => check_current::main(rest, &mut run),
         Some((stage, rest)) if stage == "compare_builds" => compare_builds::main(rest, &mut run),
         Some((stage, rest)) if stage == "diff" => diff::main(rest, &mut run),
         Some((stage, rest)) if stage == "diff_title" => diff::title_main(rest, &mut run),
@@ -129,8 +140,7 @@ pub fn main(argv: &[String]) -> i32 {
             2
         }
     };
-    let _ = std::io::stdout().write_all(&text_mode(&run.stdout));
-    let _ = std::io::stdout().flush();
+    write_stdout(&run.stdout);
     let _ = std::io::stderr().write_all(&text_mode(&run.stderr));
     code
 }

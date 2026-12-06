@@ -16,7 +16,7 @@ import re
 import subprocess
 import sys
 
-STAGES = ("capture_register", "export_live_evidence_bundles")
+STAGES = ("capture_register", "check_current", "export_live_evidence_bundles")
 
 
 def problems(output: str) -> list[str]:
