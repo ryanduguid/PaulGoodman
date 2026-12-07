@@ -226,6 +226,21 @@ fn refs_lists_the_rulings_that_cite_a_section_by_its_act() {
     );
     assert_eq!(code, 0, "{err}");
     let report: Value = serde_json::from_str(out.trim()).unwrap();
+    let (cite_code, cite_out, cite_err) = fadden(
+        &[
+            "search",
+            "refs",
+            "index.sqlite",
+            "Sample Levy Act 2099 s 2-1",
+            "--json",
+        ],
+        dir.path(),
+    );
+    assert_eq!(cite_code, 0, "{cite_err}");
+    assert_eq!(
+        serde_json::from_str::<Value>(cite_out.trim()).unwrap(),
+        report
+    );
     let cited: Vec<(&str, &str, &str, &str)> = report["cited_by_rulings"]
         .as_array()
         .unwrap()

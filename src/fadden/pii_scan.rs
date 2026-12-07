@@ -11,6 +11,8 @@
 //! number outside the titles the first scan flagged, and contact details
 //! anywhere, reported only as digests unless the hashed allowlist approves
 //! them. Both read the corpus beside the module and take no arguments.
+use std::collections::HashSet;
+
 use super::corpus_paths::{
     child, corpus_root, module_dir, register_id_str, require_builder_layout, script_dir,
     sections_files, write_text,
@@ -262,10 +264,14 @@ fn second_scan(run: &mut Run) -> Result<i32, Exc> {
     require_builder_layout(&directory)?;
     let scratch = module_dir();
     let flagged = load(&pypath::join(&scratch, "pii_flagged.json"))?;
-    let mut known: Vec<Key> = Vec::new();
+    let mut known: HashSet<String> = HashSet::new();
     for item in iterate(&flagged)? {
-        // Only asked `contains`, so a repeated id needs no set.
-        known.push(dict_key(getitem(&item, "register_id")?, "set element")?);
+        match getitem(&item, "register_id")? {
+            Json::Str(PyStr::Text(id)) => {
+                known.insert(id.clone());
+            }
+            other => drop(dict_key(other, "set element")?),
+        }
     }
     let approved =
         pii::load_contact_allowlist(&pypath::join(&scratch, "pii_contact_allowlist.json"))?;
@@ -277,7 +283,7 @@ fn second_scan(run: &mut Run) -> Result<i32, Exc> {
     for name in sections_files(&markdown_root)? {
         let rid = register_id_str(&name)?;
         let path = child(&markdown_root, &[&rid, "sections.jsonl"])?;
-        let is_known = known.contains(&Key::Str(pts(&rid)));
+        let is_known = known.contains(&rid);
         for_each_row(&path, |row| {
             let text = row_text(&row)?;
             let row_id = || row.get("row_id").cloned().unwrap_or(Json::Null);
