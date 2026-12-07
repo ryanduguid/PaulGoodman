@@ -102,9 +102,9 @@ fn corpus() -> (tempfile::TempDir, PathBuf) {
     (dir, root)
 }
 
-fn run(root: &Path, args: &[&str]) -> (i32, String, String) {
+fn stage(name: &str, root: &Path, args: &[&str]) -> (i32, String, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_fadden"))
-        .arg("diff")
+        .arg(name)
         .arg(root)
         .args(args)
         .output()
@@ -115,6 +115,10 @@ fn run(root: &Path, args: &[&str]) -> (i32, String, String) {
         text(&out.stdout),
         text(&out.stderr),
     )
+}
+
+fn run(root: &Path, args: &[&str]) -> (i32, String, String) {
+    stage("diff", root, args)
 }
 
 const HELD: &str = "from 2023-07-01 until 2025-03-28; from 2025-03-28 until 2026-07-01; \
@@ -529,18 +533,7 @@ fn a_corpus_without_dated_compilations_holds_only_the_current_one() {
 }
 
 fn run_title(root: &Path, args: &[&str]) -> (i32, String, String) {
-    let out = Command::new(env!("CARGO_BIN_EXE_fadden"))
-        .arg("diff_title")
-        .arg(root)
-        .args(args)
-        .output()
-        .unwrap();
-    let text = |x: &[u8]| String::from_utf8_lossy(x).replace("\r\n", "\n");
-    (
-        out.status.code().unwrap(),
-        text(&out.stdout),
-        text(&out.stderr),
-    )
+    stage("diff_title", root, args)
 }
 
 /// A root whose current compilation adds a section, with a container and one without a

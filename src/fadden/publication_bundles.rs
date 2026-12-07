@@ -14,7 +14,7 @@ use std::collections::BTreeSet;
 use super::capture_register::safe_output_leaf;
 use super::corpus_paths::{self, abspath, ordinary, same_location};
 use super::monitor_contract::{self, COLLECTIONS, CONTENT_KINDS, CONTENT_MEDIA_TYPES};
-use super::{Exc, Run};
+use super::{Exc, Run, pts};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyjson::{Json, PyStr};
 use crate::pyos::{self, OsError, Style};
@@ -30,10 +30,6 @@ pub fn bundle_error(message: impl Into<String>) -> Exc {
 }
 
 type P = Vec<u32>;
-
-fn pts(text: &str) -> P {
-    text.chars().map(u32::from).collect()
-}
 
 fn shown(points: &[u32]) -> String {
     pyvalue::points_lossy(points)
@@ -172,21 +168,7 @@ fn iso_date(value: Option<&Json>, field: &str) -> Result<P, Exc> {
         .iter()
         .map(|&cp| char::from_u32(cp).filter(char::is_ascii))
         .collect();
-    let valid = ascii.is_some_and(|s| {
-        let b = s.as_bytes();
-        b.len() == 10
-            && b[4] == b'-'
-            && b[7] == b'-'
-            && [0..4, 5..7, 8..10]
-                .iter()
-                .all(|r| b[r.clone()].iter().all(u8::is_ascii_digit))
-            && crate::py::Date::new(
-                s[0..4].parse().unwrap_or(0),
-                s[5..7].parse().unwrap_or(0),
-                s[8..10].parse().unwrap_or(0),
-            )
-            .is_ok()
-    });
+    let valid = ascii.is_some_and(|s| super::corpus_paths::iso_date(&s).is_ok());
     if !valid {
         return Err(bundle_error(format!(
             "{field} must be an ISO calendar date."
@@ -590,7 +572,11 @@ fn producer_version() -> Result<Json, Exc> {
     };
     let path = root.join("VERSION").display();
     match crate::pyio::read_text(&path) {
-        Ok(text) => return Ok(Json::Str(PyStr::from_code_points(trim(&text)))),
+        Ok(text) => {
+            return Ok(Json::Str(PyStr::from_code_points(pts(crate::py::strip(
+                &text,
+            )))));
+        }
         Err(crate::pyio::ReadError::Os(error)) if !error.not_found() => {
             return Err(Exc::Os(error));
         }
@@ -603,21 +589,6 @@ fn producer_version() -> Result<Json, Exc> {
     }
 }
 
-fn trim(text: &str) -> P {
-    let points = pts(text);
-    let is_space = |cp: &u32| char::from_u32(*cp).is_some_and(crate::py::is_space);
-    let start = points.iter().position(|cp| !is_space(cp));
-    let end = points.iter().rposition(|cp| !is_space(cp));
-    match (start, end) {
-        (Some(s), Some(e)) => points[s..=e].to_vec(),
-        _ => Vec::new(),
-    }
-}
-
-/// `importlib.metadata.version("tax-radar-au")` for a distribution beside the
-/// package: `None` when there is none (`PackageNotFoundError`), else the
-/// `Version` header of its metadata as `email` parses it, `null` when absent.
-/// A `.dist-info` precedes an `.egg-info`, each in directory-listing order.
 fn installed_version(site: &str) -> Result<Option<Json>, Exc> {
     let Ok(entries) = std::fs::read_dir(site) else {
         return Ok(None);
@@ -1038,7 +1009,7 @@ mod tests {
     fn helpers_cover_surrogates_metadata_headers_and_errors() {
         assert!(!safe_name(&[0xD800], 10, false, 0));
         assert!(!safe_name(&[], 10, false, 0));
-        assert!(trim(" \t\n ").is_empty());
+        assert!(crate::py::strip(" \t\n ").is_empty());
         let bad = Json::obj([("k", Json::Str(PyStr::Lone(vec![0xD800])))]);
         assert!(matches!(bundle_bytes(&bad), Err(Exc::UnicodeEncode(_))));
         let os = OsError::new(

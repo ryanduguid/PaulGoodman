@@ -778,14 +778,11 @@ impl Parser {
             return Ok(value);
         }
         if action.nargs == Nargs::OneOrMore {
-            let values = args
-                .iter()
-                .map(|a| Self::convert(action, a))
-                .collect::<Result<Vec<_>, _>>()?;
+            args.iter()
+                .try_for_each(|a| Self::convert(action, a).map(drop))?;
             for arg in args {
                 Self::check(action, arg)?;
             }
-            drop(values);
             return Ok(Value::List(args.to_vec()));
         }
         if action.nargs == Nargs::Parser {
@@ -996,7 +993,7 @@ impl Parser {
             )));
         }
         let (mut action, mut option_string, mut sep, mut explicit) = tuples[0].clone();
-        let mut action_tuples: Vec<(usize, Vec<String>, String)> = vec![];
+        let mut action_tuples: Vec<(usize, Vec<String>)> = vec![];
         let stop;
         loop {
             let Some(index) = action else {
@@ -1014,7 +1011,7 @@ impl Parser {
                             format!("ignored explicit argument {}", pytext::repr_os(&arg)),
                         )));
                     }
-                    action_tuples.push((index, vec![], option_string.clone()));
+                    action_tuples.push((index, vec![]));
                     let first: String = arg.chars().take(1).collect();
                     option_string = format!("-{first}");
                     let rest: String = arg.chars().skip(1).collect();
@@ -1040,7 +1037,7 @@ impl Parser {
                     }
                 } else if count == 1 {
                     stop = start + 1;
-                    action_tuples.push((index, vec![arg], option_string.clone()));
+                    action_tuples.push((index, vec![arg]));
                     break;
                 } else {
                     return Err(Fail::Arg(ArgError(
@@ -1052,15 +1049,11 @@ impl Parser {
                 let begin = start + 1;
                 let count = Self::match_argument(act, &pattern[begin..])?;
                 stop = begin + count;
-                action_tuples.push((
-                    index,
-                    arg_strings[begin..stop].to_vec(),
-                    option_string.clone(),
-                ));
+                action_tuples.push((index, arg_strings[begin..stop].to_vec()));
                 break;
             }
         }
-        for (index, args, _) in action_tuples {
+        for (index, args) in action_tuples {
             self.take(index, &args, ns, extras, seen)?;
         }
         Ok(stop)

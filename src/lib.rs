@@ -23,3 +23,13 @@ pub mod pyzlib;
 pub mod radar;
 mod termsize;
 mod textwrap;
+
+use sha2::{Digest, Sha256};
+
+/// `hashlib.sha256(bytes).hexdigest()`.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}

@@ -192,13 +192,6 @@ pub fn normpath(p: &str) -> String {
 impl PyPath {
     /// `Path(text)`.
     pub fn new(text: &str) -> Self {
-        if text.is_empty() {
-            return PyPath {
-                drv: String::new(),
-                root: String::new(),
-                tail: Vec::new(),
-            };
-        }
         #[cfg(windows)]
         let text = text.replace('/', "\\");
         #[cfg(not(windows))]

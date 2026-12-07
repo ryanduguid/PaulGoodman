@@ -197,6 +197,22 @@ pub fn connect_as(agent: &'static str) -> Box<dyn Http> {
 
 /// Direct access to `Net::download` for loopback integration tests.
 #[doc(hidden)]
+fn open_part(
+    part: &str,
+    append: bool,
+    map_err: fn(io::Error) -> Failure,
+) -> Result<std::fs::File, Failure> {
+    if append {
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(part)
+    } else {
+        std::fs::File::create(part)
+    }
+    .map_err(map_err)
+}
+
 pub fn net_download(
     url: &str,
     part: &str,
@@ -247,6 +263,34 @@ pub fn attempt(http: &mut dyn Http, number: u32) {
     if number > 1 {
         http.sleep(RETRY_DELAY);
     }
+}
+
+/// `url` within `TRIES` attempts and `limit` bytes; a rate limit, server
+/// fault or transport failure is retried, any other status is not.
+pub(crate) fn get_with_limit(
+    http: &mut dyn Http,
+    url: &str,
+    limit: usize,
+) -> Result<Result<Response, String>, Exc> {
+    let mut failure = "no attempt made".to_string();
+    let mut request = Request::default();
+    for number in 1..=TRIES {
+        attempt(http, number);
+        match http.get(url, Some(limit + 1), &mut request) {
+            Ok(response) => return Ok(Ok(response)),
+            Err(Failure::Status(code)) => {
+                failure = format!("HTTP {code}");
+                if code != 429 && code < 500 {
+                    break;
+                }
+            }
+            Err(Failure::Transport(name)) => failure = name,
+            Err(Failure::Uncaught { class, message }) => {
+                return Err(uncaught(class, message));
+            }
+        }
+    }
+    Ok(Err(failure))
 }
 
 /// `http_fetch.fetch_json(url)`: the decoded JSON object, or None after
@@ -987,12 +1031,9 @@ fn read_status<R: BufRead>(reader: &mut R) -> Result<(String, u16), Failure> {
     if line.is_empty() {
         return Err(transport("RemoteDisconnected"));
     }
-    let (version, status) = match split_ws(&line, 2).as_slice() {
-        [version, status, _] => (version.clone(), status.clone()),
-        _ => match split_ws(&line, 1).as_slice() {
-            [version, status] => (version.clone(), status.clone()),
-            _ => (String::new(), String::new()),
-        },
+    let (version, status) = match py::split_whitespace(&line).as_slice() {
+        [version, status, ..] => (version.clone(), status.clone()),
+        _ => (String::new(), String::new()),
     };
     if !version.starts_with("HTTP/") {
         return Err(transport("BadStatusLine"));
@@ -1412,33 +1453,6 @@ fn py_int(text: &str) -> Option<BigInt> {
     py::parse_int(py::strip(text), 10).ok()
 }
 
-/// `str.split(None, maxsplit)`.
-fn split_ws(s: &str, maxsplit: usize) -> Vec<String> {
-    let chars: Vec<char> = s.chars().collect();
-    let mut parts = Vec::new();
-    let mut i = 0;
-    while parts.len() < maxsplit {
-        while i < chars.len() && py::is_space(chars[i]) {
-            i += 1;
-        }
-        if i == chars.len() {
-            break;
-        }
-        let start = i;
-        while i < chars.len() && !py::is_space(chars[i]) {
-            i += 1;
-        }
-        parts.push(chars[start..i].iter().collect());
-    }
-    while i < chars.len() && py::is_space(chars[i]) {
-        i += 1;
-    }
-    if i < chars.len() {
-        parts.push(chars[i..].iter().collect());
-    }
-    parts
-}
-
 /// `urllib.request.unwrap(url)`: `<URL:...>` and surrounding whitespace off.
 fn unwrap(url: &str) -> &str {
     let mut url = py::strip(url);
@@ -1811,15 +1825,7 @@ impl Http for Net {
             std::fs::remove_file(part).map_err(os_error)?;
             return Err(Failure::Transport("RangeError".into()));
         }
-        let mut file = if append {
-            std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(part)
-        } else {
-            std::fs::File::create(part)
-        }
-        .map_err(os_error)?;
+        let mut file = open_part(part, append, os_error)?;
         let mut body = opened.body;
         let (exceeds_budget, transport_error) =
             body.stream_to(&mut file, max_bytes).map_err(os_error)?;
@@ -1889,7 +1895,7 @@ pub fn local_today() -> String {
 }
 
 #[cfg(test)]
-mod opener_tests;
+pub(super) mod opener_tests;
 
 #[cfg(test)]
 mod tests {
@@ -1948,8 +1954,6 @@ mod tests {
         assert_eq!(host_port("[::1]:8080", 80).unwrap(), ("::1".into(), 8080));
         assert_eq!(host_port("h:", 443).unwrap(), ("h".into(), 443));
         assert!(host_port("h:x", 80).is_err());
-        assert_eq!(split_ws("HTTP/1.1 200\r\n", 1), ["HTTP/1.1", "200\r\n"]);
-        assert_eq!(split_ws("  a b  c d ", 2), ["a", "b", "c d "]);
         assert_eq!(unquote("a%20%e9%C3%A9é%zz"), "a \u{fffd}éé%zz");
         assert_eq!(title("proxy-authorization"), "Proxy-Authorization");
     }
@@ -2081,15 +2085,7 @@ mod fake {
 
     /// Write a scripted body to `part`, appending for a resumed transfer.
     fn write_part(part: &str, body: &[u8], append: bool) -> Result<(), Failure> {
-        let mut file = if append {
-            std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(part)
-        } else {
-            std::fs::File::create(part)
-        }
-        .map_err(super::os_error)?;
+        let mut file = open_part(part, append, super::os_error)?;
         file.write_all(body).map_err(super::os_error)?;
         file.flush().map_err(super::os_error)
     }

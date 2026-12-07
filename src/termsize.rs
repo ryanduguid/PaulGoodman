@@ -29,7 +29,7 @@ pub fn py_int(text: &str) -> Option<i64> {
 
 /// The width of the terminal on stdout, as `os.get_terminal_size(1)` reports it.
 #[cfg(unix)]
-fn stdout_terminal() -> Option<(i64, i64)> {
+fn stdout_terminal() -> Option<i64> {
     let mut size = libc::winsize {
         ws_row: 0,
         ws_col: 0,
@@ -39,11 +39,11 @@ fn stdout_terminal() -> Option<(i64, i64)> {
     // SAFETY: TIOCGWINSZ writes one winsize into the struct passed by pointer.
     // nosemgrep: rust.lang.security.unsafe-usage.unsafe-usage
     let ok = unsafe { libc::ioctl(1, libc::TIOCGWINSZ, &mut size) } == 0;
-    ok.then(|| (i64::from(size.ws_col), i64::from(size.ws_row)))
+    ok.then(|| i64::from(size.ws_col))
 }
 
 #[cfg(windows)]
-fn stdout_terminal() -> Option<(i64, i64)> {
+fn stdout_terminal() -> Option<i64> {
     #[repr(C)]
     #[derive(Default)]
     struct Coord {
@@ -83,16 +83,11 @@ fn stdout_terminal() -> Option<(i64, i64)> {
         !handle.is_null() && GetConsoleScreenBufferInfo(handle, &mut info) != 0
     };
     let window = &info.window;
-    ok.then(|| {
-        (
-            i64::from(window.right) - i64::from(window.left) + 1,
-            i64::from(window.bottom) - i64::from(window.top) + 1,
-        )
-    })
+    ok.then(|| i64::from(window.right) - i64::from(window.left) + 1)
 }
 
 #[cfg(not(any(unix, windows)))]
-fn stdout_terminal() -> Option<(i64, i64)> {
+fn stdout_terminal() -> Option<i64> {
     None
 }
 
@@ -110,7 +105,7 @@ pub fn columns() -> i64 {
 }
 
 /// The rule `columns` applies to $COLUMNS, $LINES and the terminal query.
-fn pick_columns(columns: i64, lines: i64, terminal: impl FnOnce() -> Option<(i64, i64)>) -> i64 {
+fn pick_columns(columns: i64, lines: i64, terminal: impl FnOnce() -> Option<i64>) -> i64 {
     if columns > 0 && lines > 0 {
         return columns;
     }
@@ -118,10 +113,7 @@ fn pick_columns(columns: i64, lines: i64, terminal: impl FnOnce() -> Option<(i64
     if columns > 0 {
         return columns;
     }
-    terminal
-        .map(|(width, _)| width)
-        .filter(|&width| width > 0)
-        .unwrap_or(80)
+    terminal.filter(|&width| width > 0).unwrap_or(80)
 }
 
 #[cfg(test)]
@@ -131,9 +123,9 @@ mod tests {
     #[test]
     fn columns_fall_back_from_the_environment_to_the_terminal_then_80() {
         assert_eq!(pick_columns(90, 24, || None), 90);
-        assert_eq!(pick_columns(90, 0, || Some((100, 30))), 90);
-        assert_eq!(pick_columns(0, 24, || Some((100, 30))), 100);
-        assert_eq!(pick_columns(0, 0, || Some((0, 30))), 80);
+        assert_eq!(pick_columns(90, 0, || Some(100)), 90);
+        assert_eq!(pick_columns(0, 24, || Some(100)), 100);
+        assert_eq!(pick_columns(0, 0, || Some(0)), 80);
         assert_eq!(pick_columns(-1, 0, || None), 80);
     }
 

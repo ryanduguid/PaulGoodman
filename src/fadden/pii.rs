@@ -10,10 +10,9 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use regex::Regex;
-use sha2::{Digest, Sha256};
 use unicode_normalization::UnicodeNormalization;
 
-use super::Exc;
+use super::{Exc, sha256_hex};
 use crate::py;
 use crate::pyjson::{self, Json};
 use crate::pyre;
@@ -296,10 +295,7 @@ fn fingerprints_as_written(text: &str) -> Vec<(&'static str, String)> {
                 }
             }
             let normalised = contact_value(kind, value.as_str());
-            let digest: String = Sha256::digest(normalised.as_bytes())
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
+            let digest = sha256_hex(normalised.as_bytes());
             found.push((kind, digest));
         }
     }

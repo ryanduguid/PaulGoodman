@@ -19,11 +19,12 @@ use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
 use super::capture_register::{
-    self as capture, ROW_FIELDS, capture_message, odata_context, safe_output_leaf, sha256_id,
+    self as capture, ITEM_FIELDS, REQUEST_FIELDS, RESULT_FIELDS, ROW_FIELDS, TITLE_FIELDS,
+    capture_message, odata_context, safe_output_leaf, sha256_id,
 };
 use super::corpus_paths::{self, abspath};
 use super::iso::{self, Zone};
-use super::{Exc, Run};
+use super::{Exc, Run, pts};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyjson::{self, DecodeError, Json, PyStr};
 use crate::pyos::{self, OsError};
@@ -33,54 +34,6 @@ use crate::pyvalue::{self, py_eq};
 
 const MAX_RESPONSE_BYTES: usize = 256 * 1024;
 const MAX_BUNDLE_BYTES: usize = 1024 * 1024;
-const BASELINE_TITLE_FIELDS: [&str; 10] = [
-    "register_id",
-    "name",
-    "collection",
-    "compilation_number",
-    "compilation_date",
-    "version_is_current",
-    "current_version_start",
-    "retrieved",
-    "source_url",
-    "register_page",
-];
-const CAPTURE_RESULT_FIELDS: [&str; 6] = [
-    "register_id",
-    "collection",
-    "checked_at",
-    "state",
-    "error_category",
-    "requests",
-];
-const REQUEST_FIELDS: [&str; 10] = [
-    "role",
-    "url",
-    "checked_at",
-    "http_status",
-    "transport_error_category",
-    "attempt_count",
-    "response_headers",
-    "response_length",
-    "response_sha256",
-    "evidence_path",
-];
-const OBSERVATION_FIELDS: [&str; 14] = [
-    "register_id",
-    "collection",
-    "state",
-    "evidence_id",
-    "observed_compilation_number",
-    "observed_compilation_date",
-    "observed_register_document_id",
-    "current_version_start",
-    "evidence_url",
-    "checked_at",
-    "error_category",
-    "capture_result_sha256",
-    "primary_response_sha256",
-    "primary_response_media_type",
-];
 
 const CLASS: &str = "fadden.export_live_evidence_bundles.LiveEvidenceBundleError";
 
@@ -95,10 +48,6 @@ pub fn live_message(error: &Exc) -> Option<&str> {
 }
 
 type P = Vec<u32>;
-
-fn pts(text: &str) -> P {
-    text.chars().map(u32::from).collect()
-}
 
 fn get<'a>(value: &'a Json, key: &str) -> &'a Json {
     value.get(key).unwrap_or(&Json::Null)
@@ -1307,7 +1256,7 @@ fn set(value: &mut Json, key: &str, member: Json) {
 
 /// `_project_capture_result(value)`.
 fn project_capture_result(value: &Json) -> Result<Json, Exc> {
-    let mut result = project_members(value, &CAPTURE_RESULT_FIELDS, "capture result")?;
+    let mut result = project_members(value, &RESULT_FIELDS, "capture result")?;
     let Json::Array(requests) = get(&result, "requests") else {
         return Err(live_error("capture result requests must be an array."));
     };
@@ -1412,9 +1361,9 @@ fn candidate_bundle(
     run: &Run4,
     response: &[u8],
 ) -> Result<(String, Json), Exc> {
-    let baseline_title = project_members(title, &BASELINE_TITLE_FIELDS, "baseline title")?;
+    let baseline_title = project_members(title, &TITLE_FIELDS, "baseline title")?;
     let capture_result = project_capture_result(result)?;
-    let bundle_observation = project_members(observation, &OBSERVATION_FIELDS, "observation")?;
+    let bundle_observation = project_members(observation, &ITEM_FIELDS, "observation")?;
     let register = register_id(
         get(&baseline_title, "register_id"),
         "baseline title register_id",
@@ -1502,14 +1451,7 @@ fn candidate_bundle(
         document.to_lowercase()
     );
     let rights = rights(get(&bundle_observation, "checked_at"))?;
-    let object = |pairs: Vec<(&str, Json)>| {
-        Json::Object(
-            pairs
-                .into_iter()
-                .map(|(k, v)| (PyStr::Text(k.into()), v))
-                .collect(),
-        )
-    };
+    let object = pyjson::obj;
     let bundle = object(vec![
         ("schema_version", Json::str("evidence-bundle.v2")),
         (

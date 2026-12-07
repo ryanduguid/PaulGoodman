@@ -12,8 +12,11 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use tax_radar_au::fadden::{Exc, Run, finalize};
+
+#[path = "support/helpers.rs"]
+mod helpers;
+use helpers::sha256_hex;
 
 /// The staleness checker finalize copies to the corpus root.
 const SUPPORT: [&str; 3] = ["check_current.py", "corpus_paths.py", "http_fetch.py"];
@@ -55,13 +58,6 @@ const DATE: &str = "2026-08-04";
 /// A file as `read_text` gives it: universal newlines.
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap().replace("\r\n", "\n")
-}
-
-fn canonical_hash(text: &str) -> String {
-    Sha256::digest(text.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 /// The module directory and the corpus root the stage reads and writes.
@@ -208,7 +204,7 @@ fn the_phase_fixture_publishes_pythons_bytes() {
     outcome.unwrap();
     for (name, digest) in OUTPUT_HASHES {
         assert_eq!(
-            canonical_hash(&read(&tree.root.join(name))),
+            sha256_hex(read(&tree.root.join(name)).as_bytes()),
             digest,
             "{name}"
         );
@@ -226,13 +222,6 @@ fn the_phase_fixture_publishes_pythons_bytes() {
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .collect();
     assert_eq!(built, ["build-record.json"]);
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 fn digest_of(path: &Path) -> Value {

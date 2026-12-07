@@ -155,13 +155,7 @@ with the same command lines, so build it first with `cargo build --locked
 --release`. The publication workflow builds that binary and runs both stages
 from it. `fadden/capture_register.py` and `fadden/export_live_evidence_bundles.py`
 remain until a live publication run has used the binary;
-`tests/corpus/test_rust_parity.py` keeps them byte for byte equal to it.
-The binary's live HTTPS path from the hosted runner is not yet proven: every
-parity case runs the `fake-http` build against scripted responses, so the
-first live publication run is the proof, and the Python modules stay until
-that run succeeds. The parity evidence covers the capture cases on Linux and
-Windows, and the export transaction's success cases on Windows only (on Linux
-all 20 export cases are refusals); the publication workflow runs on Windows.
+`tests/corpus/test_rust_parity.py` keeps them byte for byte equal to it; see [PORTING.md](PORTING.md) for the hosted HTTPS and platform parity limits.
 
 ## Exporting publication evidence bundles
 
@@ -252,7 +246,7 @@ https://www.legislation.gov.au/robots.txt. The 944 principal titles take about
 records the same version, so re-runs cost only the new titles.
 
 `discover` waits 3 seconds after each keyword/collection query and 2 seconds
-between full pages. Its request count depends on the matching titles, plus 1
+between full pages, taking about 40 minutes in total. Its request count depends on the matching titles, plus 1
 request for the named titles in [scope](docs/scope.md).
 
 `versions` makes one diagnostic request, then resolves up to 8 principal

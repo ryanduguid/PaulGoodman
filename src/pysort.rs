@@ -91,20 +91,19 @@ fn sort_positions<E>(
     s.merge_force_collapse()
 }
 
-/// Where `key` goes in the sorted `v`, left of any equal item.
-fn gallop_left<E>(
-    lt: &mut impl FnMut(usize, usize) -> Result<bool, E>,
-    key: usize,
+/// Gallop and binary-search `v` around `hint` for the first element where `!before(item)`.
+fn gallop<E>(
     v: &[usize],
     hint: usize,
+    mut before: impl FnMut(usize) -> Result<bool, E>,
 ) -> Result<usize, E> {
     let n = v.len() as isize;
     let hint = hint as isize;
     let (mut lastofs, mut ofs): (isize, isize) = (0, 1);
-    if lt(v[hint as usize], key)? {
+    if before(v[hint as usize])? {
         let maxofs = n - hint;
         while ofs < maxofs {
-            if lt(v[(hint + ofs) as usize], key)? {
+            if before(v[(hint + ofs) as usize])? {
                 lastofs = ofs;
                 ofs = (ofs << 1) + 1;
             } else {
@@ -117,7 +116,7 @@ fn gallop_left<E>(
     } else {
         let maxofs = hint + 1;
         while ofs < maxofs {
-            if lt(v[(hint - ofs) as usize], key)? {
+            if before(v[(hint - ofs) as usize])? {
                 break;
             }
             lastofs = ofs;
@@ -131,13 +130,23 @@ fn gallop_left<E>(
     lastofs += 1;
     while lastofs < ofs {
         let m = lastofs + ((ofs - lastofs) >> 1);
-        if lt(v[m as usize], key)? {
+        if before(v[m as usize])? {
             lastofs = m + 1;
         } else {
             ofs = m;
         }
     }
     Ok(ofs as usize)
+}
+
+/// Where `key` goes in the sorted `v`, left of any equal item.
+fn gallop_left<E>(
+    lt: &mut impl FnMut(usize, usize) -> Result<bool, E>,
+    key: usize,
+    v: &[usize],
+    hint: usize,
+) -> Result<usize, E> {
+    gallop(v, hint, |item| lt(item, key))
 }
 
 /// Where `key` goes in the sorted `v`, right of any equal item.
@@ -147,46 +156,7 @@ fn gallop_right<E>(
     v: &[usize],
     hint: usize,
 ) -> Result<usize, E> {
-    let n = v.len() as isize;
-    let hint = hint as isize;
-    let (mut lastofs, mut ofs): (isize, isize) = (0, 1);
-    if lt(key, v[hint as usize])? {
-        let maxofs = hint + 1;
-        while ofs < maxofs {
-            if lt(key, v[(hint - ofs) as usize])? {
-                lastofs = ofs;
-                ofs = (ofs << 1) + 1;
-            } else {
-                break;
-            }
-        }
-        ofs = ofs.min(maxofs);
-        let k = lastofs;
-        lastofs = hint - ofs;
-        ofs = hint - k;
-    } else {
-        let maxofs = n - hint;
-        while ofs < maxofs {
-            if lt(key, v[(hint + ofs) as usize])? {
-                break;
-            }
-            lastofs = ofs;
-            ofs = (ofs << 1) + 1;
-        }
-        ofs = ofs.min(maxofs);
-        lastofs += hint;
-        ofs += hint;
-    }
-    lastofs += 1;
-    while lastofs < ofs {
-        let m = lastofs + ((ofs - lastofs) >> 1);
-        if lt(key, v[m as usize])? {
-            ofs = m;
-        } else {
-            lastofs = m + 1;
-        }
-    }
-    Ok(ofs as usize)
+    gallop(v, hint, |item| Ok(!lt(key, item)?))
 }
 
 impl<E, F: FnMut(usize, usize) -> Result<bool, E>> Sorter<'_, F> {

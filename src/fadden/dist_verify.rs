@@ -22,7 +22,7 @@ use super::corpus_paths::{
     require_builder_layout, script_dir_in,
 };
 use super::pii::{self, Approved};
-use super::{Exc, Run, get, getitem, iterate, json_error};
+use super::{Exc, Run, get, getitem, head_str as head_chars, iterate, json_error, pts};
 use crate::argparse::Exit;
 use crate::py;
 use crate::pyio::Lines;
@@ -56,10 +56,6 @@ thread_local! {
 #[doc(hidden)]
 pub fn set_privacy_hook(hook: impl FnMut(&str) -> Option<(bool, Vec<pii::Unapproved>)> + 'static) {
     PRIVACY_HOOK.with(|h| *h.borrow_mut() = Some(Box::new(hook)));
-}
-
-fn pts(text: &str) -> P {
-    text.chars().map(u32::from).collect()
 }
 
 /// `_entry_kind(entry, is_junction)`: what a top-level entry is, links not followed.
@@ -173,10 +169,6 @@ impl Tally {
     }
 }
 
-fn head_chars(text: &str, n: usize) -> String {
-    text.chars().take(n).collect()
-}
-
 /// `os.path.splitext(name)[1].lower()`.
 fn extension(name: &str) -> String {
     let Some(dot) = name.rfind('.') else {
@@ -193,7 +185,7 @@ fn read_text(path: &str) -> Result<String, Exc> {
 }
 
 /// `t.split()` word count over the text's code points.
-fn words(points: &[u32]) -> usize {
+pub(super) fn words(points: &[u32]) -> usize {
     points
         .split(|&cp| char::from_u32(cp).is_some_and(py::is_space))
         .filter(|w| !w.is_empty())
@@ -264,15 +256,9 @@ pub fn verify_distribution(
     };
     let listed: BTreeSet<String> = by_id.iter().map(|(k, _)| k.clone()).collect();
     let markdown_root = child(dist_root, &["markdown"])?;
-    let listing_error =
-        |e: std::io::Error| pyos::OsError::new(&e, Some(&markdown_root), pyos::Style::Native);
-    let mut names = Vec::new();
     // An error part-way through the listing stops the verifier, as Python's
     // scandir iteration raises; the entries already seen are not a complete tree.
-    for entry in pyos::scandir(&markdown_root).map_err(listing_error)? {
-        names.push(pyos::entry_name(&entry.map_err(listing_error)?)?);
-    }
-    names.sort();
+    let names = super::compilations::names(&markdown_root)?;
     let (mut present, mut stray) = (BTreeSet::new(), Vec::new());
     for name in names {
         let kind = entry_kind(&pypath::join(&markdown_root, &name));

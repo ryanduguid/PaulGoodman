@@ -14,7 +14,10 @@ use std::process::Command;
 use serde_json::{Value, json};
 use tax_radar_au::fadden::extract_doc::{self, Block};
 use tax_radar_au::fadden::{Exc, Run, epub, extract};
-use tax_radar_au::pyzlib::crc32;
+
+#[path = "support/zip.rs"]
+mod zip;
+use zip::zip_bytes as zip;
 
 const REGISTER_ID: &str = "F2025L00281";
 
@@ -40,50 +43,6 @@ const VOLUME_2: &str = "<html><body>\
 const LEADING: &str = "<table><thead><tr><th>Category</th><th>Rate</th></tr></thead>\
     <tbody><tr><td rowspan=\"2\">A</td><td>5%</td></tr>\
     <tr><td>10%</td></tr></tbody></table>";
-
-/// A ZIP archive of (name, method, stored bytes, uncompressed bytes) members,
-/// laid out as `zipfile` writes one.
-fn zip(members: &[(&str, u16, &[u8], &[u8])]) -> Vec<u8> {
-    let (mut out, mut central) = (Vec::new(), Vec::new());
-    for &(name, method, data, plain) in members {
-        let name = name.as_bytes();
-        let sizes = [crc32(plain, 0), data.len() as u32, plain.len() as u32];
-        let offset = out.len() as u32;
-        out.extend(b"PK\x03\x04");
-        for v in [20u16, 0, method, 0, 33] {
-            out.extend(v.to_le_bytes());
-        }
-        sizes.iter().for_each(|v| out.extend(v.to_le_bytes()));
-        for v in [name.len() as u16, 0] {
-            out.extend(v.to_le_bytes());
-        }
-        out.extend(name);
-        out.extend(data);
-        central.extend(b"PK\x01\x02");
-        for v in [20u16, 20, 0, method, 0, 33] {
-            central.extend(v.to_le_bytes());
-        }
-        sizes.iter().for_each(|v| central.extend(v.to_le_bytes()));
-        for v in [name.len() as u16, 0, 0, 0, 0] {
-            central.extend(v.to_le_bytes());
-        }
-        for v in [0u32, offset] {
-            central.extend(v.to_le_bytes());
-        }
-        central.extend(name);
-    }
-    let (start, size, count) = (out.len() as u32, central.len() as u32, members.len() as u16);
-    out.extend(central);
-    out.extend(b"PK\x05\x06");
-    for v in [0u16, 0, count, count] {
-        out.extend(v.to_le_bytes());
-    }
-    for v in [size, start] {
-        out.extend(v.to_le_bytes());
-    }
-    out.extend(0u16.to_le_bytes());
-    out
-}
 
 /// Stored members, as `ZipFile.writestr` writes them by default.
 fn stored(members: &[(String, String)]) -> Vec<u8> {

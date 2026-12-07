@@ -18,7 +18,7 @@ use super::corpus_paths::{
 };
 use super::epub;
 use super::extract_doc::{Block, epub_blocks, md_table};
-use super::{Exc, Run, get, getitem, head, iterate, json_error};
+use super::{Exc, Run, get, getitem, head, iterate, json_error, pts as points};
 use crate::argparse::Exit;
 use crate::py;
 use crate::pydatetime;
@@ -80,10 +80,6 @@ fn head_level(base: &str) -> Option<usize> {
 /// `(cls.split() or [""])[0]`.
 fn first_token(cls: &str) -> &str {
     py::split_whitespace(cls).first().copied().unwrap_or("")
-}
-
-fn points(text: &str) -> Vec<u32> {
-    text.chars().map(u32::from).collect()
 }
 
 /// `re.sub(r"\n{3,}", "\n\n", text)`.
@@ -1025,13 +1021,6 @@ pub fn section_ids(src: &str, rid: &str, name: &Json) -> Result<Vec<String>, Exc
         .collect())
 }
 
-/// `"%-<width>s" % text` over code points.
-fn left(text: &[u32], width: usize) -> Vec<u32> {
-    let mut out = text.to_vec();
-    out.resize(text.len().max(width), u32::from(' '));
-    out
-}
-
 /// A title's markdown and endnotes files, written before its rows are
 /// chosen; an exception here stops the stage. Returns the title's directory.
 fn write_markdown(
@@ -1126,46 +1115,41 @@ fn write_sections(
             let ordinal = i + 1;
             let row_id = format!("{rid}:{ordinal:04}:{}", s.section.as_deref().unwrap_or("-"));
             let text = py::strip(&s.text.join("\n")).to_string();
-            let value = Json::Object(
-                [
-                    ("register_id", Json::str(rid)),
-                    ("act", name.clone()),
-                    ("collection", field("collection")),
-                    ("compilation_number", field("compilationNumber")),
-                    ("compilation_date", field("versionStart")),
-                    (
-                        "version_is_current",
-                        entry
-                            .get("version_is_current")
-                            .cloned()
-                            .unwrap_or(Json::Bool(true)),
-                    ),
-                    ("superseded_from", field("current_version_start")),
-                    ("retrieved", Json::str(fetched)),
-                    ("row_id", Json::str(&row_id)),
-                    (
-                        "section",
-                        s.section.as_deref().map_or(Json::Null, Json::str),
-                    ),
-                    ("heading", s.heading.clone()),
-                    ("container", s.container.clone().unwrap_or(Json::Null)),
-                    ("kind", Json::str(s.kind)),
-                    ("granularity", Json::str(granularity)),
-                    ("text", Json::str(&text)),
-                    (
-                        "source_url",
-                        entry.get("sourceUrl").cloned().unwrap_or(Json::str("")),
-                    ),
-                    ("register_page", Json::str(&page)),
-                    ("licence", Json::str(LICENCE)),
-                    ("licence_url", Json::str(LICENCE_URL)),
-                    ("authorised", Json::Bool(false)),
-                    ("attribution", Json::str(&attr)),
-                ]
-                .into_iter()
-                .map(|(k, v)| (PyStr::Text(k.into()), v))
-                .collect(),
-            );
+            let value = Json::obj([
+                ("register_id", Json::str(rid)),
+                ("act", name.clone()),
+                ("collection", field("collection")),
+                ("compilation_number", field("compilationNumber")),
+                ("compilation_date", field("versionStart")),
+                (
+                    "version_is_current",
+                    entry
+                        .get("version_is_current")
+                        .cloned()
+                        .unwrap_or(Json::Bool(true)),
+                ),
+                ("superseded_from", field("current_version_start")),
+                ("retrieved", Json::str(fetched)),
+                ("row_id", Json::str(&row_id)),
+                (
+                    "section",
+                    s.section.as_deref().map_or(Json::Null, Json::str),
+                ),
+                ("heading", s.heading.clone()),
+                ("container", s.container.clone().unwrap_or(Json::Null)),
+                ("kind", Json::str(s.kind)),
+                ("granularity", Json::str(granularity)),
+                ("text", Json::str(&text)),
+                (
+                    "source_url",
+                    entry.get("sourceUrl").cloned().unwrap_or(Json::str("")),
+                ),
+                ("register_page", Json::str(&page)),
+                ("licence", Json::str(LICENCE)),
+                ("licence_url", Json::str(LICENCE_URL)),
+                ("authorised", Json::Bool(false)),
+                ("attribution", Json::str(&attr)),
+            ]);
             let mut line = pyvalue::dumps_line(&value, false);
             line.push(0x0a);
             line
@@ -1190,7 +1174,7 @@ pub fn run(scratch: &str, retrieved: Option<&str>, run: &mut Run) -> Result<(), 
     let md_root = child(&root, &["markdown"])?;
     pyos::makedirs(&PyPath::new(&md_root))?;
     let mut out_manifest = Vec::new();
-    let mut failures: Vec<(String, String)> = Vec::new();
+    let mut failures: Vec<String> = Vec::new();
 
     let mut titles = Vec::new();
     for m in iterate(&manifest)? {
@@ -1231,7 +1215,7 @@ pub fn run(scratch: &str, retrieved: Option<&str>, run: &mut Run) -> Result<(), 
                     return Err(error);
                 }
                 let id = a.get("id").cloned().unwrap_or(Json::str("?"));
-                failures.push((pyvalue::str_for_stderr(&id), error.to_string()));
+                failures.push(pyvalue::str_for_stderr(&id));
                 continue;
             }
         };
@@ -1302,8 +1286,7 @@ pub fn run(scratch: &str, retrieved: Option<&str>, run: &mut Run) -> Result<(), 
         set_field(&mut record, "endnotes", Json::Bool(!md.endnotes.is_empty()));
         out_manifest.push(record);
         let mut line = points(&format!(
-            "{i:3} {} sections={:<5} words={:<9} ",
-            pyvalue::points_lossy(&left(&points(&rid), 12)),
+            "{i:3} {rid:<12} sections={:<5} words={:<9} ",
             emitted.len(),
             words
         ));
@@ -1312,11 +1295,7 @@ pub fn run(scratch: &str, retrieved: Option<&str>, run: &mut Run) -> Result<(), 
     }
 
     if !failures.is_empty() {
-        let ids: Vec<&str> = failures
-            .iter()
-            .take(10)
-            .map(|(id, _)| id.as_str())
-            .collect();
+        let ids: Vec<&str> = failures.iter().take(10).map(String::as_str).collect();
         let more = if failures.len() <= 10 {
             String::new()
         } else {
@@ -1353,12 +1332,12 @@ fn find(haystack: &[u32], needle: &[u32]) -> Option<usize> {
 /// `record_failure(entry, exc)`: print it and keep it for the summary.
 fn record_failure(
     run: &mut Run,
-    failures: &mut Vec<(String, String)>,
+    failures: &mut Vec<String>,
     rid: &str,
     error: &Exc,
 ) -> Result<(), Exc> {
     run.print(&format!("  FAIL {rid} {error}"));
-    failures.push((rid.to_string(), error.to_string()));
+    failures.push(rid.to_string());
     Ok(())
 }
 

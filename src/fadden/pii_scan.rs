@@ -18,7 +18,7 @@ use super::corpus_paths::{
     sections_files, write_text,
 };
 use super::pii::{self, contact_fingerprints, private_person_registration_details};
-use super::{Exc, Run, get, getitem, head, iterate, json_error};
+use super::{Exc, Run, get, getitem, head, iterate, json_error, pts};
 use crate::argparse::Exit;
 use crate::py;
 use crate::pyio::{Digest, Lines};
@@ -35,10 +35,6 @@ const FLAGGED_DEPTH: usize = 992;
 type P = Vec<u32>;
 /// A contact match shown without its identifier: title, row id, digest prefix.
 type Example = (String, Json, String);
-
-fn pts(text: &str) -> P {
-    text.chars().map(u32::from).collect()
-}
 
 /// `"%-*s" % value` for code points.
 fn pad(mut points: P, width: usize) -> P {

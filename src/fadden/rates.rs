@@ -14,13 +14,13 @@
 //! surrogate a JSON escape left in a row reaches the output writer, which
 //! refuses it as strict UTF-8 does.
 use std::cmp::Ordering;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::corpus_paths::{
     child, corpus_root, markdown_text, refuse_unlisted_titles, register_id, register_id_str,
     require_builder_layout, script_dir, write_text_atomic,
 };
-use super::{Exc, Run, get, getitem, iterate, json_error};
+use super::{Exc, Run, get, getitem, iterate, json_error, pts};
 use crate::argparse::Exit;
 use crate::py;
 use crate::pyio::Lines;
@@ -126,10 +126,6 @@ const TOPICS: [(&str, &str); 19] = [
     ),
 ];
 
-fn pts(text: &str) -> P {
-    text.chars().map(u32::from).collect()
-}
-
 fn pstr(points: P) -> Json {
     Json::Str(PyStr::from_code_points(points))
 }
@@ -176,6 +172,17 @@ fn consume_digits(text: &[u32], mut index: usize, allow_commas: bool) -> usize {
     index
 }
 
+fn fraction_tail(text: &[u32], index: usize) -> usize {
+    if index < text.len() && text[index] == u32::from('.') {
+        let fraction_start = index + 1;
+        let fraction_end = consume_digits(text, fraction_start, false);
+        if fraction_end > fraction_start {
+            return fraction_end;
+        }
+    }
+    index
+}
+
 /// `money_values(text)`: well-formed dollar amounts.
 pub fn money_values(text: &[u32]) -> Vec<P> {
     let mut values = Vec::new();
@@ -195,13 +202,7 @@ pub fn money_values(text: &[u32]) -> Vec<P> {
         if index == number_start {
             continue;
         }
-        if index < text.len() && text[index] == u32::from('.') {
-            let fraction_start = index + 1;
-            let fraction_end = consume_digits(text, fraction_start, false);
-            if fraction_end > fraction_start {
-                index = fraction_end;
-            }
-        }
+        index = fraction_tail(text, index);
         values.push(text[start..index].to_vec());
     }
     values
@@ -217,14 +218,7 @@ pub fn percentage_matches(text: &[u32]) -> Vec<(P, usize, usize)> {
             continue;
         }
         let start = index;
-        let mut end = consume_digits(text, index, false);
-        if end < text.len() && text[end] == u32::from('.') {
-            let fraction_start = end + 1;
-            let fraction_end = consume_digits(text, fraction_start, false);
-            if fraction_end > fraction_start {
-                end = fraction_end;
-            }
-        }
+        let mut end = fraction_tail(text, consume_digits(text, index, false));
         if end < text.len() && is_space(text[end]) {
             end += 1;
         }
@@ -586,15 +580,7 @@ fn dict_repr(pairs: &[(&Json, usize)]) -> String {
 
 /// `f"{n:,}"`.
 pub fn thousands(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    super::finalize::grouped(&n.to_string())
 }
 
 fn md_json(value: &Json) -> P {
@@ -608,7 +594,7 @@ fn or<'a>(value: &'a Json, default: &'a Json) -> &'a Json {
 
 /// `stale_source_lines(records)`: the warning for rows from a stale compilation.
 fn stale_source_lines(records: &[Record]) -> Vec<P> {
-    let mut stale: Vec<(String, &Record)> = Vec::new();
+    let mut stale: BTreeMap<String, &Record> = BTreeMap::new();
     for r in records {
         if matches!(r.get("version_is_current"), Json::Bool(false)) {
             let rid = r
@@ -616,15 +602,12 @@ fn stale_source_lines(records: &[Record]) -> Vec<P> {
                 .as_str()
                 .unwrap_or("unknown")
                 .to_string();
-            if !stale.iter().any(|(k, _)| *k == rid) {
-                stale.push((rid, r));
-            }
+            stale.entry(rid).or_insert(r);
         }
     }
     if stale.is_empty() {
         return Vec::new();
     }
-    stale.sort_by(|a, b| a.0.cmp(&b.0));
     let mut lines = vec![
         pts(
             "> **Some entries come from a source that is already stale.** For the titles below \
@@ -783,10 +766,6 @@ fn read_title(
     Ok(())
 }
 
-fn line(text: &str) -> P {
-    pts(text)
-}
-
 fn markdown(
     records: &[Record],
     by_kind: &Counter,
@@ -803,13 +782,13 @@ fn markdown(
         })
         .collect();
     let mut md: Vec<P> = vec![
-        line("# Rates, thresholds and indexation"),
+        pts("# Rates, thresholds and indexation"),
         Vec::new(),
-        line("Derived from the Acts and instruments in this corpus. Every entry cites its"),
-        line("title, compilation and section. Check the provision before relying on a number:"),
-        line("this is a finding aid, not advice, and not the authorised text."),
+        pts("Derived from the Acts and instruments in this corpus. Every entry cites its"),
+        pts("title, compilation and section. Check the provision before relying on a number:"),
+        pts("this is a finding aid, not advice, and not the authorised text."),
         Vec::new(),
-        line(&format!(
+        pts(&format!(
             "{} entries across {} titles.",
             thousands(records.len()),
             thousands(distinct.len())
@@ -834,29 +813,25 @@ fn markdown(
         "| Kind | Count |",
         "|---|---|",
     ] {
-        md.push(line(text));
+        md.push(pts(text));
     }
     for (k, n) in by_kind.most_common() {
-        md.push(line(&format!(
+        md.push(pts(&format!(
             "| {} | {} |",
             k.as_str().unwrap_or_default(),
             thousands(n)
         )));
     }
-    md.extend([
-        Vec::new(),
-        line("| Collection | Count |"),
-        line("|---|---|"),
-    ]);
+    md.extend([Vec::new(), pts("| Collection | Count |"), pts("|---|---|")]);
     for (c, n) in by_coll.most_common() {
-        let mut row = line("| ");
+        let mut row = pts("| ");
         row.extend(md_json(c));
-        row.extend(line(&format!(" | {} |", thousands(n))));
+        row.extend(pts(&format!(" | {} |", thousands(n))));
         md.push(row);
     }
-    md.extend([Vec::new(), line("| Topic | Count |"), line("|---|---|")]);
+    md.extend([Vec::new(), pts("| Topic | Count |"), pts("|---|---|")]);
     for (t, n) in by_topic.most_common() {
-        md.push(line(&format!(
+        md.push(pts(&format!(
             "| {} | {} |",
             t.as_str().unwrap_or_default(),
             thousands(n)
@@ -867,25 +842,25 @@ fn markdown(
     let is_act = |r: &Record| pyvalue::py_eq(or(r.get("collection"), &act_default), &act_default);
     for (topic, _) in by_topic.most_common() {
         let topic = topic.as_str().unwrap_or_default();
-        md.extend([Vec::new(), line(&format!("## {topic}")), Vec::new()]);
+        md.extend([Vec::new(), pts(&format!("## {topic}")), Vec::new()]);
         let rs: Vec<&Record> = records.iter().filter(|r| r.topic == topic).collect();
         let tables: Vec<&&Record> = rs.iter().filter(|r| r.kind == "table").collect();
         if !tables.is_empty() {
-            md.push(line("### Rate tables"));
+            md.push(pts("### Rate tables"));
             md.push(Vec::new());
             for r in tables.iter().take(40) {
-                let mut row = line("**");
+                let mut row = pts("**");
                 row.extend(md_json(r.get("act")));
-                row.extend(line("**"));
+                row.extend(pts("**"));
                 if !is_act(r) {
-                    row.extend(line(" _(instrument)_"));
+                    row.extend(pts(" _(instrument)_"));
                 }
                 row.push(u32::from(' '));
                 if r.get("section").truthy() {
-                    row.extend(line("s "));
+                    row.extend(pts("s "));
                     row.extend(md_json(r.get("section")));
                 }
-                row.extend(line(": "));
+                row.extend(pts(": "));
                 row.extend(md_json(or(r.get("heading"), &Json::str(""))));
                 md.push(row);
                 md.push(Vec::new());
@@ -893,7 +868,7 @@ fn markdown(
                 md.push(Vec::new());
             }
             if tables.len() > 40 {
-                md.push(line(&format!(
+                md.push(pts(&format!(
                     "_{} further tables in rates.jsonl._",
                     tables.len() - 40
                 )));
@@ -908,7 +883,7 @@ fn markdown(
                 "| Title | Made by | Section | Kind | Amounts | Provision |",
                 "|---|---|---|---|---|---|",
             ] {
-                md.push(line(text));
+                md.push(pts(text));
             }
             for r in others.iter().take(120) {
                 let amounts = r.amounts.as_deref().unwrap_or_default();
@@ -916,30 +891,30 @@ fn markdown(
                 let mut listed = Vec::new();
                 for (i, a) in joined_amounts.iter().enumerate() {
                     if i > 0 {
-                        listed.extend(line(", "));
+                        listed.extend(pts(", "));
                     }
                     listed.extend_from_slice(a);
                 }
                 listed.truncate(40);
                 let cells: [P; 6] = [
                     md_json(&super::head(r.get("act"), 48)?),
-                    line(if is_act(r) { "Act" } else { "instrument" }),
+                    pts(if is_act(r) { "Act" } else { "instrument" }),
                     md_json(or(r.get("section"), &Json::str("-"))),
-                    markdown_text(&line(r.kind)),
+                    markdown_text(&pts(r.kind)),
                     markdown_text(&listed),
                     markdown_text(&r.content[..r.content.len().min(150)]),
                 ];
-                let mut row = line("|");
+                let mut row = pts("|");
                 for cell in cells {
                     row.push(u32::from(' '));
                     row.extend(cell);
-                    row.extend(line(" |"));
+                    row.extend(pts(" |"));
                 }
                 md.push(row);
             }
             if others.len() > 120 {
                 md.push(Vec::new());
-                md.push(line(&format!(
+                md.push(pts(&format!(
                     "_{} further provisions in rates.jsonl._",
                     others.len() - 120
                 )));

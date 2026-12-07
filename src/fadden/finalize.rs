@@ -16,7 +16,7 @@ use super::corpus_paths::{
 };
 use super::pii_scan::{dict_key, for_each_row_hashed};
 use super::rates::{py_lt, thousands};
-use super::{Exc, Run, get, getitem, iterate, too_deep};
+use super::{Exc, Run, get, getitem, iterate, pts as points, py_int, py_len, too_deep};
 use crate::argparse::Exit;
 use crate::py;
 use crate::pyio::{self, Digest};
@@ -272,10 +272,6 @@ survives a nested paragraph.
 
 type P = Vec<u32>;
 
-fn points(text: &str) -> P {
-    text.chars().map(u32::from).collect()
-}
-
 /// `template % (values...)` for a template of bare `%s` fields.
 fn percent_s(template: &str, values: &[&str]) -> String {
     let mut parts = template.split("%s");
@@ -457,7 +453,7 @@ fn py_sum(items: impl IntoIterator<Item = Json>) -> Result<Num, Exc> {
 }
 
 /// Commas between thousands in the leading run of digits.
-fn grouped(text: &str) -> String {
+pub(super) fn grouped(text: &str) -> String {
     let (sign, rest) = match text.strip_prefix('-') {
         Some(rest) => ("-", rest),
         None => ("", text),
@@ -517,41 +513,6 @@ fn percent_1f(value: f64) -> String {
         "nan".into()
     } else {
         format!("{value:.1}")
-    }
-}
-
-/// `int(value)` for a truthy decoded JSON value.
-fn py_int(value: &Json) -> Result<BigInt, Exc> {
-    match value {
-        Json::Float(f) if f.is_nan() => Err(Exc::value("cannot convert float NaN to integer")),
-        Json::Float(f) if f.is_infinite() => Err(Exc::Overflow(
-            "cannot convert float infinity to integer".into(),
-        )),
-        Json::Float(f) => Ok(pyvalue::float_to_int(f.trunc())),
-        Json::Str(PyStr::Text(s)) => py::parse_int(s, 10).map_err(Exc::value),
-        Json::Str(PyStr::Lone(cps)) => Err(Exc::value(py::invalid_int_literal(
-            10,
-            &pyvalue::repr_points(cps),
-        ))),
-        Json::Array(_) | Json::Object(_) | Json::Null => Err(Exc::Type(format!(
-            "int() argument must be a string, a bytes-like object or a real number, not '{}'",
-            type_name(value)
-        ))),
-        Json::Bool(b) => Ok(BigInt::from(u8::from(*b))),
-        Json::Int(i) => Ok(i.clone()),
-    }
-}
-
-/// `len(value)`.
-fn py_len(value: &Json) -> Result<usize, Exc> {
-    match value {
-        Json::Array(items) => Ok(items.len()),
-        Json::Object(pairs) => Ok(pairs.len()),
-        Json::Str(s) => Ok(s.code_points().len()),
-        other => Err(Exc::Type(format!(
-            "object of type '{}' has no len()",
-            type_name(other)
-        ))),
     }
 }
 

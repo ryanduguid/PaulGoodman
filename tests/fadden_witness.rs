@@ -14,52 +14,20 @@ use std::process::Command;
 use serde_json::{Value, json};
 use tax_radar_au::fadden::{Run, extract};
 use tax_radar_au::pyjson::Json;
-use tax_radar_au::pyzlib::crc32;
+
+#[path = "support/zip.rs"]
+mod zip_support;
 
 const ACT: &str = "C2099A00001";
 const OTHER: &str = "C2099A00002";
 
 /// A ZIP of stored members, laid out as `zipfile.writestr` writes one.
 fn zip<D: AsRef<[u8]>>(members: &[(&str, D)]) -> Vec<u8> {
-    let (mut out, mut central) = (Vec::new(), Vec::new());
-    for (name, data) in members {
-        let (name, data) = (name.as_bytes(), data.as_ref());
-        let sizes = [crc32(data, 0), data.len() as u32, data.len() as u32];
-        let offset = out.len() as u32;
-        out.extend(b"PK\x03\x04");
-        for v in [20u16, 0, 0, 0, 33] {
-            out.extend(v.to_le_bytes());
-        }
-        sizes.iter().for_each(|v| out.extend(v.to_le_bytes()));
-        for v in [name.len() as u16, 0] {
-            out.extend(v.to_le_bytes());
-        }
-        out.extend(name);
-        out.extend(data);
-        central.extend(b"PK\x01\x02");
-        for v in [20u16, 20, 0, 0, 0, 33] {
-            central.extend(v.to_le_bytes());
-        }
-        sizes.iter().for_each(|v| central.extend(v.to_le_bytes()));
-        for v in [name.len() as u16, 0, 0, 0, 0] {
-            central.extend(v.to_le_bytes());
-        }
-        for v in [0u32, offset] {
-            central.extend(v.to_le_bytes());
-        }
-        central.extend(name);
-    }
-    let (start, size, count) = (out.len() as u32, central.len() as u32, members.len() as u16);
-    out.extend(central);
-    out.extend(b"PK\x05\x06");
-    for v in [0u16, 0, count, count] {
-        out.extend(v.to_le_bytes());
-    }
-    for v in [size, start] {
-        out.extend(v.to_le_bytes());
-    }
-    out.extend(0u16.to_le_bytes());
-    out
+    let entries: Vec<(&str, u16, &[u8], &[u8])> = members
+        .iter()
+        .map(|(n, d)| (*n, 0, d.as_ref(), d.as_ref()))
+        .collect();
+    zip_support::zip_bytes(&entries)
 }
 
 /// One EPUB heading: its paragraph class and identifier.

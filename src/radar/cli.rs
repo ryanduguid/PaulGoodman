@@ -47,20 +47,8 @@ fn build_parser() -> Parser {
         )
 }
 
-/// Text-mode output: newlines become the platform's line separator.
-#[cfg(windows)]
-fn text(s: &str) -> Vec<u8> {
-    s.replace('\n', "\r\n").into_bytes()
-}
-
-/// Text-mode output: newlines become the platform's line separator.
-#[cfg(not(windows))]
-fn text(s: &str) -> Vec<u8> {
-    s.as_bytes().to_vec()
-}
-
 fn eprint(s: &str) {
-    let _ = std::io::stderr().write_all(&text(s));
+    let _ = std::io::stderr().write_all(&super::persist::text_bytes(s));
 }
 
 fn blocked(message: &str) -> i32 {

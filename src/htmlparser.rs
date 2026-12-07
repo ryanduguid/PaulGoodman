@@ -471,26 +471,23 @@ impl Parser<'_> {
         end as isize
     }
 
-    fn parse_bogus_comment(&mut self, i: usize) -> isize {
+    fn parse_to_gt(&mut self, i: usize, event: fn(String) -> Event) -> isize {
         match self.rawdata[i + 2..].find('>') {
             None => -1,
             Some(pos) => {
                 let body = self.rawdata[i + 2..i + 2 + pos].to_owned();
-                self.emit(Event::Comment(body));
+                self.emit(event(body));
                 (i + 2 + pos + 1) as isize
             }
         }
     }
 
+    fn parse_bogus_comment(&mut self, i: usize) -> isize {
+        self.parse_to_gt(i, Event::Comment)
+    }
+
     fn parse_pi(&mut self, i: usize) -> isize {
-        match self.rawdata[i + 2..].find('>') {
-            None => -1,
-            Some(pos) => {
-                let body = self.rawdata[i + 2..i + 2 + pos].to_owned();
-                self.emit(Event::Pi(body));
-                (i + 2 + pos + 1) as isize
-            }
-        }
+        self.parse_to_gt(i, Event::Pi)
     }
 
     fn parse_starttag(&mut self, i: usize) -> isize {

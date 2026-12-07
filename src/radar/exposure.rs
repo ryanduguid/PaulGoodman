@@ -15,7 +15,7 @@ use super::monitor::{QUEUE_FIELDS, verify_queue_integrity, verify_queue_markdown
 use super::persist::{output_paths, refuse_input_overwrite, write_queue_files};
 use super::util::{SourceSnapshot, load_json_exact, safe_markdown, sha256_json};
 use super::{Error, Result};
-use crate::pyjson::{Json, Layout, PyStr, dumps, set_field};
+use crate::pyjson::{Json, Layout, dumps, set_field};
 use crate::pypath::PyPath;
 
 const PROFILES_SCHEMA: &str = "au-tax-client-profiles.v1";
@@ -40,14 +40,6 @@ fn control(points: &[u32]) -> bool {
     points.iter().any(|&cp| cp < 32 || cp == 127)
 }
 
-/// A string with no lone surrogate, which JSON admits but the UTF-8 report cannot hold.
-fn text(value: &Json) -> Option<&str> {
-    match value {
-        Json::Str(PyStr::Text(s)) => Some(s),
-        _ => None,
-    }
-}
-
 fn skill_ref(value: &Json, field: &str) -> Result<String> {
     let refuse = || {
         Error::monitor(format!(
@@ -64,7 +56,7 @@ fn skill_ref(value: &Json, field: &str) -> Result<String> {
     if points.is_empty() || padded || points.len() > MAX_SKILL_REF_CHARS || control(&points) {
         return Err(refuse());
     }
-    text(value).map(str::to_string).ok_or_else(refuse)
+    value.as_str().map(str::to_string).ok_or_else(refuse)
 }
 
 /// A pseudonymous code: `[A-Za-z0-9][A-Za-z0-9._:-]{0,63}`.
@@ -99,7 +91,7 @@ fn load_profiles(snapshot: &SourceSnapshot) -> Result<Profiles> {
             let blank = points
                 .iter()
                 .all(|cp| char::from_u32(*cp).is_some_and(crate::py::is_space));
-            !blank && !control(&points) && text(version).is_some()
+            !blank && !control(&points) && version.as_str().is_some()
         }
         _ => false,
     };
@@ -166,7 +158,7 @@ fn load_profiles(snapshot: &SourceSnapshot) -> Result<Profiles> {
         }
         profiles.push((id.to_string(), cleaned));
     }
-    Ok((text(version).unwrap_or_default().to_string(), profiles))
+    Ok((version.as_str().unwrap_or_default().to_string(), profiles))
 }
 
 fn exposure_status(mapping_status: &str, matched: bool) -> &'static str {

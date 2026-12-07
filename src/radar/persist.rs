@@ -134,13 +134,13 @@ fn sibling_partial_with(
 
 /// Text-mode UTF-8 bytes: newlines become the platform's line separator.
 #[cfg(windows)]
-fn text_bytes(text: &str) -> Vec<u8> {
+pub(super) fn text_bytes(text: &str) -> Vec<u8> {
     text.replace('\n', "\r\n").into_bytes()
 }
 
 /// Text-mode UTF-8 bytes: newlines become the platform's line separator.
 #[cfg(not(windows))]
-fn text_bytes(text: &str) -> Vec<u8> {
+pub(super) fn text_bytes(text: &str) -> Vec<u8> {
     text.as_bytes().to_vec()
 }
 

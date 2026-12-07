@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use super::iso::{self, TextRefusal, Zone};
-use super::{Exc, Run};
+use super::{Exc, Run, pts};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::py;
 use crate::pyjson::{self, DecodeError, Json, PyStr};
@@ -24,7 +24,7 @@ use crate::pypath::{self, PyPath};
 use crate::pyvalue;
 
 pub const COLLECTIONS: [&str; 3] = ["Act", "LegislativeInstrument", "NotifiableInstrument"];
-const OBSERVATION_STATES: [&str; 5] = [
+pub const OBSERVATION_STATES: [&str; 5] = [
     "UNCHANGED",
     "SUPERSEDED",
     "CURRENT_NO_PUBLISHED_COMPILATION",
@@ -74,10 +74,6 @@ pub fn contract_error(message: impl Into<String>) -> Exc {
         class: "fadden.export_monitor_contract.ContractError",
         message: message.into(),
     }
-}
-
-fn pts(text: &str) -> P {
-    text.chars().map(u32::from).collect()
 }
 
 /// `_non_empty(value, field)`: the stripped text of a non-empty `str`
@@ -840,11 +836,7 @@ fn validate_existing_destination(path: &str) -> Result<(), Exc> {
             )));
         }
     };
-    if !details.file_type().is_file()
-        || pyos::islink(path)
-        || pyos::isjunction(path)
-        || pyos::is_reparse_point(&details)
-    {
+    if !super::corpus_paths::ordinary(path, &details, false) {
         return Err(contract_error(format!(
             "monitor output path must be absent or a regular file: {path}."
         )));

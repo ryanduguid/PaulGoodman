@@ -9,8 +9,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use tax_radar_au::fadden::http::{Failure, Http, Request, Response};
+
+#[path = "support/helpers.rs"]
+mod helpers;
 use tax_radar_au::fadden::{Run, compilations::overlaps, dist, dist_verify, rulings};
 use tax_radar_au::pyjson::{self, Json};
 use tax_radar_au::pyos::OsError;
@@ -113,7 +115,7 @@ fn fixture() -> Fixture {
          of disciplined agents with their registration numbers.\n\n\
          **0 titles are not the current text.** Placeholder.\n",
     );
-    let mut rates = [
+    let rates = [
         json!({"register_id": PRIVATE_ID, "act": PRIVATE_NAME, "collection": "NotifiableInstrument", "section": "1",
                "heading": "Private rate", "topic": "income tax rates", "kind": "rate", "amounts": ["20%"],
                "content": "Private rate content must not be distributed.", "rate_id": "R00001"}),
@@ -121,7 +123,6 @@ fn fixture() -> Fixture {
                "topic": "income tax rates", "kind": "rate", "amounts": ["10%"], "content": "The public rate is 10%.",
                "rate_id": "R00002"}),
     ];
-    rates[0]["rate_id"] = json!("R00001");
     write(
         &root.join("rates").join("rates.jsonl"),
         &rates.iter().map(|r| format!("{r}\n")).collect::<String>(),
@@ -2319,7 +2320,6 @@ fn dated_md(dist: &Path) -> PathBuf {
 
 #[test]
 fn earlier_compilations_ship_with_their_provenance_and_pass_the_verifier() {
-    use sha2::{Digest, Sha256};
     let f = with_compilation();
     let output = publish(&f);
     let dated = output.join("compilations").join(ON);
@@ -2360,10 +2360,7 @@ fn earlier_compilations_ship_with_their_provenance_and_pass_the_verifier() {
         assert_eq!(title[field], value, "{field}");
     }
     let md = std::fs::read(dated_md(&output)).unwrap();
-    let digest: String = Sha256::digest(&md)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let digest = helpers::sha256_hex(&md);
     assert_eq!(title["files"][format!("{PUBLIC_ID}.md")], json!(digest));
     assert_eq!(listing["titles"].as_array().unwrap().len(), 1);
     assert_eq!(listing["excluded_titles"][0]["register_id"], PRIVATE_ID);
@@ -3109,14 +3106,7 @@ fn rulings_run_at(out: &Path, pages: Vec<(&str, String)>) -> PathBuf {
 }
 
 fn sha256_hex(path: &Path) -> String {
-    sha256_of(&std::fs::read(path).unwrap())
-}
-
-fn sha256_of(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    helpers::sha256_hex(&std::fs::read(path).unwrap())
 }
 
 /// Whether a hex digest holds a 13 then 4 digits between letters, which reads

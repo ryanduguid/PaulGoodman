@@ -4,8 +4,6 @@
 //! Source snapshots, exact JSON loading, digests and Markdown escaping.
 use std::io::Read;
 
-use sha2::{Digest, Sha256};
-
 use super::{Error, Result};
 use crate::pyjson::{self, DecodeError, Json, Layout};
 use crate::pyos;
@@ -111,7 +109,7 @@ impl SourceSnapshot {
         if content.len() as u64 > limit {
             return Err(Error::too_large(format!("{label} exceeds {limit} bytes.")));
         }
-        let sha256 = hex(&Sha256::digest(&content));
+        let sha256 = crate::sha256_hex(&content);
         Ok(SourceSnapshot {
             path: path.clone(),
             content,
@@ -129,17 +127,13 @@ impl SourceSnapshot {
     }
 }
 
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
 /// `json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)`.
 pub fn canonical_json(value: &Json) -> String {
     pyjson::dumps(value, Layout::Canonical)
 }
 
 pub fn sha256_json(value: &Json) -> String {
-    hex(&Sha256::digest(canonical_json(value).as_bytes()))
+    crate::sha256_hex(canonical_json(value).as_bytes())
 }
 
 /// Parse a snapshot as JSON, refusing deep nesting and repeated members.

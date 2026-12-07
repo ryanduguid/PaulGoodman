@@ -385,8 +385,7 @@ fn write_graph(
 
 #[test]
 fn the_snapshot_is_checked_before_any_candidate() {
-    type GraphEdit = Box<dyn FnOnce(&mut Value, &mut Value, &mut Value)>;
-    let cases: Vec<(GraphEdit, &str)> = vec![
+    let cases: Vec<(Edit, &str)> = vec![
         (
             Box::new(|_, c, _| c["baseline_sha256"] = json!("sha256:0")),
             "capture graph digests are inconsistent.",

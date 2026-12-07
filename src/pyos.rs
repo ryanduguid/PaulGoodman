@@ -328,25 +328,13 @@ pub fn file_id(path: &str) -> Result<(u64, u64), OsError> {
 #[cfg(windows)]
 pub fn file_id(path: &str) -> Result<(u64, u64), OsError> {
     use std::os::windows::fs::OpenOptionsExt;
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, GetFileInformationByHandle,
-    };
+    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
     let file = OpenOptions::new()
         .access_mode(0)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
         .open(path)
         .map_err(|e| OsError::new(&e, Some(path), Style::Native))?;
-    // SAFETY: an all-zero BY_HANDLE_FILE_INFORMATION is a valid value to be overwritten.
-    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-    // SAFETY: the handle is open for the duration of the call and info is writable.
-    let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) };
-    if ok == 0 {
-        let error = io::Error::last_os_error();
-        return Err(OsError::new(&error, Some(path), Style::Native));
-    }
-    let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
-    Ok((u64::from(info.dwVolumeSerialNumber), index))
+    handle_identity(&file).map_err(OsError::with(Some(path), Style::Native))
 }
 
 /// `(st_dev, st_ino)` of an open file, as `os.fstat` reports them.

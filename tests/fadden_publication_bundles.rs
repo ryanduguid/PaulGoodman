@@ -8,7 +8,6 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use tax_radar_au::fadden::monitor_contract::{project_baseline, project_observation};
 use tax_radar_au::fadden::publication_bundles::{
     self as exporter, Step, build_publication_bundles, bundle_bytes, export_publication_bundles,
@@ -20,6 +19,9 @@ use tax_radar_au::pypath::PyPath;
 
 #[path = "support/destinations.rs"]
 mod destinations;
+#[path = "support/helpers.rs"]
+mod helpers;
+use helpers::{sha256_hex as sha256, tempdir};
 
 /// A change to the projected baseline and observation.
 type Mutation = fn(&mut Value, &mut Value);
@@ -45,13 +47,6 @@ fn producer_version() -> String {
 
 fn j(value: &Value) -> Json {
     pyjson::loads(&value.to_string()).unwrap()
-}
-
-fn sha256(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 fn message(error: Exc) -> String {
@@ -1355,17 +1350,4 @@ fn new_directories_are_private_as_python_makes_them() {
             s(&path)
         );
     }
-}
-
-/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
-/// the `/var` link, and a capture refuses a path with a link among its ancestors.
-fn tempdir() -> tempfile::TempDir {
-    let base = std::env::temp_dir();
-    // Windows resolves to a `\?\` path no stage accepts, and has no link to resolve.
-    let base = if cfg!(windows) {
-        base
-    } else {
-        base.canonicalize().unwrap()
-    };
-    tempfile::Builder::new().tempdir_in(base).unwrap()
 }

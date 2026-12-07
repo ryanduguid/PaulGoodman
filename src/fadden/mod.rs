@@ -48,17 +48,60 @@ pub mod state_xml;
 pub mod versions;
 pub mod witness;
 
-use crate::pyjson::Json;
-use crate::pyos::OsError;
-use crate::pyvalue::type_name;
-use sha2::{Digest, Sha256};
+use crate::py;
+use crate::pyjson::{Json, PyStr};
+use crate::pyos::{OsError, Style};
+use crate::pypath::PyPath;
+use crate::pyvalue::{self, type_name};
+use num_bigint::BigInt;
 
-/// `hashlib.sha256(bytes).hexdigest()`.
-pub fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+pub use crate::sha256_hex;
+
+pub(crate) fn pts(text: &str) -> Vec<u32> {
+    text.chars().map(u32::from).collect()
+}
+
+pub(crate) fn write_new(path: &PyPath, bytes: &[u8]) -> Result<(), Exc> {
+    use std::io::Write;
+    let mut file = crate::pyos::create_new(&path.display(), false)?;
+    file.write_all(bytes)
+        .map_err(OsError::with(None, Style::Errno))?;
+    Ok(())
+}
+
+/// `int(value)` for a truthy decoded JSON value.
+pub(crate) fn py_int(value: &Json) -> Result<BigInt, Exc> {
+    match value {
+        Json::Float(f) if f.is_nan() => Err(Exc::value("cannot convert float NaN to integer")),
+        Json::Float(f) if f.is_infinite() => Err(Exc::Overflow(
+            "cannot convert float infinity to integer".into(),
+        )),
+        Json::Float(f) => Ok(pyvalue::float_to_int(f.trunc())),
+        Json::Str(PyStr::Text(s)) => py::parse_int(s, 10).map_err(Exc::value),
+        Json::Str(PyStr::Lone(cps)) => Err(Exc::value(py::invalid_int_literal(
+            10,
+            &pyvalue::repr_points(cps),
+        ))),
+        Json::Array(_) | Json::Object(_) | Json::Null => Err(Exc::Type(format!(
+            "int() argument must be a string, a bytes-like object or a real number, not '{}'",
+            type_name(value)
+        ))),
+        Json::Bool(b) => Ok(BigInt::from(u8::from(*b))),
+        Json::Int(i) => Ok(i.clone()),
+    }
+}
+
+/// `len(value)`.
+pub(crate) fn py_len(value: &Json) -> Result<usize, Exc> {
+    match value {
+        Json::Array(items) => Ok(items.len()),
+        Json::Object(pairs) => Ok(pairs.len()),
+        Json::Str(s) => Ok(s.code_points().len()),
+        other => Err(Exc::Type(format!(
+            "object of type '{}' has no len()",
+            type_name(other)
+        ))),
+    }
 }
 
 /// A Python exception a stage raises.
@@ -349,21 +392,6 @@ pub(crate) fn head_str(text: &str, n: usize) -> String {
     text.chars().take(n).collect()
 }
 
-/// Python `round(x)` (banker's rounding to nearest integer, half to even) for non-negative values.
-pub(crate) fn round_half_even(value: f64) -> i64 {
-    let floor = value.floor();
-    let frac = value - floor;
-    let rounded = if frac < 0.5 {
-        floor
-    } else if frac > 0.5 {
-        floor + 1.0
-    } else {
-        let i = floor as i64;
-        if i % 2 == 0 { floor } else { floor + 1.0 }
-    };
-    rounded as i64
-}
-
 /// `value[:n]`, or the exception slicing raises.
 pub fn head(value: &Json, n: usize) -> Result<Json, Exc> {
     match value {
@@ -396,9 +424,6 @@ mod tests {
         assert!(iterate(&Json::Int(1.into())).is_err());
         assert!(getitem(&Json::Array(vec![]), "k").is_err());
         assert!(getitem(&Json::str("a"), "k").is_err());
-        assert_eq!(round_half_even(1.7), 2);
-        assert_eq!(round_half_even(2.5), 2);
-        assert_eq!(round_half_even(3.5), 4);
         assert_eq!(
             head(&Json::Array(vec![Json::Null, Json::Bool(true)]), 1).unwrap(),
             Json::Array(vec![Json::Null])
