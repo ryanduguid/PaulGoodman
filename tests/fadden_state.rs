@@ -450,6 +450,18 @@ fn a_state_index_is_searched_only_when_its_source_is_named() {
     ]);
     assert_eq!(code, 0, "{stderr}");
     assert!(cite_out.contains(&format!("{REG}:0002:2")), "{cite_out}");
+    let (code, _, stderr) = search_cli(&[
+        "refs",
+        &index,
+        "Land Tax Regulation 2021 (Cth) s 2",
+        "--source",
+        "qld",
+    ]);
+    assert_eq!(code, 1);
+    assert!(
+        stderr.contains("is not in the index") && !stderr.contains("nearest held"),
+        "{stderr}"
+    );
     let (code, _, stderr) = search_cli(&["refs", &index, "Land Tax Regulation 2021 s 2"]);
     assert_eq!(code, 1);
     assert!(

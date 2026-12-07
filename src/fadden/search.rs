@@ -2438,7 +2438,7 @@ fn full_keyword(keyword: &str) -> Option<&'static str> {
 
 fn matched_keyword<'a>(caps: &pyre::Caps<'a>) -> Option<&'a str> {
     match caps.name("long") {
-        Some(m) => Some(m.as_str()),
+        Some(m) => Some(m.as_str()).filter(|s| s.is_ascii()),
         None => caps.name("short").and_then(|m| full_keyword(m.as_str())),
     }
 }
@@ -2516,10 +2516,15 @@ fn lookup_title(
 fn resolve_candidate_title(
     candidate: &str,
     names: &BTreeMap<String, String>,
+    commonwealth_titles: bool,
 ) -> Result<Option<String>, &'static str> {
     let clean = candidate.trim().trim_matches('*').trim();
     if let Some(rid) = lookup_title(clean, names)? {
         return Ok(Some(rid));
+    }
+    // Strip an unindexed `(Cth)` qualifier only when querying a Commonwealth index.
+    if !commonwealth_titles {
+        return Ok(None);
     }
     let Some(base) = clean.strip_suffix("(Cth)") else {
         return Ok(None);
@@ -2532,6 +2537,7 @@ fn resolve_refs_title(
     end: usize,
     act: Option<&str>,
     names: &BTreeMap<String, String>,
+    commonwealth_titles: bool,
 ) -> Result<Option<String>, &'static str> {
     let raw_tail = &draft[end..];
     let tail = raw_tail.trim();
@@ -2555,7 +2561,7 @@ fn resolve_refs_title(
             tail[m.get(0).expect("group 0").end()..].to_string()
         }
     };
-    resolve_candidate_title(&candidate, names)
+    resolve_candidate_title(&candidate, names, commonwealth_titles)
 }
 
 fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String, Exc> {
@@ -2592,8 +2598,9 @@ fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String
             "{target} is a range of sections, not a single section"
         )));
     }
+    let commonwealth_titles = index_source(connection)?.is_none();
     let names = title_names(connection)?;
-    let rid = match resolve_refs_title(&draft, end, act.as_deref(), &names) {
+    let rid = match resolve_refs_title(&draft, end, act.as_deref(), &names, commonwealth_titles) {
         Ok(Some(rid)) => rid,
         Ok(None) => return Err(refused(format!("{target} is not in the index"))),
         Err(reason) => return Err(refused(format!("{target} is ambiguous: {reason}"))),

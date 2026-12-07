@@ -4183,6 +4183,12 @@ fn refs_accepts_citations_in_prose_authorities_and_act_first_forms() {
     );
 
     let dir = c.out.parent().unwrap();
+    let (code, help_out, help_err) = cli(&["refs", "--help"], dir);
+    assert_eq!((code, help_err.as_str()), (0, ""));
+    assert!(
+        help_out.contains("TARGET") && help_out.contains("ITAA 1997 s 104-10"),
+        "{help_out}"
+    );
     let (code, out, err) = cli(
         &[
             "refs",
@@ -4362,4 +4368,39 @@ fn refs_refuses_invalid_ambiguous_container_range_and_missing_citations() {
         error.contains("not in the index") && !error.contains("nearest held"),
         "{error}"
     );
+
+    // Non-ASCII long keywords (such as dotless `ı` under case-insensitive matching)
+    // must refuse even when both Division 4 and section 4 exist.
+    let div = case();
+    write_corpus(&div.root, &sample_titles(), &[]);
+    let md_path = div
+        .root
+        .join("markdown")
+        .join(ACT)
+        .join(format!("{ACT}.md"));
+    let md = std::fs::read_to_string(&md_path).unwrap().replace(
+        "### Division 6.1\u{2014}Decimal",
+        "### Division 4\u{2014}Definitions",
+    );
+    std::fs::write(&md_path, md).unwrap();
+    build(&div);
+    let div_conn = search::open_index(&s(&div.out)).unwrap();
+    let div_err = search::refs(&div_conn, "Division 4 of the Sample Levy Act 2099")
+        .unwrap_err()
+        .to_string();
+    assert!(div_err.contains("division"), "{div_err}");
+    let sec4 = value(&search::refs(&div_conn, "Sample Levy Act 2099 s 4").unwrap());
+    assert_eq!(sec4["row_id"], format!("{ACT}:0004:4"));
+    for bad in [
+        "d\u{0131}vision 4 of the Sample Levy Act 2099",
+        "Sample Levy Act 2099 d\u{0131}vision 4",
+        "sect\u{0131}on 2-1 of the Sample Levy Act 2099",
+        "Sample Levy Act 2099 sect\u{0131}on 2-1",
+    ] {
+        let error = search::refs(&div_conn, bad).unwrap_err().to_string();
+        assert!(
+            error.contains("not in the index") && !error.contains("nearest held"),
+            "{bad:?}: {error}"
+        );
+    }
 }
