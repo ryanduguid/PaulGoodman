@@ -479,7 +479,11 @@ fn verify_title(
     let recorded = title.get("files").cloned().unwrap_or(Json::Null);
     let actual = digests(directory)?;
     let named: BTreeSet<String> = tree.0.iter().map(|f| relative(f, directory)).collect();
-    if !tree.1.is_empty() || named != expected || !metadata_ok || !same_object(&recorded, &actual) {
+    if !tree.1.is_empty()
+        || named != expected
+        || !metadata_ok
+        || !crate::pyvalue::py_eq(&recorded, &actual)
+    {
         found.digests.insert(label.to_string());
     }
     for path in &tree.0 {
@@ -495,18 +499,6 @@ fn verify_title(
         }
     }
     Ok(())
-}
-
-/// Two JSON objects with the same keys and values, in any order.
-fn same_object(a: &Json, b: &Json) -> bool {
-    let (Json::Object(a), Json::Object(b)) = (a, b) else {
-        return false;
-    };
-    a.len() == b.len()
-        && a.iter().all(|(k, v)| {
-            b.iter()
-                .any(|(bk, bv)| bk == k && crate::pyvalue::py_eq(bv, v))
-        })
 }
 
 /// Whether every row of a dated title names it, carries its window and, once
@@ -589,7 +581,7 @@ mod tests {
         assert!(validate_omissions(&om(Json::Array(vec![entry(Json::Null)]))).is_err());
         let undated = Json::obj([("in_force_on", Json::str("2022-13-01"))]);
         assert!(validate_omissions(&om(Json::Array(vec![undated]))).is_err());
-        assert!(!same_object(&Json::Null, &Json::obj([])));
+        assert!(!crate::pyvalue::py_eq(&Json::Null, &Json::obj([])));
     }
 
     #[test]

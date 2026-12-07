@@ -10,7 +10,6 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use tax_radar_au::fadden::capture_register::{
     self as capture, Body, HttpsSession, RegisterExchange, RegisterSession, Step,
     capture_register_run, validate_capture_graph,
@@ -23,6 +22,9 @@ use tax_radar_au::pypath::PyPath;
 
 #[path = "support/destinations.rs"]
 mod destinations;
+#[path = "support/helpers.rs"]
+mod helpers;
+use helpers::{sha256_id, tempdir};
 
 const CURRENT_URL: &str = "https://api.prod.legislation.gov.au/v1/versions?%24top=1&\
     %24filter=titleId%20eq%20%27C2004A00467%27%20and%20isCurrent%20eq%20true&\
@@ -61,14 +63,6 @@ fn history_url_for(title_id: &str) -> String {
 fn json_bytes(value: &Value) -> Vec<u8> {
     let json = pyjson::loads(&value.to_string()).unwrap();
     tax_radar_au::fadden::publication_bundles::bundle_bytes(&json).unwrap()
-}
-
-fn sha256_id(bytes: &[u8]) -> String {
-    let hex: String = Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    format!("sha256:{hex}")
 }
 
 fn manifest_row(changes: Value) -> Value {
@@ -3182,17 +3176,4 @@ fn cli_requires_manifest_and_output_arguments() {
         outcome,
         Err(tax_radar_au::argparse::Exit::Error(_))
     ));
-}
-
-/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
-/// the `/var` link, and a capture refuses a path with a link among its ancestors.
-fn tempdir() -> tempfile::TempDir {
-    let base = std::env::temp_dir();
-    // Windows resolves to a `\?\` path no stage accepts, and has no link to resolve.
-    let base = if cfg!(windows) {
-        base
-    } else {
-        base.canonicalize().unwrap()
-    };
-    tempfile::Builder::new().tempdir_in(base).unwrap()
 }

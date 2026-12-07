@@ -336,25 +336,6 @@ fn run_main(http: &mut dyn Http, argv: &[String], run_state: &mut Run) -> Result
 mod tests {
     use super::*;
 
-    struct UncaughtHttp;
-    impl Http for UncaughtHttp {
-        fn get(
-            &mut self,
-            _: &str,
-            _: Option<usize>,
-            _: &mut http::Request,
-        ) -> Result<http::Response, http::Failure> {
-            Err(http::Failure::Uncaught {
-                class: "UnicodeEncodeError",
-                message: "boom".into(),
-            })
-        }
-        fn sleep(&mut self, _: f64) {}
-        fn today(&mut self) -> String {
-            "2026-01-01".into()
-        }
-    }
-
     #[test]
     fn main_and_verify_cover_cli_oversize_and_uncaught_errors() {
         let oversize = http::Response {
@@ -379,7 +360,7 @@ mod tests {
         let mut r = Run::default();
         assert_eq!(main(&argv, &mut r).unwrap(), 0);
         assert_eq!(main(&argv, &mut r).unwrap(), 1);
-        let mut http = UncaughtHttp;
+        let mut http = http::opener_tests::UncaughtHttp("UnicodeEncodeError");
         http.sleep(0.0);
         assert_eq!(http.today(), "2026-01-01");
         let out2 = dir.path().join("targets2.json");

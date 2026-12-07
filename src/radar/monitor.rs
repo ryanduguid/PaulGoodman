@@ -886,10 +886,6 @@ pub fn compare(
         if observed.state == "UNCHANGED" && title.version_is_current {
             continue;
         }
-        let blocked = matches!(
-            observed.state.as_str(),
-            "CURRENT_NO_PUBLISHED_COMPILATION" | "LOOKUP_FAILED"
-        ) || !title.version_is_current;
         let candidates: Vec<Json> = mappings
             .iter()
             .filter(|m| m.register_id == title.register_id && m.collection == title.collection)
@@ -924,7 +920,10 @@ pub fn compare(
                 "item_id",
                 Json::str(&source_bound_item_id(&digests, change_kind, identity)),
             ),
-            ("state", Json::str(if blocked { "BLOCKED" } else { "OPEN" })),
+            (
+                "state",
+                Json::str(change_kind_rule(change_kind).map_or("BLOCKED", |rule| rule.0)),
+            ),
             ("change_kind", Json::str(change_kind)),
             (
                 "source",

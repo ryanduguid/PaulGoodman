@@ -11,7 +11,7 @@ use rusqlite::{Connection, OpenFlags};
 
 use super::corpus_paths::{module_dir, write_text};
 use super::http::{self, Http};
-use super::{Exc, Run, download, iterate, json_error, probe13, retry13, round_half_even, versions};
+use super::{Exc, Run, download, iterate, json_error, probe13, retry13, versions};
 use crate::argparse::{Action, Exit, Get, Parser, Value as ArgValue};
 use crate::py;
 use crate::pyjson::{self, Json};
@@ -432,7 +432,7 @@ pub fn run_cli(
     match build(runner, module, &out, &dates) {
         Ok(hit) => {
             let elapsed = (runner.monotonic() - started).max(0.0);
-            let secs = round_half_even(elapsed);
+            let secs = elapsed.round_ties_even() as i64;
             run.stdout.extend_from_slice(hit.as_bytes());
             run.print(&format!(
                 "Built and indexed {} Acts in {secs} seconds.",
@@ -496,7 +496,7 @@ mod tests {
 
     use super::*;
 
-    struct FailStageRunner(&'static str);
+    pub(super) struct FailStageRunner(pub &'static str);
     impl Runner for FailStageRunner {
         fn stage(&mut self, _: &str, args: &[&str], _: bool) -> Result<String, Exc> {
             if args.contains(&self.0) {

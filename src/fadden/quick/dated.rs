@@ -273,20 +273,6 @@ pub(super) fn add_compilations(
 mod tests {
     use super::*;
 
-    struct OkRunner;
-    impl Runner for OkRunner {
-        fn stage(&mut self, _: &str, _: &[&str], _: bool) -> Result<String, Exc> {
-            Ok(String::new())
-        }
-        fn download(&mut self, _: &str, _: &str) -> Result<(), Exc> {
-            Ok(())
-        }
-        fn retry13(&mut self, _: &str, _: &str) -> Result<(), Exc> {
-            Ok(())
-        }
-        fn print(&mut self, _: &str) {}
-    }
-
     #[test]
     fn dated_validation_and_empty_folder_cleanup() {
         let bad_end = vec![Json::obj([
@@ -317,7 +303,7 @@ mod tests {
         let build_dir = dir.path().join("d");
         std::fs::create_dir_all(build_dir.join("build")).unwrap();
         std::fs::write(build_dir.join("build").join("manifest_md.json"), "[]").unwrap();
-        let mut runner = OkRunner;
+        let mut runner = crate::fadden::quick::tests::FailStageRunner("");
         runner.retry13("", "").unwrap();
         runner.print("");
         let wanted = vec![Json::obj([("id", Json::str("A"))])];

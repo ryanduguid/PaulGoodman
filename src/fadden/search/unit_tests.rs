@@ -22,7 +22,7 @@ fn version_flags_convert_as_python_int_converts_them() {
         (Json::Float(-2.7), -2),
         (Json::str(" 12 "), 12),
     ] {
-        assert_eq!(py_int(&value).ok(), Some(Json::Int(expected.into())));
+        assert_eq!(py_int(&value).ok(), Some(expected.into()));
     }
     let not_real =
         "TypeError: int() argument must be a string, a bytes-like object or a real number, not";
@@ -205,7 +205,7 @@ fn search_helpers_cover_edge_branches() {
     };
     assert_eq!(dated.standing("MISSING"), Json::Null);
     let empty_ns = crate::argparse::Namespace::default();
-    assert!(list(&empty_ns, "missing").is_empty());
+    assert!(empty_ns.list("missing").is_empty());
     let mut caps = Caps::of(&empty_ns).unwrap();
     assert_eq!(caps.report(Json::Null).0, Json::Null);
     assert!(quotations_of(&Json::Null).is_empty());

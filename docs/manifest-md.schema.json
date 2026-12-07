@@ -94,29 +94,25 @@
         "type": "boolean"
       }
     },
-    "allOf": [
-      {
-        "if": {
-          "properties": {
-            "status": {
-              "const": "ok_superseded_version"
-            }
-          }
-        },
-        "then": {
-          "required": [
-            "version_is_current",
-            "current_version_start",
-            "current_version_has_document"
-          ],
-          "properties": {
-            "version_is_current": {
-              "const": false
-            }
-          }
+    "if": {
+      "properties": {
+        "status": {
+          "const": "ok_superseded_version"
         }
       }
-    ]
+    },
+    "then": {
+      "required": [
+        "version_is_current",
+        "current_version_start",
+        "current_version_has_document"
+      ],
+      "properties": {
+        "version_is_current": {
+          "const": false
+        }
+      }
+    }
   },
   "$defs": {
     "registerId": {

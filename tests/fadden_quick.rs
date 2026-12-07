@@ -16,7 +16,8 @@ use tax_radar_au::fadden::quick::{
 use tax_radar_au::fadden::{Exc, Run};
 use tax_radar_au::pypath::realpath;
 #[cfg(feature = "fake-http")]
-use tax_radar_au::pyzlib::crc32;
+#[path = "support/zip.rs"]
+mod zip;
 
 const HIT: &str = "1. Income Tax Assessment Act 1997: 8-1 General deductions\n";
 
@@ -640,47 +641,14 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
         .collect();
     assert_eq!(ordered.len(), 9);
 
-    let html = b"<html><body>\
+    let html = "<html><body>\
         <p class=\"ActHead4\"><span class=\"CharSectno\">8-1</span> General deductions</p>\
         <p class=\"subsection\">General deductions apply to assessable income.</p>\
         </body></html>";
-    let name = b"document_1.xhtml";
-    let mut epub = Vec::new();
-    let mut central = Vec::new();
-    let sizes = [crc32(html, 0), html.len() as u32, html.len() as u32];
-    epub.extend(b"PK\x03\x04");
-    for v in [20u16, 0, 0, 0, 33] {
-        epub.extend(v.to_le_bytes());
-    }
-    sizes.iter().for_each(|v| epub.extend(v.to_le_bytes()));
-    for v in [name.len() as u16, 0] {
-        epub.extend(v.to_le_bytes());
-    }
-    epub.extend(name);
-    epub.extend(html);
-    central.extend(b"PK\x01\x02");
-    for v in [20u16, 20, 0, 0, 0, 33] {
-        central.extend(v.to_le_bytes());
-    }
-    sizes.iter().for_each(|v| central.extend(v.to_le_bytes()));
-    for v in [name.len() as u16, 0, 0, 0, 0] {
-        central.extend(v.to_le_bytes());
-    }
-    for v in [0u32, 0] {
-        central.extend(v.to_le_bytes());
-    }
-    central.extend(name);
-    let (start, size) = (epub.len() as u32, central.len() as u32);
-    epub.extend(central);
-    epub.extend(b"PK\x05\x06");
-    for v in [0u16, 0, 1, 1] {
-        epub.extend(v.to_le_bytes());
-    }
-    for v in [size, start] {
-        epub.extend(v.to_le_bytes());
-    }
-    epub.extend(0u16.to_le_bytes());
-    let epub_str: String = epub.iter().map(|&b| char::from(b)).collect();
+    let epub_str: String = zip::epub_bytes(&[html])
+        .into_iter()
+        .map(char::from)
+        .collect();
 
     let mut responses: Vec<Value> = Vec::new();
     // 1. versions probe

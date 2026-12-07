@@ -14,10 +14,9 @@
 //! whose text trips the corpus PII patterns is excluded and the run exits 1.
 use crate::py::strip_points;
 use crate::pyjson::obj as object;
-use sha2::{Digest, Sha256};
 
-use super::http::{self, Failure, Http};
-use super::{Exc, Run, json_error, pii};
+use super::http::{self, Http};
+use super::{Exc, Run, json_error, pii, pts as points, sha256_hex, write_new};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::htmlparser::{self, Event};
 use crate::py;
@@ -140,10 +139,6 @@ fn canonical(points: &[u32]) -> Vec<u32> {
 
 pub(super) fn canonical_docid(docid: &str) -> Vec<u32> {
     canonical(&points(docid))
-}
-
-fn points(text: &str) -> Vec<u32> {
-    text.chars().map(u32::from).collect()
 }
 
 /// The meta tags and paragraph blocks of a Legal Database page, collected as
@@ -431,20 +426,12 @@ pub fn parse_document(raw: &[u8], docid: &str) -> Result<Parsed, RulingsError> {
         decode(raw).ok_or_else(|| refused(format!("{docid}: response is not UTF-8")))?;
     let parser = LawParser::feed(&page);
     // `{k.lower(): v for k, v in parser.meta.items()}`: a later key wins.
-    let mut meta: Vec<(String, String)> = Vec::new();
-    for (k, v) in &parser.meta {
-        let key = k.to_lowercase();
-        match meta.iter_mut().find(|(m, _)| *m == key) {
-            Some(slot) => slot.1 = v.clone(),
-            None => meta.push((key, v.clone())),
-        }
-    }
-    let field = |name: &str| -> String {
-        meta.iter()
-            .find(|(k, _)| k == name)
-            .map(|(_, v)| v.clone())
-            .unwrap_or_default()
-    };
+    let meta: std::collections::HashMap<String, &str> = parser
+        .meta
+        .iter()
+        .map(|(k, v)| (k.to_lowercase(), v.as_str()))
+        .collect();
+    let field = |name: &str| -> String { meta.get(name).copied().unwrap_or_default().to_string() };
     let either = |a: &str, b: &str| -> String {
         let first = field(a);
         if first.is_empty() { field(b) } else { first }
@@ -630,25 +617,7 @@ pub fn fetch(
 /// (`HTTP <code>` or the transport error's name). A rate limit, server fault or
 /// transport failure is retried; any other status is not.
 pub fn get(http: &mut dyn Http, url: &str) -> Result<Result<http::Response, String>, Exc> {
-    let mut failure = "no attempt made".to_string();
-    let mut request = http::Request::default();
-    for number in 1..=http::TRIES {
-        http::attempt(http, number);
-        match http.get(url, Some(MAX_BYTES + 1), &mut request) {
-            Ok(response) => return Ok(Ok(response)),
-            Err(Failure::Status(code)) => {
-                failure = format!("HTTP {code}");
-                if code != 429 && code < 500 {
-                    break;
-                }
-            }
-            Err(Failure::Transport(name)) => failure = name,
-            Err(Failure::Uncaught { class, message }) => {
-                return Err(http::uncaught(class, message));
-            }
-        }
-    }
-    Ok(Err(failure))
+    http::get_with_limit(http, url, MAX_BYTES)
 }
 
 /// The fetched page for `docid`, or why it is refused.
@@ -736,14 +705,13 @@ pub fn load_targets(path: &str) -> Result<Vec<String>, TargetsError> {
 /// `_safe_name(docid)`: a readable stem plus a digest of the canonical docid.
 pub fn safe_name(docid: &str) -> String {
     let readable = pyre::re("[^A-Za-z0-9]+", 0).sub("_", docid);
-    let digest = Sha256::digest(
+    let hex = sha256_hex(
         canonical(&points(docid))
             .into_iter()
             .filter_map(char::from_u32)
             .collect::<String>()
             .as_bytes(),
     );
-    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
     format!("{}-{}", readable.trim_matches('_'), &hex[..16])
 }
 
@@ -753,14 +721,6 @@ fn s(text: &str) -> Json {
 
 fn int(n: usize) -> Json {
     Json::Int(n.into())
-}
-
-fn write_new(path: &PyPath, bytes: &[u8]) -> Result<(), Exc> {
-    use std::io::Write;
-    let mut file = crate::pyos::create_new(&path.display(), false)?;
-    file.write_all(bytes)
-        .map_err(crate::pyos::OsError::with(None, crate::pyos::Style::Errno))?;
-    Ok(())
 }
 
 fn text_bytes(points: &[u32]) -> Vec<u8> {
@@ -811,10 +771,7 @@ pub fn run(
             ));
             continue;
         }
-        let digest: String = Sha256::digest(&raw)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
+        let digest = sha256_hex(&raw);
         let raw_name = format!("raw/{}.html", safe_name(docid));
         if raw_files.iter().any(|(name, _)| *name == raw_name) {
             return Ok(Err(refused(format!(
@@ -1019,25 +976,6 @@ mod tests {
         assert!(verify("TXR/TR20991/NAT/ATO/00001", response).is_err());
     }
 
-    struct UncaughtHttp;
-    impl Http for UncaughtHttp {
-        fn get(
-            &mut self,
-            _: &str,
-            _: Option<usize>,
-            _: &mut http::Request,
-        ) -> Result<http::Response, http::Failure> {
-            Err(http::Failure::Uncaught {
-                class: "RuntimeError",
-                message: "boom".into(),
-            })
-        }
-        fn sleep(&mut self, _: f64) {}
-        fn today(&mut self) -> String {
-            "2026-01-01".into()
-        }
-    }
-
     #[test]
     fn rulings_edge_cases_and_nested_output_mkdir() {
         assert_eq!(canonical(&[0xd800]), vec![0xd800]);
@@ -1047,7 +985,7 @@ mod tests {
             "TXR/TR20241/NAT/ATO/00001",
         );
         assert!(doc.is_err());
-        let mut h = UncaughtHttp;
+        let mut h = http::opener_tests::UncaughtHttp("RuntimeError");
         h.sleep(0.0);
         assert!(get(&mut h, "https://www.ato.gov.au/x").is_err());
         let dir = tempfile::tempdir().unwrap();

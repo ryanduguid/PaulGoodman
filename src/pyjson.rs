@@ -778,22 +778,11 @@ fn utf16(data: &[u8], big: Option<bool>) -> Option<Vec<u32>> {
             }
         })
         .collect();
-    let mut out = Vec::with_capacity(units.len());
-    let mut i = 0;
-    while i < units.len() {
-        let u = u32::from(units[i]);
-        if (0xd800..0xdc00).contains(&u)
-            && i + 1 < units.len()
-            && (0xdc00..0xe000).contains(&u32::from(units[i + 1]))
-        {
-            out.push(0x10000 + ((u - 0xd800) << 10) + (u32::from(units[i + 1]) - 0xdc00));
-            i += 2;
-        } else {
-            out.push(u);
-            i += 1;
-        }
-    }
-    Some(out)
+    Some(
+        char::decode_utf16(units)
+            .map(|r| r.map_or_else(|e| u32::from(e.unpaired_surrogate()), u32::from))
+            .collect(),
+    )
 }
 
 fn utf32(data: &[u8], big: Option<bool>) -> Option<Vec<u32>> {

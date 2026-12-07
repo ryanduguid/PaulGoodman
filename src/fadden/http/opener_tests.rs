@@ -131,7 +131,7 @@ fn socket_errors_take_the_names_python_gives_them() {
 }
 
 /// A fake that scripts `get` alone, as the stages' simplest fakes do.
-struct Scripted(Vec<Result<Response, Failure>>);
+pub(in crate::fadden) struct Scripted(pub Vec<Result<Response, Failure>>);
 
 impl Http for Scripted {
     fn get(&mut self, _: &str, _: Option<usize>, _: &mut Request) -> Result<Response, Failure> {
@@ -140,6 +140,21 @@ impl Http for Scripted {
     fn sleep(&mut self, _: f64) {}
     fn today(&mut self) -> String {
         "2026-11-28".into()
+    }
+}
+
+pub(in crate::fadden) struct UncaughtHttp(pub &'static str);
+
+impl Http for UncaughtHttp {
+    fn get(&mut self, _: &str, _: Option<usize>, _: &mut Request) -> Result<Response, Failure> {
+        Err(Failure::Uncaught {
+            class: self.0,
+            message: "boom".into(),
+        })
+    }
+    fn sleep(&mut self, _: f64) {}
+    fn today(&mut self) -> String {
+        "2026-01-01".into()
     }
 }
 

@@ -99,21 +99,13 @@ fn set_key(value: &Json) -> Result<pyvalue::Key, Exc> {
     })
 }
 
-/// `{r["id"] for r in rows}`'s size, with the exceptions building it raises.
-fn distinct_ids(rows: &[Json]) -> Result<usize, Exc> {
-    let mut keys = std::collections::HashSet::new();
-    for row in rows {
-        keys.insert(set_key(getitem(row, "id")?)?);
-    }
-    Ok(keys.len())
-}
-
 /// `page_titles(keyword, collection)`.
 fn page_titles(http: &mut dyn Http, keyword: &str, collection: &str) -> Result<Vec<Json>, Stop> {
     let filter = format!(
         "collection eq '{collection}' and isInForce eq true and contains(name,'{keyword}')"
     );
     let (mut rows, mut skip) = (Vec::new(), 0);
+    let mut seen = std::collections::HashSet::new();
     loop {
         let url = format!(
             "{API}/titles?$top=100&$skip={skip}&$orderby=id&$filter={}&$select={SELECT}",
@@ -129,8 +121,11 @@ fn page_titles(http: &mut dyn Http, keyword: &str, collection: &str) -> Result<V
             ))));
         };
         let count = values.len();
+        for row in values {
+            seen.insert(set_key(getitem(row, "id")?)?);
+        }
         rows.extend(values.iter().cloned());
-        if distinct_ids(&rows)? != rows.len() {
+        if seen.len() != rows.len() {
             return Err(Stop::Exit(format!(
                 "duplicate ids while paging {}: unordered paging",
                 crate::py::repr_str(keyword)

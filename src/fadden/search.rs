@@ -25,7 +25,7 @@ use super::corpus_paths::{child, register_id, register_id_str};
 use super::quotes::{self, Quotation};
 use super::rulings::canonical_docid;
 use super::state::{self, Source};
-use super::{Exc, Run, sha256_hex as hex};
+use super::{Exc, Run, py_int, sha256_hex as hex};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyjson::{self, Json, PyStr};
 use crate::pyos::{OsError, Style};
@@ -1138,30 +1138,6 @@ fn text_or_null(value: Option<String>) -> Json {
     value.map_or(Json::Null, |s| Json::str(&s))
 }
 
-/// `int(value)` for `title.get("version_is_current", True)`.
-fn py_int(value: &Json) -> Result<Json, Exc> {
-    match value {
-        Json::Bool(b) => Ok(Json::Int(u8::from(*b).into())),
-        Json::Int(i) => Ok(Json::Int(i.clone())),
-        Json::Float(f) if f.is_nan() => Err(Exc::value("cannot convert float NaN to integer")),
-        Json::Float(f) if f.is_infinite() => Err(Exc::Overflow(
-            "cannot convert float infinity to integer".into(),
-        )),
-        Json::Float(f) => Ok(Json::Int(pyvalue::float_to_int(f.trunc()))),
-        Json::Str(PyStr::Text(s)) => crate::py::parse_int(s, 10)
-            .map(Json::Int)
-            .map_err(Exc::value),
-        Json::Str(PyStr::Lone(points)) => Err(Exc::value(crate::py::invalid_int_literal(
-            10,
-            &pyvalue::repr_points(points),
-        ))),
-        other => Err(Exc::Type(format!(
-            "int() argument must be a string, a bytes-like object or a real number, not '{}'",
-            type_name(other)
-        ))),
-    }
-}
-
 #[derive(Default)]
 struct Counts {
     rows: usize,
@@ -1391,7 +1367,9 @@ fn write_index(
     let outcome = (|| -> Result<(), Exc> {
         for entry in read {
             let title = &entry.title;
-            let current = py_int(title.get("version_is_current").unwrap_or(&Json::Bool(true)))?;
+            let current = Json::Int(py_int(
+                title.get("version_is_current").unwrap_or(&Json::Bool(true)),
+            )?);
             let values = [
                 Json::str(&entry.rid),
                 get(title, "name").clone(),
@@ -1792,14 +1770,13 @@ fn ranked(
     mode: SearchMode,
 ) -> Result<Vec<Json>, Exc> {
     let rid = optional_rid(connection, title)?;
-    let mut sections: Vec<String> = words
+    let sections: Vec<String> = words
         .iter()
         .filter(|w| pyre::fullmatch(SECTION_RE, 0, &normalise(w)))
         .map(|w| section_key(w))
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    sections.sort();
     let encoded: Vec<Json> = sections.iter().map(|s| Json::str(s)).collect();
     let sections_json: String = pyvalue::points_lossy(&dumps_line(&Json::Array(encoded), true));
     let expression = match_expression(words)?;
@@ -3446,13 +3423,6 @@ fn quote_parser() -> Parser {
         .arg(Action::flag("--json").help("print the result as one object"))
 }
 
-fn list(args: &crate::argparse::Namespace, key: &str) -> Vec<String> {
-    match args.get(key) {
-        Some(crate::argparse::Value::List(items)) => items.clone(),
-        _ => Vec::new(),
-    }
-}
-
 pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
     let outcome = match argv.first().map(String::as_str) {
         Some("cite-check") => execute_cite_check(&cite_check_parser().parse(&argv[1..])?, run),
@@ -3887,7 +3857,7 @@ fn query_results(
 ) -> Result<(Vec<Json>, Option<DatedReport>), Exc> {
     let title = args.str("title");
     let limit = opt_int(args, "limit", 10);
-    let words = list(args, "words");
+    let words = args.list("words");
     if args.flag("stem") && args.flag("exact") {
         return Err(refused("--stem and --exact cannot be combined"));
     }
@@ -3976,7 +3946,7 @@ fn execute_define(
 ) -> Result<i32, Exc> {
     let mut caps = Caps::of(args)?;
     let title = args.str("title");
-    let term = list(args, "term").join(" ");
+    let term = args.list("term").join(" ");
     let dated = args
         .str("as_at")
         .map(|date| define_as_at(connection, &term, title.as_deref(), &date))

@@ -506,14 +506,8 @@ pub fn md_table(rows: &[Vec<String>]) -> Result<Vec<String>, Exc> {
 /// lowercases to one of these letters, so an ASCII comparison is exact.
 fn is_document(name: &str) -> bool {
     let tail = |suffix: &str| {
-        let n = suffix.len();
-        let last: Vec<char> = name.chars().rev().take(n).collect();
-        last.len() == n
-            && last
-                .iter()
-                .rev()
-                .zip(suffix.chars())
-                .all(|(c, s)| c.is_ascii() && c.to_ascii_lowercase() == s)
+        name.len() >= suffix.len()
+            && name.as_bytes()[name.len() - suffix.len()..].eq_ignore_ascii_case(suffix.as_bytes())
     };
     tail(".html") || tail(".xhtml")
 }

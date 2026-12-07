@@ -9,7 +9,7 @@
 //! and `test_output_security.py` (download paths/dates).
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, atomic::AtomicBool, atomic::Ordering};
 
 use serde_json::{Value, json};
@@ -20,7 +20,10 @@ use tax_radar_au::fadden::download::{
 };
 use tax_radar_au::fadden::epub;
 use tax_radar_au::fadden::http::{Failure, Http, Request, Transfer, net_download};
-use tax_radar_au::pyzlib::crc32;
+
+#[path = "support/zip.rs"]
+mod zip;
+use zip::{checkout, epub_bytes, zip_bytes};
 
 const RID: &str = "C2099A00001";
 const NAME: &[u8] = b"document_1.xhtml";
@@ -55,60 +58,6 @@ fn b64(data: &[u8]) -> String {
         });
     }
     out
-}
-
-fn zip_bytes(members: &[(&str, u16, &[u8], &[u8])]) -> Vec<u8> {
-    let (mut out, mut central) = (Vec::new(), Vec::new());
-    for &(name, method, data, plain) in members {
-        let name = name.as_bytes();
-        let sizes = [crc32(plain, 0), data.len() as u32, plain.len() as u32];
-        let offset = out.len() as u32;
-        out.extend(b"PK\x03\x04");
-        for v in [20u16, 0, method, 0, 33] {
-            out.extend(v.to_le_bytes());
-        }
-        sizes.iter().for_each(|v| out.extend(v.to_le_bytes()));
-        for v in [name.len() as u16, 0] {
-            out.extend(v.to_le_bytes());
-        }
-        out.extend(name);
-        out.extend(data);
-        central.extend(b"PK\x01\x02");
-        for v in [20u16, 20, 0, method, 0, 33] {
-            central.extend(v.to_le_bytes());
-        }
-        sizes.iter().for_each(|v| central.extend(v.to_le_bytes()));
-        for v in [name.len() as u16, 0, 0, 0, 0] {
-            central.extend(v.to_le_bytes());
-        }
-        for v in [0u32, offset] {
-            central.extend(v.to_le_bytes());
-        }
-        central.extend(name);
-    }
-    let (start, size, count) = (out.len() as u32, central.len() as u32, members.len() as u16);
-    out.extend(central);
-    out.extend(b"PK\x05\x06");
-    for v in [0u16, 0, count, count] {
-        out.extend(v.to_le_bytes());
-    }
-    for v in [size, start] {
-        out.extend(v.to_le_bytes());
-    }
-    out.extend(0u16.to_le_bytes());
-    out
-}
-
-fn epub_bytes(bodies: &[&str]) -> Vec<u8> {
-    let names: Vec<String> = (1..=bodies.len())
-        .map(|i| format!("document_{i}.xhtml"))
-        .collect();
-    let entries: Vec<(&str, u16, &[u8], &[u8])> = names
-        .iter()
-        .zip(bodies.iter())
-        .map(|(n, b)| (n.as_str(), 0, b.as_bytes(), b.as_bytes()))
-        .collect();
-    zip_bytes(&entries)
 }
 
 type DownloadFn = Box<dyn FnMut(&str, &str, u64, Option<u64>, bool) -> Result<Transfer, Failure>>;
@@ -161,28 +110,6 @@ impl Http for DownloadScript {
         } else {
             self.now.clone()
         }
-    }
-}
-
-struct Checkout {
-    _dir: tempfile::TempDir,
-    scratch: PathBuf,
-    epub: PathBuf,
-}
-
-fn checkout() -> Checkout {
-    let dir = tempfile::tempdir().unwrap();
-    let proj = dir.path().join("proj");
-    let scratch = proj.join("fadden");
-    let epub = proj.join("corpus").join("epub");
-    std::fs::create_dir_all(&scratch).unwrap();
-    std::fs::create_dir_all(&epub).unwrap();
-    std::fs::write(proj.join("pyproject.toml"), "x\n").unwrap();
-    std::fs::write(proj.join("VERSION"), "x\n").unwrap();
-    Checkout {
-        _dir: dir,
-        scratch,
-        epub,
     }
 }
 

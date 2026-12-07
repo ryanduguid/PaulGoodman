@@ -68,13 +68,7 @@ fn ymd(text: &[u32]) -> Option<Date> {
 /// `date.fromisoformat(text)`; for this shape that is also
 /// `date.fromisoformat(text).isoformat() == text`.
 pub fn iso_date(text: &[u32]) -> bool {
-    text.len() == 10
-        && at(text, 4, '-')
-        && at(text, 7, '-')
-        && decimals(&text[0..4])
-        && decimals(&text[5..7])
-        && decimals(&text[8..10])
-        && ymd(text).is_some()
+    text.len() == 10 && at(text, 4, '-') && at(text, 7, '-') && ymd(text).is_some()
 }
 
 /// Which zone designators a timestamp may carry.

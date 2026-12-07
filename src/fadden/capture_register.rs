@@ -20,8 +20,9 @@ use std::io::{Read, Seek};
 use super::corpus_paths::{self, abspath};
 use super::http::{self, Failure, Http};
 use super::iso::{self, TextRefusal, Zone};
+use super::monitor_contract::{COLLECTIONS, OBSERVATION_STATES};
 use super::publication_bundles::bundle_bytes as json_bytes;
-use super::{Exc, Run};
+use super::{Exc, Run, pts};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyjson::{self, DecodeError, Json, PyStr};
 use crate::pyos::{self, OsError, Style};
@@ -51,13 +52,6 @@ pub const MAX_RESPONSE_BYTES: usize = 256 * 1024;
 const MAX_MANIFEST_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_ATTEMPTS: u32 = http::TRIES;
 const REQUEST_DELAY_SECONDS: f64 = 1.5;
-pub const OBSERVATION_STATES: [&str; 5] = [
-    "UNCHANGED",
-    "SUPERSEDED",
-    "CURRENT_NO_PUBLISHED_COMPILATION",
-    "NO_LONGER_IN_FORCE",
-    "LOOKUP_FAILED",
-];
 pub const FAILURE_CATEGORIES: [&str; 10] = [
     "TRANSPORT_ERROR",
     "HTTP_STATUS",
@@ -70,7 +64,6 @@ pub const FAILURE_CATEGORIES: [&str; 10] = [
     "INVALID_EXCHANGE",
     "NO_VERSION_EVIDENCE",
 ];
-const COLLECTIONS: [&str; 3] = ["Act", "LegislativeInstrument", "NotifiableInstrument"];
 const CORPUS: &str = "Commonwealth tax statutes and legislative instruments";
 const SOURCE: &str = "Federal Register of Legislation";
 
@@ -91,10 +84,6 @@ pub fn odata_context() -> String {
 }
 
 type P = Vec<u32>;
-
-fn pts(text: &str) -> P {
-    text.chars().map(u32::from).collect()
-}
 
 fn is(value: &Json, text: &str) -> bool {
     py_eq(value, &Json::str(text))
@@ -1270,7 +1259,7 @@ fn object_keys(value: &Json) -> Vec<String> {
     }
 }
 
-const TITLE_FIELDS: [&str; 10] = [
+pub(super) const TITLE_FIELDS: [&str; 10] = [
     "register_id",
     "name",
     "collection",
@@ -1282,7 +1271,7 @@ const TITLE_FIELDS: [&str; 10] = [
     "source_url",
     "register_page",
 ];
-const REQUEST_FIELDS: [&str; 10] = [
+pub(super) const REQUEST_FIELDS: [&str; 10] = [
     "role",
     "url",
     "checked_at",
@@ -1294,7 +1283,7 @@ const REQUEST_FIELDS: [&str; 10] = [
     "response_sha256",
     "evidence_path",
 ];
-const ITEM_FIELDS: [&str; 14] = [
+pub(super) const ITEM_FIELDS: [&str; 14] = [
     "register_id",
     "collection",
     "state",
@@ -1309,6 +1298,14 @@ const ITEM_FIELDS: [&str; 14] = [
     "capture_result_sha256",
     "primary_response_sha256",
     "primary_response_media_type",
+];
+pub(super) const RESULT_FIELDS: [&str; 6] = [
+    "register_id",
+    "collection",
+    "checked_at",
+    "state",
+    "error_category",
+    "requests",
 ];
 
 /// `_validate_staged_graph_inner(staging)`.
@@ -1412,9 +1409,7 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
         }
         title_order.push(title_id);
     }
-    let mut sorted = title_order.clone();
-    sorted.sort();
-    if title_order != sorted {
+    if !title_order.is_sorted() {
         return Err(capture_error("staged capture baseline order is invalid"));
     }
     // Every retrieved date is a validated ISO date, so text order is date order.
@@ -1424,12 +1419,6 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
             "staged capture baseline retrieval date is invalid",
         ));
     }
-    let title_of = |id: &str| -> &Json {
-        titles
-            .iter()
-            .find(|t| is(get(t, "register_id"), id))
-            .expect("a validated title")
-    };
 
     let capture_fields = [
         "schema_version",
@@ -1463,24 +1452,16 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
 
     let mut declared: Vec<(String, (String, i64))> = Vec::new();
     let mut validated_requests: Vec<&[Json]> = Vec::with_capacity(results.len());
-    let result_fields = [
-        "register_id",
-        "collection",
-        "checked_at",
-        "state",
-        "error_category",
-        "requests",
-    ];
     for (index, result) in results.iter().enumerate() {
         if !matches!(result, Json::Object(_)) {
             return Err(capture_error("staged capture result is invalid"));
         }
-        require_exact_fields(result, &result_fields)?;
+        require_exact_fields(result, &RESULT_FIELDS)?;
         let title_id = &title_order[index];
         if !is(get(result, "register_id"), title_id) {
             return Err(capture_error("staged capture result identity is invalid"));
         }
-        let title = title_of(title_id);
+        let title = &titles[index];
         if !py_eq(get(result, "collection"), get(title, "collection")) {
             return Err(capture_error("staged capture result collection is invalid"));
         }
@@ -1671,7 +1652,7 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
         require_exact_fields(item, &ITEM_FIELDS)?;
         let title_id = &title_order[index];
         let result = &results[index];
-        let title = title_of(title_id);
+        let title = &titles[index];
         let result_sha256 = sha256_id(&json_bytes(result)?);
         let hex = result_sha256.trim_start_matches("sha256:");
         let field = |name: &str| get(item, name);

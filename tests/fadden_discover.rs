@@ -9,41 +9,11 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use tax_radar_au::fadden::Run;
 use tax_radar_au::fadden::discover::{self, Stop};
-use tax_radar_au::fadden::http::{Failure, Http, Request, Response};
+use tax_radar_au::fadden::http::Failure;
 
-/// Answers each request with the next body; requests and waits are recorded in order.
-#[derive(Default)]
-struct Script {
-    bodies: Vec<Result<String, Failure>>,
-    events: Vec<String>,
-}
-
-impl Http for Script {
-    fn get(
-        &mut self,
-        url: &str,
-        _limit: Option<usize>,
-        _request: &mut Request,
-    ) -> Result<Response, Failure> {
-        self.events.push(format!("GET {url}"));
-        let next = if self.bodies.is_empty() {
-            Err(Failure::Transport("URLError".into()))
-        } else {
-            self.bodies.remove(0)
-        };
-        next.map(|body| Response {
-            url: url.into(),
-            content_type: "application/json".into(),
-            body: body.into_bytes(),
-        })
-    }
-    fn sleep(&mut self, seconds: f64) {
-        self.events.push(format!("sleep {seconds}"));
-    }
-    fn today(&mut self) -> String {
-        "2099-02-01".into()
-    }
-}
+#[path = "support/script.rs"]
+mod script;
+use script::Script;
 
 struct Checkout {
     _dir: tempfile::TempDir,

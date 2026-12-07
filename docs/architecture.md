@@ -8,7 +8,7 @@ real defect. The short version:
 - **`curl` does not truncate `-o` on transport failure**, so a shared temp file
   re-read the previous response and handed one Act another Act's compilation.
   The JSON stages read the response off the socket now, so they carry no temp
-  file to inherit; `download.py` still uses `curl`, to a per-title path.
+  file to inherit.
 - **The download endpoint answers in 2 shapes**, raw EPUB bytes or a JSON
   envelope with the file base64 inside. Sniff the first byte.
 - **HTTP errors and non-EPUB responses stop the download stage.** They are not

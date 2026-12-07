@@ -12,7 +12,7 @@ use crate::pyjson::obj as object;
 use std::collections::{BTreeSet, HashMap};
 
 use super::corpus_paths::{child, register_id, register_id_str};
-use super::{Exc, Run, json_error};
+use super::{Exc, Run, json_error, pts as points};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyio::Lines;
 use crate::pyjson::{self, DecodeError, Json, PyStr};
@@ -261,10 +261,6 @@ fn parser() -> Parser {
         .arg(Action::positional("new_root").help("corpus root of the later build"))
         .arg(Action::option("--title").help("compare only this register id"))
         .arg(Action::flag("--json").help("print one JSON object per title"))
-}
-
-fn points(text: &str) -> Vec<u32> {
-    text.chars().map(u32::from).collect()
 }
 
 type Reports = (BTreeSet<String>, BTreeSet<String>, Vec<(String, Json)>);

@@ -47,20 +47,8 @@ fn build_parser() -> Parser {
         )
 }
 
-/// Text-mode output: newlines become the platform's line separator.
-#[cfg(windows)]
-fn text(s: &str) -> Vec<u8> {
-    s.replace('\n', "\r\n").into_bytes()
-}
-
-/// Text-mode output: newlines become the platform's line separator.
-#[cfg(not(windows))]
-fn text(s: &str) -> Vec<u8> {
-    s.as_bytes().to_vec()
-}
-
 fn eprint(s: &str) {
-    let _ = std::io::stderr().write_all(&text(s));
+    let _ = std::io::stderr().write_all(&super::persist::text_bytes(s));
 }
 
 fn blocked(message: &str) -> i32 {
@@ -108,7 +96,7 @@ fn report(lines: &[String], code: i32) -> i32 {
         body.push_str(line);
         body.push('\n');
     }
-    if let Err(error) = write_stdout(&text(&body)) {
+    if let Err(error) = write_stdout(&super::persist::text_bytes(&body)) {
         let exc = OsError::new(&error, None, Style::Errno);
         eprint(&format!(
             "{PROG}: note: the run summary could not be written to stdout ({exc}); \
@@ -139,13 +127,13 @@ fn status_code(status: &Json) -> i32 {
 pub fn main(argv: &[String]) -> i32 {
     if argv == ["--version"] {
         let version = format!("{PROG} {}\n", env!("CARGO_PKG_VERSION"));
-        let _ = std::io::stdout().write_all(&text(&version));
+        let _ = std::io::stdout().write_all(&super::persist::text_bytes(&version));
         return 0;
     }
     let args = match build_parser().parse(argv) {
         Ok(args) => args,
         Err(Exit::Help(help)) => {
-            let _ = std::io::stdout().write_all(&text(&help));
+            let _ = std::io::stdout().write_all(&super::persist::text_bytes(&help));
             return 0;
         }
         Err(Exit::Error(message)) => {

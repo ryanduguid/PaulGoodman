@@ -93,22 +93,12 @@ impl Robots {
     /// Whether `path` may be fetched: the longest matching rule wins, Allow on a
     /// tie; an empty Disallow allows everything.
     pub fn allows(&self, path: &str) -> bool {
-        let mut best: Option<(usize, bool)> = None;
-        for (allow, pattern) in &self.rules {
-            if pattern.is_empty() || !matches(pattern, path) {
-                continue;
-            }
-            let better = match best {
-                None => true,
-                Some((length, verdict)) => {
-                    pattern.len() > length || (pattern.len() == length && *allow && !verdict)
-                }
-            };
-            if better {
-                best = Some((pattern.len(), *allow));
-            }
-        }
-        best.is_none_or(|(_, allow)| allow)
+        self.rules
+            .iter()
+            .filter(|(_, p)| !p.is_empty() && matches(p, path))
+            .map(|(allow, p)| (p.len(), *allow))
+            .max()
+            .is_none_or(|(_, allow)| allow)
     }
 }
 

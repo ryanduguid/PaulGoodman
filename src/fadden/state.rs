@@ -13,10 +13,8 @@
 //! nothing is written. The output directory must not exist; it holds the exact
 //! bytes each title returned (`raw/`), `markdown/<id>/` and a `sources.json`
 //! whose `state_register` names the source, which `search build` reads.
-use sha2::{Digest, Sha256};
-
-use super::http::{self, Failure, Http};
-use super::{Exc, Run};
+use super::http::{self, Http};
+use super::{Exc, Run, sha256_hex, write_new};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyjson::{Json, obj};
 use crate::pypath::PyPath;
@@ -178,25 +176,7 @@ fn get(
     url: &str,
     limit: usize,
 ) -> Result<Result<http::Response, String>, Exc> {
-    let mut failure = "no attempt made".to_string();
-    let mut request = http::Request::default();
-    for number in 1..=http::TRIES {
-        http::attempt(http, number);
-        match http.get(url, Some(limit + 1), &mut request) {
-            Ok(response) => return Ok(Ok(response)),
-            Err(Failure::Status(code)) => {
-                failure = format!("HTTP {code}");
-                if code != 429 && code < 500 {
-                    break;
-                }
-            }
-            Err(Failure::Transport(name)) => failure = name,
-            Err(Failure::Uncaught { class, message }) => {
-                return Err(http::uncaught(class, message));
-            }
-        }
-    }
-    Ok(Err(failure))
+    http::get_with_limit(http, url, limit)
 }
 
 /// The response body, refused when it is too large or came from another site.
@@ -244,13 +224,6 @@ fn text_bytes(points: &[u32]) -> Vec<u8> {
         .filter_map(|&cp| char::from_u32(cp))
         .collect::<String>()
         .into_bytes()
-}
-
-fn hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 /// `sections.jsonl` for one title, in the Commonwealth row model.
@@ -357,14 +330,6 @@ struct Fetched {
     raw: Vec<u8>,
 }
 
-fn write_new(path: &PyPath, bytes: &[u8]) -> Result<(), Exc> {
-    use std::io::Write;
-    let mut file = crate::pyos::create_new(&path.display(), false)?;
-    file.write_all(bytes)
-        .map_err(crate::pyos::OsError::with(None, crate::pyos::Style::Errno))?;
-    Ok(())
-}
-
 fn mkdir(path: &PyPath) -> Result<(), Exc> {
     std::fs::create_dir(path.fs()).map_err(|e| {
         Exc::Os(crate::pyos::OsError::new(
@@ -431,7 +396,7 @@ fn title_entry(source: &Source, parsed: &Parsed, raw: &[u8], retrieved: &str) ->
         ("jsonl_rows", Json::Int(parsed.rows.len().into())),
         ("register_page", s(&source.title_page(id))),
         ("source_url", s(&source.xml_url(id))),
-        ("source_sha256", s(&hex(raw))),
+        ("source_sha256", s(&sha256_hex(raw))),
         ("disclaimer", or_null(parsed.disclaimer.as_deref())),
     ])
 }
@@ -547,28 +512,13 @@ pub fn main(argv: &[String], run_state: &mut Run) -> Result<i32, Exit> {
 
 #[cfg(test)]
 mod tests {
+    use super::http::Failure;
     use super::*;
-
-    struct Script(Vec<Result<http::Response, Failure>>);
-    impl Http for Script {
-        fn get(
-            &mut self,
-            _: &str,
-            _: Option<usize>,
-            _: &mut http::Request,
-        ) -> Result<http::Response, Failure> {
-            self.0.remove(0)
-        }
-        fn sleep(&mut self, _: f64) {}
-        fn today(&mut self) -> String {
-            "2026-01-01".into()
-        }
-    }
 
     #[test]
     fn get_checked_jsonl_mkdir_and_pii_refusal_cover_edges() {
         let src = source("qld").unwrap();
-        let mut h = Script(vec![
+        let mut h = super::http::opener_tests::Scripted(vec![
             Err(Failure::Status(500)),
             Err(Failure::Transport("TimeoutError".into())),
             Err(Failure::Uncaught {
@@ -576,7 +526,6 @@ mod tests {
                 message: "bad".into(),
             }),
         ]);
-        assert_eq!(h.today(), "2026-01-01");
         assert!(matches!(
             get(&mut h, "https://www.legislation.qld.gov.au/x", 10),
             Err(Exc::Value { .. })
@@ -593,23 +542,7 @@ mod tests {
             body: vec![0; 11],
         };
         assert!(checked(src, "https://www.legislation.qld.gov.au/x", big, 10).is_err());
-        let parsed = Parsed {
-            id: "act-1".into(),
-            name: "Act".into(),
-            collection: "Acts",
-            as_at: "2026-01-01".into(),
-            in_force: "2026-01-01".into(),
-            disclaimer: None,
-            items: vec![],
-            rows: vec![Row {
-                kind: "section",
-                section: Some("1".into()),
-                anchor: None,
-                container: None,
-                heading: "s 1".into(),
-                text: "body".into(),
-            }],
-        };
+        let parsed = parse_pii("", "act-1", "Act").unwrap();
         let rows_out = String::from_utf8(jsonl(src, &parsed, "2026-01-01")).unwrap();
         assert!(rows_out.contains(&src.title_page("act-1")));
         let dir = tempfile::tempdir().unwrap();
@@ -664,7 +597,7 @@ mod tests {
             ..QLD
         };
         let url = custom.xml_url("act-1");
-        let mut h = Script(vec![Ok(http::Response {
+        let mut h = super::http::opener_tests::Scripted(vec![Ok(http::Response {
             url,
             content_type: String::new(),
             body: b"<x/>".to_vec(),

@@ -4,53 +4,20 @@
 //! `fadden retry13`: ported from `Retry13Tests` (`tests/corpus/test_pipeline_paths.py`),
 //! `Retry13MergeTests` and `Retry13ManifestWriteTests` (`tests/corpus/test_regressions.py`),
 //! and bad-date security tests (`tests/corpus/test_output_security.py`).
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::{Value, json};
 use tax_radar_au::fadden::http::{Failure, Http, Request, Transfer};
 use tax_radar_au::fadden::{Run, retry13};
-use tax_radar_au::pyzlib::crc32;
+
+#[path = "support/zip.rs"]
+mod zip;
+use zip::checkout;
 
 const RID: &str = "C2099A00001";
 
 fn epub_bytes(html: &str) -> Vec<u8> {
-    let (mut out, mut central) = (Vec::new(), Vec::new());
-    let name = b"document_1.xhtml";
-    let plain = html.as_bytes();
-    let sizes = [crc32(plain, 0), plain.len() as u32, plain.len() as u32];
-    out.extend(b"PK\x03\x04");
-    for v in [20u16, 0, 0, 0, 33] {
-        out.extend(v.to_le_bytes());
-    }
-    sizes.iter().for_each(|v| out.extend(v.to_le_bytes()));
-    for v in [name.len() as u16, 0] {
-        out.extend(v.to_le_bytes());
-    }
-    out.extend(name);
-    out.extend(plain);
-    central.extend(b"PK\x01\x02");
-    for v in [20u16, 20, 0, 0, 0, 33] {
-        central.extend(v.to_le_bytes());
-    }
-    sizes.iter().for_each(|v| central.extend(v.to_le_bytes()));
-    for v in [name.len() as u16, 0, 0, 0, 0] {
-        central.extend(v.to_le_bytes());
-    }
-    for v in [0u32, 0] {
-        central.extend(v.to_le_bytes());
-    }
-    central.extend(name);
-    let (start, size) = (out.len() as u32, central.len() as u32);
-    out.extend(central);
-    out.extend(b"PK\x05\x06");
-    for v in [0u16, 0, 1, 1] {
-        out.extend(v.to_le_bytes());
-    }
-    for v in [size, start] {
-        out.extend(v.to_le_bytes());
-    }
-    out.extend(0u16.to_le_bytes());
-    out
+    zip::epub_bytes(&[html])
 }
 
 type DownloadAction = Box<dyn FnMut(&str, &str) -> Result<Transfer, Failure>>;
@@ -94,28 +61,6 @@ impl Http for RetryHttp {
 
     fn today(&mut self) -> String {
         "2099-02-01".into()
-    }
-}
-
-struct Checkout {
-    _dir: tempfile::TempDir,
-    scratch: PathBuf,
-    epub: PathBuf,
-}
-
-fn checkout() -> Checkout {
-    let dir = tempfile::tempdir().unwrap();
-    let proj = dir.path().join("proj");
-    let scratch = proj.join("fadden");
-    let epub = proj.join("corpus").join("epub");
-    std::fs::create_dir_all(&scratch).unwrap();
-    std::fs::create_dir_all(&epub).unwrap();
-    std::fs::write(proj.join("pyproject.toml"), "x\n").unwrap();
-    std::fs::write(proj.join("VERSION"), "x\n").unwrap();
-    Checkout {
-        _dir: dir,
-        scratch,
-        epub,
     }
 }
 

@@ -22,31 +22,14 @@ use super::corpus_paths::{
     script_dir_in, version_date, version_rows,
 };
 use super::http::{self, Http};
-use super::{Exc, Run, get, getitem, head, iterate, json_error, round_half_even};
+use super::{Exc, Run, get, getitem, head, iterate, json_error, pts as text, py_len as len};
 use crate::argparse::Exit;
 use crate::pyjson::{self, Json};
 use crate::pypath;
-use crate::pyvalue::{str_points, type_name};
+use crate::pyvalue::str_points;
 
 const API: &str = "https://api.prod.legislation.gov.au/v1";
 const DELAY: f64 = 1.5;
-
-/// `len(value)`, or the TypeError `len` raises.
-fn len(value: &Json) -> Result<usize, Exc> {
-    match value {
-        Json::Array(items) => Ok(items.len()),
-        Json::Object(pairs) => Ok(pairs.len()),
-        Json::Str(s) => Ok(s.code_points().len()),
-        other => Err(Exc::Type(format!(
-            "object of type '{}' has no len()",
-            type_name(other)
-        ))),
-    }
-}
-
-fn text(s: &str) -> Vec<u32> {
-    s.chars().map(u32::from).collect()
-}
 
 /// `"%-<width>s" % value`.
 fn padded(value: &Json, width: usize) -> Vec<u32> {
@@ -114,7 +97,7 @@ fn titles(module: &str, argv: &[String], run: &mut Run) -> Result<Option<Json>, 
     }
     let retrieved = str_points(getitem(&src, "retrieved")?);
     let count = len(&acts)?;
-    let minutes = round_half_even(count as f64 * DELAY / 60.0).max(1);
+    let minutes = ((count as f64 * DELAY / 60.0).round_ties_even() as i64).max(1);
     run.print_points(
         &[
             text("Built "),

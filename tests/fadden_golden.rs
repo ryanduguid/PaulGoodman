@@ -95,9 +95,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use regex::Regex;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use tax_radar_au::pyjson;
 
+#[path = "support/helpers.rs"]
+mod helpers;
+use helpers::{sha256_hex, tempdir};
 #[path = "support/search_index.rs"]
 mod search_index;
 
@@ -280,9 +282,9 @@ fn snapshot(
                 // `discover` also selects the title's unincorporated-amendments
                 // flag, which Python's request log lacks (see the module comment).
                 let text = text.replace(",hasCommencedUnincorporatedAmendments", "");
-                sha256(&WHOLE_SLEEP.replace_all(&text, "sleep $1"))
+                sha256_hex(WHOLE_SLEEP.replace_all(&text, "sleep $1").as_bytes())
             } else {
-                sha256(&departed(family, &rel, &text))
+                sha256_hex(departed(family, &rel, &text).as_bytes())
             }
         });
         found.insert(
@@ -356,18 +358,11 @@ fn content(value: &Value) -> Option<Vec<u8>> {
     )
 }
 
-fn sha256(text: &str) -> String {
-    Sha256::digest(text.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
 /// Output against Python's: the text itself, or for long output its SHA-256.
 fn same_text(actual: &str, expected: &Value) -> bool {
     match expected {
         Value::String(text) => actual == text,
-        other => other["sha256"].as_str() == Some(&sha256(actual)),
+        other => other["sha256"].as_str() == Some(&sha256_hex(actual.as_bytes())),
     }
 }
 
@@ -386,13 +381,6 @@ fn unordered(family: &str, line: &str) -> String {
             )
         })
         .into_owned()
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 /// `item`'s `bytes` and `sha256` against the file at `file`.
@@ -1102,17 +1090,4 @@ fn dated_cli_keeps_a_complete_report_and_an_independent_legacy_manifest() {
         serde_json::from_str(&std::fs::read_to_string(&legacy_path).unwrap()).unwrap();
     assert_eq!(manifest, report["resolved"]);
     assert_eq!(std::fs::read_to_string(&report_path).unwrap(), report_text);
-}
-
-/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
-/// the `/var` link, and a capture refuses a path with a link among its ancestors.
-fn tempdir() -> tempfile::TempDir {
-    let base = std::env::temp_dir();
-    // Windows resolves to a `\?\` path no stage accepts, and has no link to resolve.
-    let base = if cfg!(windows) {
-        base
-    } else {
-        base.canonicalize().unwrap()
-    };
-    tempfile::Builder::new().tempdir_in(base).unwrap()
 }

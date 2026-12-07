@@ -11,13 +11,16 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use tax_radar_au::fadden::live_evidence::{
     self as live, LiveEvidenceExport, Step, export_live_evidence_bundles, live_message,
 };
 use tax_radar_au::fadden::{Exc, Run};
 use tax_radar_au::pyjson;
 use tax_radar_au::pyos::OsError;
+
+#[path = "support/helpers.rs"]
+mod helpers;
+use helpers::{sha256_id, tempdir};
 
 const DEFAULT_RESPONSE: &[u8] = b"{\"@odata.context\":\"https://api.prod.legislation.gov.au/v1/\
 $metadata#Versions(titleId,start,compilationNumber,registerId,\
@@ -38,14 +41,6 @@ type Hook = Box<dyn FnMut(Step) -> Option<OsError>>;
 fn json_bytes(value: &Value) -> Vec<u8> {
     let json = pyjson::loads(&value.to_string()).unwrap();
     tax_radar_au::fadden::publication_bundles::bundle_bytes(&json).unwrap()
-}
-
-fn sha256_id(bytes: &[u8]) -> String {
-    let hex: String = Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    format!("sha256:{hex}")
 }
 
 fn s(path: &Path) -> &str {
@@ -925,36 +920,12 @@ fn registration_is_independent_from_compilation_start_and_previous_number_may_be
     );
     assert_eq!(bundle["baseline_title"]["compilation_number"], Value::Null);
     // Registration stays its own source fact in the retained response.
-    let raw = base64_decode(bundle["primary_response_base64"].as_str().unwrap());
+    let raw = tax_radar_au::fadden::download::decode_base64_strict(
+        bundle["primary_response_base64"].as_str().unwrap(),
+    )
+    .unwrap();
     let registered = b"\"registeredAt\":\"2026-08-27T17:31:41.1234567+10:00\"";
     assert!(raw.windows(registered.len()).any(|w| w == registered));
-}
-
-/// Standard padded base64, as `base64.b64decode(text, validate=True)` reads it.
-#[cfg(windows)]
-fn base64_decode(text: &str) -> Vec<u8> {
-    let value = |c: u8| match c {
-        b'A'..=b'Z' => c - b'A',
-        b'a'..=b'z' => c - b'a' + 26,
-        b'0'..=b'9' => c - b'0' + 52,
-        b'+' => 62,
-        b'/' => 63,
-        _ => panic!("not base64: {c}"),
-    };
-    let mut out = Vec::new();
-    for chunk in text.as_bytes().chunks(4) {
-        let digits: Vec<u8> = chunk
-            .iter()
-            .filter(|&&c| c != b'=')
-            .map(|&c| value(c))
-            .collect();
-        let bits = digits
-            .iter()
-            .fold(0u32, |acc, &d| (acc << 6) | u32::from(d))
-            << (6 * (4 - digits.len()));
-        out.extend_from_slice(&bits.to_be_bytes()[1..digits.len()]);
-    }
-    out
 }
 
 // ------------------------------------------------------------ filesystem
@@ -1859,17 +1830,4 @@ fn a_manifest_that_grows_after_opening_is_refused() {
         "capture graph is not a verified Stage 3A graph."
     );
     assert!(!root.join("output").exists());
-}
-
-/// A temporary directory under the resolved temp path: macOS keeps `$TMPDIR` behind
-/// the `/var` link, and a capture refuses a path with a link among its ancestors.
-fn tempdir() -> tempfile::TempDir {
-    let base = std::env::temp_dir();
-    // Windows resolves to a `\?\` path no stage accepts, and has no link to resolve.
-    let base = if cfg!(windows) {
-        base
-    } else {
-        base.canonicalize().unwrap()
-    };
-    tempfile::Builder::new().tempdir_in(base).unwrap()
 }

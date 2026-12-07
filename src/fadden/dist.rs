@@ -23,20 +23,16 @@ use super::corpus_paths::{
 use super::dist_verify::{self, LICENCE_EXCLUDED, expected_title_files, verify_distribution};
 use super::pii::{self, Approved, Unapproved};
 use super::rulings_dist;
-use super::{Exc, Run, get, getitem, iterate, json_error};
+use super::{Exc, Run, get, getitem, iterate, json_error, pts};
 use crate::argparse::Exit;
 use crate::py;
 use crate::pyio::Lines;
-use crate::pyjson::{self, Json, PyStr};
+use crate::pyjson::{self, Json, PyStr, set_field};
 use crate::pyos::{self, OsError, Style};
 use crate::pypath;
 use crate::pyvalue::{self, Key, Stop, dumps_line, str_points, type_name};
 
 type P = Vec<u32>;
-
-fn pts(text: &str) -> P {
-    text.chars().map(u32::from).collect()
-}
 
 fn exists(path: &str) -> bool {
     std::fs::symlink_metadata(path).is_ok()
@@ -721,13 +717,7 @@ pub fn render_rates_markdown(records: &[Json]) -> Result<P, Exc> {
     if let Some(error) = join_error {
         return Err(error);
     }
-    let mut out = Vec::new();
-    for (i, line) in md.into_iter().enumerate() {
-        if i > 0 {
-            out.push(0x0a);
-        }
-        out.extend(line);
-    }
+    let mut out = md.join(&0x0a);
     out.push(0x0a);
     Ok(out)
 }
@@ -796,15 +786,6 @@ pub fn replace_readme_collection_counts(text: &str, acts: usize, instruments: us
 fn load(path: &str) -> Result<Json, Exc> {
     let text = crate::pyio::read_text(path)?;
     pyjson::loads_standard(&text).map_err(json_error)
-}
-
-fn set(object: &mut Json, key: &str, value: Json) {
-    if let Json::Object(pairs) = object {
-        match pairs.iter_mut().find(|(k, _)| k.as_str() == Some(key)) {
-            Some(slot) => slot.1 = value,
-            None => pairs.push((PyStr::Text(key.into()), value)),
-        }
-    }
 }
 
 /// The string `json.dumps` writes for a dict key: str as it is, numbers,
@@ -1218,11 +1199,7 @@ pub fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
 
 /// `len(text.split())` on a row's text, or the AttributeError a non-str raises.
 fn word_count(text: &Json) -> Result<usize, Exc> {
-    let points = str_field(text, "split")?;
-    Ok(points
-        .split(|&cp| char::from_u32(cp).is_some_and(py::is_space))
-        .filter(|w| !w.is_empty())
-        .count())
+    Ok(dist_verify::words(&str_field(text, "split")?))
 }
 
 /// Sections of finalize's README that describe what the distribution leaves
@@ -1494,7 +1471,7 @@ fn copy_date(
     for title in &mut titles {
         let rid = register_id(title.at("register_id"))?;
         copy_title(source, target, &rid, title, approved)?;
-        set(
+        set_field(
             title,
             "files",
             compilations::digests(&child(target, &["markdown", &rid])?)?,
@@ -1619,9 +1596,9 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
             continue;
         }
         let mut copy = title.clone();
-        set(&mut copy, "register_id", Json::str(&rid));
-        set(&mut copy, "epub", Json::Null);
-        set(&mut copy, "epub_included", Json::Bool(false));
+        set_field(&mut copy, "register_id", Json::str(&rid));
+        set_field(&mut copy, "epub", Json::Null);
+        set_field(&mut copy, "epub_included", Json::Bool(false));
         titles.push(copy);
     }
 
@@ -1698,7 +1675,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
             rates_dropped += 1;
             continue;
         }
-        set(
+        set_field(
             &mut record,
             "rate_id",
             Json::str(&format!("R{:05}", rate_records.len() + 1)),
@@ -1745,63 +1722,53 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         ));
     }
     let count_where = |f: &dyn Fn(&Json) -> bool| titles.iter().filter(|t| f(t)).count();
-    let acts = stats.get(&act);
-    let counts = Json::Object(
-        [
-            ("titles", int(titles.len())),
-            ("acts", int(acts)),
-            ("instruments", int(titles.len() - acts)),
-            ("by_collection", Json::Object(by_collection)),
-            ("titles_without_epub", int(unavailable.len())),
-            ("jsonl_rows", int(kept_rows)),
-            ("words_body_only", int(kept_words)),
-            ("epub_bytes", int(0)),
-            ("rows_with_section_id", int(section_rows)),
-            (
-                "rows_container",
-                int(kind_counts.get(&Json::str("container"))),
-            ),
-            (
-                "rows_unnumbered",
-                int(kind_counts.get(&Json::str("unnumbered"))),
-            ),
-            (
-                "rows_introductory",
-                int(kind_counts.get(&Json::str("introductory"))),
-            ),
-            (
-                "titles_no_keyword_in_current_name",
-                int(count_where(&|t| !field(t, "keywords_in_name").truthy())),
-            ),
-            (
-                "titles_whole_act_chunk",
-                int(count_where(&|t| {
-                    pyvalue::py_eq(field(t, "granularity"), &Json::str("whole_act"))
-                })),
-            ),
-            (
-                "titles_table_block_chunk",
-                int(count_where(&|t| {
-                    pyvalue::py_eq(field(t, "granularity"), &Json::str("table_block"))
-                })),
-            ),
-            (
-                "titles_with_endnotes",
-                int(count_where(&|t| field(t, "endnotes").truthy())),
-            ),
-            (
-                "titles_not_current_version",
-                int(count_where(&|t| {
-                    matches!(t.get("version_is_current"), Some(Json::Bool(false)))
-                })),
-            ),
-        ]
-        .into_iter()
-        .map(|(k, v)| (PyStr::Text(k.into()), v))
-        .collect(),
-    );
     let table_block =
         count_where(&|t| pyvalue::py_eq(field(t, "granularity"), &Json::str("table_block")));
+    let acts = stats.get(&act);
+    let counts = Json::obj([
+        ("titles", int(titles.len())),
+        ("acts", int(acts)),
+        ("instruments", int(titles.len() - acts)),
+        ("by_collection", Json::Object(by_collection)),
+        ("titles_without_epub", int(unavailable.len())),
+        ("jsonl_rows", int(kept_rows)),
+        ("words_body_only", int(kept_words)),
+        ("epub_bytes", int(0)),
+        ("rows_with_section_id", int(section_rows)),
+        (
+            "rows_container",
+            int(kind_counts.get(&Json::str("container"))),
+        ),
+        (
+            "rows_unnumbered",
+            int(kind_counts.get(&Json::str("unnumbered"))),
+        ),
+        (
+            "rows_introductory",
+            int(kind_counts.get(&Json::str("introductory"))),
+        ),
+        (
+            "titles_no_keyword_in_current_name",
+            int(count_where(&|t| !field(t, "keywords_in_name").truthy())),
+        ),
+        (
+            "titles_whole_act_chunk",
+            int(count_where(&|t| {
+                pyvalue::py_eq(field(t, "granularity"), &Json::str("whole_act"))
+            })),
+        ),
+        ("titles_table_block_chunk", int(table_block)),
+        (
+            "titles_with_endnotes",
+            int(count_where(&|t| field(t, "endnotes").truthy())),
+        ),
+        (
+            "titles_not_current_version",
+            int(count_where(&|t| {
+                matches!(t.get("version_is_current"), Some(Json::Bool(false)))
+            })),
+        ),
+    ]);
     let mut not_current = Vec::new();
     let mut not_current_listed = 0;
     if let Some(items) = get(&src, "titles_not_current_version")? {
@@ -1842,27 +1809,27 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     }
     excluded.sort_by(|a, b| a.0.cmp(&b.0));
     let mut out = src.clone();
-    set(&mut out, "titles", Json::Array(titles.clone()));
-    set(&mut out, "counts", counts);
-    set(&mut out, "titles_count", int(titles.len()));
-    set(&mut out, "titles_without_epub", Json::Array(unavailable));
-    set(
+    set_field(&mut out, "titles", Json::Array(titles.clone()));
+    set_field(&mut out, "counts", counts);
+    set_field(&mut out, "titles_count", int(titles.len()));
+    set_field(&mut out, "titles_without_epub", Json::Array(unavailable));
+    set_field(
         &mut out,
         "titles_not_current_version",
         Json::Array(not_current),
     );
-    set(
+    set_field(
         &mut out,
         "excluded_titles",
         Json::Array(excluded.into_iter().map(|(_, e)| e).collect()),
     );
     if !dates.is_empty() {
         let listed = dates.iter().map(|d| Json::str(d)).collect();
-        set(&mut out, compilations::FOLDER, Json::Array(listed));
+        set_field(&mut out, compilations::FOLDER, Json::Array(listed));
     }
     match get(&src, "licence_note")? {
         Some(note) if note.as_str() == Some(super::finalize::LICENCE_NOTE) => {
-            set(&mut out, "licence_note", Json::str(DIST_LICENCE_NOTE));
+            set_field(&mut out, "licence_note", Json::str(DIST_LICENCE_NOTE));
         }
         Some(_) => run.print(
             "sources.json: licence_note left as given, since it is not the note finalize writes",
@@ -2313,11 +2280,11 @@ mod tests {
     #[test]
     fn set_changes_only_an_object() {
         let mut list = Json::Array(vec![int(1)]);
-        set(&mut list, "rate_id", Json::str("R00001"));
+        set_field(&mut list, "rate_id", Json::str("R00001"));
         assert!(matches!(&list, Json::Array(items) if items.len() == 1));
         let mut object = Json::obj([("rate_id", Json::str("R00009"))]);
-        set(&mut object, "rate_id", Json::str("R00001"));
-        set(&mut object, "kind", Json::str("rate"));
+        set_field(&mut object, "rate_id", Json::str("R00001"));
+        set_field(&mut object, "kind", Json::str("rate"));
         assert_eq!(
             dumps_line(&object, false),
             pts(r#"{"rate_id": "R00001", "kind": "rate"}"#)
