@@ -266,10 +266,11 @@ fn second_scan(run: &mut Run) -> Result<i32, Exc> {
     let flagged = load(&pypath::join(&scratch, "pii_flagged.json"))?;
     let mut known: HashSet<String> = HashSet::new();
     for item in iterate(&flagged)? {
-        let value = getitem(&item, "register_id")?;
-        dict_key(value, "set element")?;
-        if let Json::Str(PyStr::Text(id)) = value {
-            known.insert(id.clone());
+        match getitem(&item, "register_id")? {
+            Json::Str(PyStr::Text(id)) => {
+                known.insert(id.clone());
+            }
+            other => drop(dict_key(other, "set element")?),
         }
     }
     let approved =

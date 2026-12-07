@@ -1211,17 +1211,19 @@ pub fn build_with_rulings(
     let mut names: HashMap<String, Option<String>> = HashMap::with_capacity(read.len());
     for entry in &read {
         let name = entry.title.get("name").ok_or(Exc::Key("'name'".into()))?;
-        pyvalue::key(name).map_err(|m| {
-            Exc::Type(format!(
-                "cannot use '{}' as a dict key ({m})",
-                type_name(name)
-            ))
-        })?;
-        if let Json::Str(PyStr::Text(text)) = name {
-            names
-                .entry(text.clone())
-                .and_modify(|slot| *slot = None)
-                .or_insert_with(|| Some(entry.rid.clone()));
+        match name {
+            Json::Str(PyStr::Text(text)) => {
+                names
+                    .entry(text.clone())
+                    .and_modify(|slot| *slot = None)
+                    .or_insert_with(|| Some(entry.rid.clone()));
+            }
+            other => drop(pyvalue::key(other).map_err(|m| {
+                Exc::Type(format!(
+                    "cannot use '{}' as a dict key ({m})",
+                    type_name(other)
+                ))
+            })?),
         }
     }
     let counts = publish(&destination, |temporary| {
