@@ -1032,17 +1032,17 @@ fn read_status<R: BufRead>(reader: &mut R) -> Result<(String, u16), Failure> {
         return Err(transport("RemoteDisconnected"));
     }
     let (version, status) = match py::split_whitespace(&line).as_slice() {
-        [version, status, ..] => (version.clone(), status.clone()),
-        _ => (String::new(), String::new()),
+        [version, status, ..] => (*version, *status),
+        _ => ("", ""),
     };
     if !version.starts_with("HTTP/") {
         return Err(transport("BadStatusLine"));
     }
-    let status = py_int(&status)
+    let status = py_int(status)
         .and_then(|n| u16::try_from(&n).ok())
         .filter(|n| (100..=999).contains(n))
         .ok_or_else(|| transport("BadStatusLine"))?;
-    Ok((version, status))
+    Ok((version.to_string(), status))
 }
 
 /// `_read_headers(fp)`: the raw lines up to the blank line or the end.
@@ -2085,7 +2085,7 @@ mod fake {
 
     /// Write a scripted body to `part`, appending for a resumed transfer.
     fn write_part(part: &str, body: &[u8], append: bool) -> Result<(), Failure> {
-        let mut file = open_part(part, append, super::os_error)?;
+        let mut file = super::open_part(part, append, super::os_error)?;
         file.write_all(body).map_err(super::os_error)?;
         file.flush().map_err(super::os_error)
     }

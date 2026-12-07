@@ -12,7 +12,7 @@ use crate::pyjson::obj as object;
 use std::collections::{BTreeSet, HashMap};
 
 use super::corpus_paths::{child, register_id, register_id_str};
-use super::{Exc, Run, pts as points};
+use super::{Exc, Run, json_error, pts as points};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyio::Lines;
 use crate::pyjson::{self, DecodeError, Json, PyStr};

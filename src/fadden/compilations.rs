@@ -581,7 +581,7 @@ mod tests {
         assert!(validate_omissions(&om(Json::Array(vec![entry(Json::Null)]))).is_err());
         let undated = Json::obj([("in_force_on", Json::str("2022-13-01"))]);
         assert!(validate_omissions(&om(Json::Array(vec![undated]))).is_err());
-        assert!(!same_object(&Json::Null, &Json::obj([])));
+        assert!(!crate::pyvalue::py_eq(&Json::Null, &Json::obj([])));
     }
 
     #[test]

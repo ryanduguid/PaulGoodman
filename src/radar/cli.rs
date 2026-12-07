@@ -96,7 +96,7 @@ fn report(lines: &[String], code: i32) -> i32 {
         body.push_str(line);
         body.push('\n');
     }
-    if let Err(error) = write_stdout(&text(&body)) {
+    if let Err(error) = write_stdout(&super::persist::text_bytes(&body)) {
         let exc = OsError::new(&error, None, Style::Errno);
         eprint(&format!(
             "{PROG}: note: the run summary could not be written to stdout ({exc}); \
@@ -127,13 +127,13 @@ fn status_code(status: &Json) -> i32 {
 pub fn main(argv: &[String]) -> i32 {
     if argv == ["--version"] {
         let version = format!("{PROG} {}\n", env!("CARGO_PKG_VERSION"));
-        let _ = std::io::stdout().write_all(&text(&version));
+        let _ = std::io::stdout().write_all(&super::persist::text_bytes(&version));
         return 0;
     }
     let args = match build_parser().parse(argv) {
         Ok(args) => args,
         Err(Exit::Help(help)) => {
-            let _ = std::io::stdout().write_all(&text(&help));
+            let _ = std::io::stdout().write_all(&super::persist::text_bytes(&help));
             return 0;
         }
         Err(Exit::Error(message)) => {

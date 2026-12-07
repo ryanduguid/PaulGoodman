@@ -303,7 +303,7 @@ mod tests {
         let build_dir = dir.path().join("d");
         std::fs::create_dir_all(build_dir.join("build")).unwrap();
         std::fs::write(build_dir.join("build").join("manifest_md.json"), "[]").unwrap();
-        let mut runner = super::tests::FailStageRunner("");
+        let mut runner = crate::fadden::quick::tests::FailStageRunner("");
         runner.retry13("", "").unwrap();
         runner.print("");
         let wanted = vec![Json::obj([("id", Json::str("A"))])];

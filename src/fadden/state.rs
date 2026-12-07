@@ -13,7 +13,7 @@
 //! nothing is written. The output directory must not exist; it holds the exact
 //! bytes each title returned (`raw/`), `markdown/<id>/` and a `sources.json`
 //! whose `state_register` names the source, which `search build` reads.
-use super::http::{self, Failure, Http};
+use super::http::{self, Http};
 use super::{Exc, Run, sha256_hex, write_new};
 use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyjson::{Json, obj};
@@ -512,6 +512,7 @@ pub fn main(argv: &[String], run_state: &mut Run) -> Result<i32, Exit> {
 
 #[cfg(test)]
 mod tests {
+    use super::http::Failure;
     use super::*;
 
     #[test]
@@ -596,7 +597,7 @@ mod tests {
             ..QLD
         };
         let url = custom.xml_url("act-1");
-        let mut h = Script(vec![Ok(http::Response {
+        let mut h = super::http::opener_tests::Scripted(vec![Ok(http::Response {
             url,
             content_type: String::new(),
             body: b"<x/>".to_vec(),

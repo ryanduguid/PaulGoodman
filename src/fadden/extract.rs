@@ -1210,6 +1210,8 @@ pub fn run(scratch: &str, retrieved: Option<&str>, run: &mut Run) -> Result<(), 
             // planned() and child() fail with Exc::Key or Exc::Value, and on
             // Windows also with realpath's OSError, which stops the run.
             Err(error) => {
+                #[cfg(not(windows))]
+                let _ = &error;
                 #[cfg(windows)]
                 if !matches!(error, Exc::Key(_) | Exc::Value { .. }) {
                     return Err(error);
