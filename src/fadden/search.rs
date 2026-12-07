@@ -14,7 +14,7 @@
 //! The index is built with the transaction pattern Python's `sqlite3` used:
 //! the schema script in autocommit mode, then every insert in one transaction.
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rusqlite::types::Value as Sql;
 use rusqlite::{Connection, OpenFlags, params_from_iter};
@@ -1208,18 +1208,20 @@ pub fn build_with_rulings(
         .map(|dir| read_rulings_run(dir))
         .collect::<Result<Vec<_>, _>>()?;
     // Two titles sharing a name leave a citation of that name unresolved.
-    let mut names: Vec<(pyvalue::Key, Option<String>)> = Vec::new();
+    let mut names: HashMap<String, Option<String>> = HashMap::with_capacity(read.len());
     for entry in &read {
         let name = entry.title.get("name").ok_or(Exc::Key("'name'".into()))?;
-        let key = pyvalue::key(name).map_err(|m| {
+        pyvalue::key(name).map_err(|m| {
             Exc::Type(format!(
                 "cannot use '{}' as a dict key ({m})",
                 type_name(name)
             ))
         })?;
-        match names.iter_mut().find(|(k, _)| *k == key) {
-            Some(slot) => slot.1 = None,
-            None => names.push((key, Some(entry.rid.clone()))),
+        if let Json::Str(PyStr::Text(text)) = name {
+            names
+                .entry(text.clone())
+                .and_modify(|slot| *slot = None)
+                .or_insert_with(|| Some(entry.rid.clone()));
         }
     }
     let counts = publish(&destination, |temporary| {
@@ -1294,12 +1296,8 @@ fn uncaptured_exclusions(runs: &[RulingsRun]) -> usize {
 }
 
 /// The register ID a cited name stands for, if exactly one title has it.
-fn named(names: &[(pyvalue::Key, Option<String>)], name: &str) -> Option<String> {
-    let key = pyvalue::Key::Str(name.chars().map(u32::from).collect());
-    names
-        .iter()
-        .find(|(k, _)| *k == key)
-        .and_then(|(_, v)| v.clone())
+fn named(names: &HashMap<String, Option<String>>, name: &str) -> Option<String> {
+    names.get(name).and_then(Clone::clone)
 }
 
 /// Store each run and the section references in its paragraphs. A paragraph names no
@@ -1308,7 +1306,7 @@ fn named(names: &[(pyvalue::Key, Option<String>)], name: &str) -> Option<String>
 fn insert_rulings(
     connection: &Connection,
     runs: &[RulingsRun],
-    names: &[(pyvalue::Key, Option<String>)],
+    names: &HashMap<String, Option<String>>,
     counts: &mut Counts,
 ) -> Result<(), Exc> {
     let withdrawn: BTreeSet<_> = runs
@@ -1343,7 +1341,7 @@ fn insert_ruling_refs(
     number: i64,
     row: &RulingRow,
     status: &str,
-    names: &[(pyvalue::Key, Option<String>)],
+    names: &HashMap<String, Option<String>>,
     counts: &mut Counts,
 ) -> Result<(), Exc> {
     for (kind, key, act, citation, end) in citations(&row.text) {
@@ -1376,7 +1374,7 @@ fn write_index(
     read: &[Title],
     sources: &Json,
     sources_bytes: &[u8],
-    names: &[(pyvalue::Key, Option<String>)],
+    names: &HashMap<String, Option<String>>,
     runs: &[RulingsRun],
     source: Option<&Source>,
 ) -> Result<Counts, Exc> {
@@ -1491,7 +1489,7 @@ fn insert_row(
     rid: &str,
     row: &Json,
     place: (Option<String>, Option<String>),
-    names: &[(pyvalue::Key, Option<String>)],
+    names: &HashMap<String, Option<String>>,
     counts: &mut Counts,
 ) -> Result<(), Exc> {
     let section = get(row, "section");

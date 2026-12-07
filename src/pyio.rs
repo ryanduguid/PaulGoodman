@@ -84,6 +84,7 @@ pub struct Lines {
     pending: Vec<u8>,
     pending_cr: bool,
     text: String,
+    pos: usize,
     eof: bool,
     read: Option<(u64, Sha256)>,
 }
@@ -108,6 +109,7 @@ impl Lines {
             pending: Vec::new(),
             pending_cr: false,
             text: String::new(),
+            pos: 0,
             eof: false,
             read: None,
         })
@@ -171,16 +173,31 @@ impl Lines {
     /// The next line with its `\n`, or None at the end of the file.
     pub fn next_line(&mut self) -> Option<Result<String, ReadError>> {
         loop {
-            if let Some(end) = self.text.find('\n') {
-                let rest = self.text.split_off(end + 1);
-                return Some(Ok(std::mem::replace(&mut self.text, rest)));
+            let unread = &self.text[self.pos..];
+            if let Some(end) = unread.find('\n') {
+                let line = unread[..=end].to_owned();
+                self.pos += end + 1;
+                if self.pos == self.text.len() {
+                    self.text.clear();
+                    self.pos = 0;
+                }
+                return Some(Ok(line));
             }
             if self.eof {
-                return (!self.text.is_empty()).then(|| Ok(std::mem::take(&mut self.text)));
+                let tail = &self.text[self.pos..];
+                let line = (!tail.is_empty()).then(|| tail.to_owned());
+                self.text.clear();
+                self.pos = 0;
+                return line.map(Ok);
+            }
+            if self.pos > 0 {
+                self.text.drain(..self.pos);
+                self.pos = 0;
             }
             if let Err(error) = self.fill() {
                 self.eof = true;
                 self.text.clear();
+                self.pos = 0;
                 return Some(Err(error));
             }
         }
@@ -276,5 +293,25 @@ mod tests {
         assert_eq!(got.len(), 3);
         assert!(got[0].ends_with("a\n"));
         assert_eq!(got[1..], ["b\n".to_string(), "c".to_string()]);
+    }
+
+    #[test]
+    fn cursor_preserves_multiline_tail_without_trailing_newline_and_across_chunks() {
+        assert_eq!(
+            lines(b"first\nsecond\nthird"),
+            vec![
+                Ok("first\n".to_string()),
+                Ok("second\n".to_string()),
+                Ok("third".to_string()),
+            ]
+        );
+        let mut spanning = b"prefix\n".to_vec();
+        spanning.extend(vec![b'a'; 8190]);
+        spanning.extend_from_slice(b"\nmid\ntail");
+        let got: Vec<String> = lines(&spanning).into_iter().map(Result::unwrap).collect();
+        assert_eq!(got.len(), 4);
+        assert_eq!(got[0], "prefix\n");
+        assert_eq!(got[1].len(), 8191);
+        assert_eq!(&got[2..], ["mid\n".to_string(), "tail".to_string()]);
     }
 }

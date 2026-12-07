@@ -427,7 +427,7 @@ fn write_index_refuses_a_title_listed_twice() {
         &[title(), title()],
         &Json::Object(Vec::new()),
         b"",
-        &[],
+        &HashMap::new(),
         &[],
         None,
     )
@@ -444,7 +444,7 @@ fn write_index_refuses_a_title_listed_twice() {
         &[twice],
         &Json::Object(Vec::new()),
         b"",
-        &[],
+        &HashMap::new(),
         &[],
         None,
     )
