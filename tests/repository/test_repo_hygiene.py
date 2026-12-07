@@ -181,3 +181,29 @@ def test_attribution_runs_are_never_cancelled() -> None:
         "group: attribution-${{ github.event_name }}-${{ github.event_name == 'pull_request_target'"
         " && github.event.pull_request.number || github.run_id }}"
     ) in workflow
+
+
+RADAR_NETWORK_PATTERN = re.compile(
+    r"\b(?:fadden::http|std::net|TcpStream|TcpListener|UdpSocket|ToSocketAddrs|reqwest|ureq|hyper)\b"
+)
+
+
+def _radar_network_tokens(source: str) -> list[str]:
+    return sorted(set(RADAR_NETWORK_PATTERN.findall(source)))
+
+
+def test_synthetic_radar_rust_sources_stay_offline() -> None:
+    radar_sources = sorted((ROOT / "src" / "radar").rglob("*.rs"))
+    assert radar_sources, "expected Rust sources under src/radar/"
+    for path in radar_sources:
+        hits = _radar_network_tokens(path.read_text(encoding="utf-8"))
+        assert hits == [], f"{path.relative_to(ROOT)} references network APIs: {hits}"
+
+    # Negative controls: live Register HTTP client or socket APIs fail.
+    assert _radar_network_tokens("use crate::fadden::http;\nuse std::net::TcpStream;\n") == [
+        "TcpStream",
+        "fadden::http",
+        "std::net",
+    ]
+    # Positive control: pure offline parsing and formatting stays allowed.
+    assert _radar_network_tokens("use std::path::Path;\nfn parse_url(s: &str) -> &str { s }\n") == []
