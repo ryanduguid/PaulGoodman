@@ -282,9 +282,9 @@ fn snapshot(
                 // `discover` also selects the title's unincorporated-amendments
                 // flag, which Python's request log lacks (see the module comment).
                 let text = text.replace(",hasCommencedUnincorporatedAmendments", "");
-                sha256(&WHOLE_SLEEP.replace_all(&text, "sleep $1"))
+                sha256_hex(&WHOLE_SLEEP.replace_all(&text, "sleep $1"))
             } else {
-                sha256(&departed(family, &rel, &text))
+                sha256_hex(&departed(family, &rel, &text))
             }
         });
         found.insert(

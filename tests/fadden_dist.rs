@@ -3516,10 +3516,10 @@ fn a_page_whose_byte_count_reads_as_a_13_number_is_published() {
 fn a_page_whose_digest_holds_a_13_number_is_published() {
     let page = (0..)
         .map(|n| ruling_page(RULING, &format!("<!-- {n} -->")))
-        .find(|page| holds_13_number(&sha256_of(page.as_bytes())))
+        .find(|page| holds_13_number(&helpers::sha256_hex(page.as_bytes())))
         .unwrap();
     let document = published_document(page.clone());
-    assert_eq!(document["sha256"], sha256_of(page.as_bytes()));
+    assert_eq!(document["sha256"], helpers::sha256_hex(page.as_bytes()));
 }
 
 #[test]
