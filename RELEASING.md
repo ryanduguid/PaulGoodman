@@ -115,23 +115,14 @@ plain `-R` alone fails with `verifying with issuer "sigstore.dev"`. Proven on
 v0.1.3: both attestation commands and `gh release verify`/`verify-asset` pass
 with the signer flag.
 
-Releases cut after the archive-policy migration are signed by the policy's
-internal publication workflow. For the next release, update `tag` if the
-intended version changes and bind verification to the exact source and policy
-commit: set `signer_digest` to the policy commit that signed the release. Earlier releases
-verify with the digest their release workflow pinned: `v0.1.5` and `v0.1.6`
-with `99a6314ca2cd4ea21b465614b73d108fd8fe2077`, and `v0.1.7` to `v0.2.1` with
-`87767ec809dc7f77bcd45808219adaf67841ae7b`, `v0.3.0` with
-`a601f1d8b143f92b0517f709216993660d21f480`, and `v0.4.0` with
-`0f7ca4ce0ba2e7ea52fc611149a42cd5d0a26f6c`, and later releases with
-`ca5492bd09693be9e1fd47d980e2740ef8daf023`. Releases from `a601f1d` also carry
+Earlier source-archive releases cut after the archive-policy migration (`v0.1.5` to `v0.9.0`) are signed by `publish-archives.yml`. Update `tag` and `signer_digest` to the digest that release pinned: `v0.1.5` and `v0.1.6` with `99a6314ca2cd4ea21b465614b73d108fd8fe2077`, `v0.1.7` to `v0.2.1` with `87767ec809dc7f77bcd45808219adaf67841ae7b`, `v0.3.0` with `a601f1d8b143f92b0517f709216993660d21f480`, `v0.4.0` with `0f7ca4ce0ba2e7ea52fc611149a42cd5d0a26f6c`, and `v0.5.0` to `v0.9.0` with `ca5492bd09693be9e1fd47d980e2740ef8daf023`. Releases from `a601f1d` also carry
 the signed provenance bundle
 `au-tax-legislation-corpus-builder-<version>.intoto.jsonl`, which the loop skips
 because it holds the attestation itself:
 
 ```bash
-tag=v0.12.0
-# The policy commit that signed this release, from the list above.
+tag=v0.9.0
+# The policy commit that signed this source-archive release, from the list above.
 signer_digest=ca5492bd09693be9e1fd47d980e2740ef8daf023
 repo=ryanduguid/PaulGoodman
 release_commit="$(git ls-remote "https://github.com/$repo.git" "refs/tags/$tag^{}" | cut -f1)"

@@ -2,7 +2,7 @@
 
 This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence. Every `fadden` corpus stage now runs from the Rust binary.
 
-- Corpus binary: `capture_register`, `export_live_evidence_bundles` (#401) and `check_current` (#403) now run from the Rust `fadden` binary, completing the Rust move of all `fadden` stages. `python -m fadden <stage>` forwards every stage to `fadden` and exits 1 naming the build command when the binary is missing, with Python parity verified across both operating systems.
+- Corpus binary: `capture_register`, `export_live_evidence_bundles` (#401) and `check_current` (#403) now run from the Rust `fadden` binary, completing the Rust move of all `fadden` stages. `python -m fadden <stage>` forwards every stage to `fadden` and exits 1 naming the build command when the binary is missing; capture parity runs on Linux and Windows, whilst successful export-transaction parity cases run on Windows only.
 - `fadden search refs` resolves Australian tax statute, regulation and determination citations alongside `row_id` lookups, canonicalising short and long forms and refusing ambiguous, multi-provision, range, mismatched jurisdiction or unparsed inputs.
 - Register amendments: `discover` selects each title's `hasCommencedUnincorporatedAmendments` flag and `finalize` publishes `has_unincorporated_amendments` in `sources.json` when present, with `docs/scope.md` carrying the title-level warning (#398).
 - Fix: the Python `capture_register` promotion path now uses `renamex_np` with `RENAME_EXCL` on macOS and fails closed with `ENOTSUP` on unsupported platforms instead of replacing an empty directory (#396).
