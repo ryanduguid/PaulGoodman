@@ -1,3 +1,14 @@
+# v0.12.0
+
+This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence. Every `fadden` corpus stage now runs from the Rust binary.
+
+- Corpus binary: `capture_register`, `export_live_evidence_bundles` (#401) and `check_current` (#403) now run from the Rust `fadden` binary, completing the Rust move of all `fadden` stages. `python -m fadden <stage>` forwards every stage to `fadden` and exits 1 naming the build command when the binary is missing, with Python parity verified across both operating systems.
+- `fadden search refs` resolves Australian tax statute, regulation and determination citations alongside `row_id` lookups, canonicalising short and long forms and refusing ambiguous, multi-provision, range, mismatched jurisdiction or unparsed inputs.
+- Register amendments: `discover` selects each title's `hasCommencedUnincorporatedAmendments` flag and `finalize` publishes `has_unincorporated_amendments` in `sources.json` when present, with `docs/scope.md` carrying the title-level warning (#398).
+- Fix: the Python `capture_register` promotion path now uses `renamex_np` with `RENAME_EXCL` on macOS and fails closed with `ENOTSUP` on unsupported platforms instead of replacing an empty directory (#396).
+- Hot paths and cleanup: `fadden search` `build_with_rulings` replaced its quadratic title scan with a hash map lookup (cutting median build time in the measured run from 28.99 s to 13.51 s), `pii_scan` uses a hash set, `pyio::Lines::next_line` uses a forward cursor (cutting line read time from 87.71 ms to 54.30 ms) and `serde_json` updates to 1.0.157 (#407). Shared Rust helpers and test fixtures were deduplicated whilst keeping parity (#408).
+- Continuous integration and tests: the extracted manifest schema check now runs as a Rust test (#402), `tests/repository/test_repo_hygiene.py` checks that `src/radar/` stays offline (#405), `cargo-audit` updates to 0.23.0 (#399) and `.github/workflows/llms.yml` runs pinned `release-policy` v0.9.0 `check-llms` (#406).
+
 # v0.11.0
 
 `v0.10.0` and `v0.10.1` were tagged but never published, because their release runs failed. This is the first release with binaries. It contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.

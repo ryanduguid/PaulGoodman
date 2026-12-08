@@ -130,7 +130,7 @@ the signed provenance bundle
 because it holds the attestation itself:
 
 ```bash
-tag=v0.11.0
+tag=v0.12.0
 # The policy commit that signed this release, from the list above.
 signer_digest=ca5492bd09693be9e1fd47d980e2740ef8daf023
 repo=ryanduguid/PaulGoodman
