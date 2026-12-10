@@ -81,11 +81,13 @@
 //! where search changed: #284 (0ee6bc4) re-recorded index digests and usage
 //! text, and #286 (7d6fdcc) added the `refs` line saying an index holds no
 //! rulings, and `define --json` gained the `"defined": false` line it prints
-//! first for a term with no definition of its own (3 steps). Search schema 4
-//! deliberately adds captured-window metadata and a Porter index. Its valid
+//! first for a term with no definition of its own (3 steps). Search schema 5
+//! deliberately adds captured-window metadata, a Porter index and the
+//! build-time `unmatched_citations` audit table and count. Its valid
 //! databases use the independent Python logical oracle in
-//! `search-indexes.json`, including original and new FTS postings; malformed
-//! files keep their frozen hashes. Query usage adds only the `--exact` and
+//! `search-indexes.json`, including original and new FTS postings and
+//! independently calculated unmatched-citation rows; malformed files keep
+//! their frozen hashes. Query usage adds only the `--exact` and
 //! `--stem` flags and the `--max-chars` and `--source` options.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
