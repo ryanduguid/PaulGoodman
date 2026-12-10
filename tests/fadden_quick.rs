@@ -641,14 +641,22 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
         .collect();
     assert_eq!(ordered.len(), 9);
 
-    let html = "<html><body>\
-        <p class=\"ActHead4\"><span class=\"CharSectno\">8-1</span> General deductions</p>\
-        <p class=\"subsection\">General deductions apply to assessable income.</p>\
-        </body></html>";
-    let epub_str: String = zip::epub_bytes(&[html])
-        .into_iter()
-        .map(char::from)
-        .collect();
+    const CURRENT_BODY: &str = "A deduction is permitted only for amended expenditure.";
+    const HISTORICAL_BODY: &str = "A deduction is permitted for historical expenditure.";
+    let epub_for = |body: &str| -> String {
+        let html = format!(
+            "<html><body>\
+             <p class=\"ActHead4\"><span class=\"CharSectno\">8-1</span> General deductions</p>\
+             <p class=\"subsection\">{body}</p>\
+             </body></html>"
+        );
+        zip::epub_bytes(&[&html])
+            .into_iter()
+            .map(char::from)
+            .collect()
+    };
+    let current_epub = epub_for(CURRENT_BODY);
+    let historical_epub = epub_for(HISTORICAL_BODY);
 
     let mut responses: Vec<Value> = Vec::new();
     // 1. versions probe
@@ -697,7 +705,7 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
         responses.push(json!({
             "status": 200,
             "type": "application/epub+zip",
-            "body": epub_str,
+            "body": current_epub,
         }));
     }
     // 5. probe13 for 9th title
@@ -713,7 +721,7 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
     responses.push(json!({
         "status": 200,
         "type": "application/epub+zip",
-        "body": epub_str,
+        "body": current_epub,
     }));
     // 7. add_compilations dated versions queries (--in-force-on 2024-07-01 --report-omissions)
     for (idx, id) in ordered.iter().enumerate() {
@@ -738,7 +746,7 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
     responses.push(json!({
         "status": 200,
         "type": "application/epub+zip",
-        "body": epub_str,
+        "body": historical_epub,
     }));
 
     let script = s.base.join("script.json");
@@ -775,15 +783,137 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
         stdout.contains(&format!("AUS_ACCOUNTING_CORPUS_ROOT={}", s.out.display())),
         "{stdout}"
     );
-    assert!(s.out.join("index.sqlite").is_file());
+    let index_path = s.out.join("index.sqlite");
+    assert!(index_path.is_file());
+    let dated_dir = s.out.join("compilations").join("2024-07-01");
+    assert!(dated_dir.join("build").join("manifest_md.json").is_file());
+
+    // Temporal-misgrounding regression (R6485): historical compilation holds historical
+    // text, root holds current amended text, and HTTP log proves the historical download
+    // requested C2024C00001 rather than reusing C2026C00001.
+    let target_rid = &ordered[0];
+    let historical_jsonl = std::fs::read_to_string(
+        dated_dir
+            .join("markdown")
+            .join(target_rid)
+            .join("sections.jsonl"),
+    )
+    .unwrap();
     assert!(
-        s.out
-            .join("compilations")
-            .join("2024-07-01")
-            .join("build")
-            .join("manifest_md.json")
-            .is_file()
+        historical_jsonl.contains(HISTORICAL_BODY),
+        "{historical_jsonl}"
     );
+    assert!(
+        !historical_jsonl.contains(CURRENT_BODY),
+        "{historical_jsonl}"
+    );
+    let historical_row: Value =
+        serde_json::from_str(historical_jsonl.lines().next().unwrap()).unwrap();
+    assert_eq!(historical_row["compilation_date"], "2024-01-01");
+    assert_eq!(historical_row["superseded_from"], "2026-10-01");
+    let historical_url = format!(
+        "https://www.legislation.gov.au/{target_rid}/2024-01-01/2024-01-01/text/original/epub"
+    );
+    let current_url = format!(
+        "https://www.legislation.gov.au/{target_rid}/2026-10-01/2026-10-01/text/original/epub"
+    );
+    assert_eq!(historical_row["source_url"], historical_url);
+    let dated_manifest: Vec<Value> = serde_json::from_str(
+        &std::fs::read_to_string(dated_dir.join("build").join("manifest_md.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(dated_manifest.len(), 1);
+    assert_eq!(dated_manifest[0]["id"], target_rid.as_str());
+    assert_eq!(dated_manifest[0]["compilationRegisterId"], "C2024C00001");
+
+    let root_jsonl = std::fs::read_to_string(
+        s.out
+            .join("markdown")
+            .join(target_rid)
+            .join("sections.jsonl"),
+    )
+    .unwrap();
+    assert!(root_jsonl.contains(CURRENT_BODY), "{root_jsonl}");
+    assert!(!root_jsonl.contains(HISTORICAL_BODY), "{root_jsonl}");
+    let root_row: Value = serde_json::from_str(root_jsonl.lines().next().unwrap()).unwrap();
+    assert_eq!(root_row["compilation_date"], "2026-10-01");
+    assert_eq!(root_row["source_url"], current_url);
+
+    let http_log = std::fs::read_to_string(&log).unwrap();
+    assert!(http_log.contains(&historical_url), "{http_log}");
+    assert!(http_log.contains(&current_url), "{http_log}");
+
+    let run_query = |as_at: Option<&str>| -> (i32, String, Vec<Value>) {
+        let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_fadden"));
+        cmd.args([
+            "search",
+            "query",
+            &index_path.to_string_lossy(),
+            "amended",
+            "--title",
+            target_rid,
+            "--exact",
+            "--json",
+        ]);
+        if let Some(date) = as_at {
+            cmd.args(["--as-at", date]);
+        }
+        let q = cmd.output().unwrap();
+        let text = String::from_utf8_lossy(&q.stdout).replace("\r\n", "\n");
+        let items: Vec<Value> = text
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        (q.status.code().unwrap(), text, items)
+    };
+
+    // Undated root search returns the current amended provision.
+    let (code, _, items) = run_query(None);
+    assert_eq!(code, 0);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["register_id"], target_rid.as_str());
+    assert!(items[0]["text"].as_str().unwrap().contains(CURRENT_BODY));
+
+    // Dated root search on both 2024-07-01 and the boundary day 2026-09-30 refuses
+    // without disclosing any withheld current text.
+    for past in ["2024-07-01", "2026-09-30"] {
+        let (code, raw, items) = run_query(Some(past));
+        assert_eq!(code, 1, "as-at {past} should refuse: {raw}");
+        assert!(
+            !raw.contains("amended") && !raw.contains("expenditure"),
+            "withheld text leaked for {past}: {raw}"
+        );
+        let hits: Vec<&Value> = items
+            .iter()
+            .filter(|v| v.get("refused").is_none() && v.get("as_at_summary").is_none())
+            .collect();
+        assert!(hits.is_empty(), "expected 0 hits for {past}: {hits:?}");
+        let refusal = items
+            .iter()
+            .find(|v| v["refused"] == true)
+            .expect("refusal object");
+        assert_eq!(refusal["register_id"], target_rid.as_str());
+        assert_eq!(refusal["as_at"]["status"], "before_compilation");
+        assert_eq!(refusal["matching_rows"], 1);
+        let summary = &items
+            .iter()
+            .find(|v| v.get("as_at_summary").is_some())
+            .expect("as_at_summary")["as_at_summary"];
+        assert_eq!(summary["rows"], 0);
+        assert_eq!(summary["withheld_rows"], 1);
+    }
+
+    // On the day the current compilation starts (2026-10-01), root search returns it.
+    let (code, _, items) = run_query(Some("2026-10-01"));
+    assert_eq!(code, 0);
+    let hits: Vec<&Value> = items
+        .iter()
+        .filter(|v| v.get("refused").is_none() && v.get("as_at_summary").is_none())
+        .collect();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0]["register_id"], target_rid.as_str());
+    assert_eq!(hits[0]["as_at"]["status"], "captured");
+    assert!(hits[0]["text"].as_str().unwrap().contains(CURRENT_BODY));
 }
 
 #[test]
