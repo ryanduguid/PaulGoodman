@@ -572,9 +572,23 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   `--as-at`; they cannot be combined.
   Definitions and quotation checks do not stem words. See the paired
   [reference measurements](docs/build-evidence.md#word-form-search-reference-set).
-  Index schema 4 adds the separate table; rebuild schema 3 or earlier with
-  `search build` into a new file. Opening an old index refuses it without
-  modifying it; no automatic migration runs.
+  Index schema 4 added the separate Porter table; index schema 5 adds the
+  build-time `unmatched_citations` audit table over `refs` and its
+  `unmatched_citations_count` entry in `meta`. Each `refs` row is classified at
+  most once without target-row fan-out: `'unheld_act'` where a named title did
+  not resolve to a held register identifier (absent from the corpus, ambiguous
+  between held titles or an unsupported abbreviation), `'missing_provision'`
+  where the held title has no matching target row of that kind in the captured
+  index (including repealed provisions removed from Commonwealth compilations),
+  and `'repealed_or_omitted'` where every matching target row is an explicit
+  repeal or omission placeholder (`[Repealed]`, `[Omitted]`, `Repealed` or
+  `Omitted`, or an empty body with such a heading; for divisions and
+  subdivisions, this describes the captured descendant rows rather than a formal
+  repeal of the container). The audit inherits `refs` section-level resolution,
+  excludes `ruling_refs`, and is a conservative diagnostic rather than a finding
+  of legal invalidity. Rebuild schema 4 or earlier with `search build` into a
+  new file. Opening an old index refuses it without modifying it; no automatic
+  migration runs.
 - `define` reads only rows headed Definitions, Definition, Dictionary or
   Interpretation, and only paragraphs that open with `<term> means`, `has the
   meaning given by`, `has a meaning affected by`, `has the meanings given by`, `has
