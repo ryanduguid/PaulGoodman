@@ -656,22 +656,56 @@ fn stemmed_search_keeps_title_limit_and_literal_query_contracts() {
 }
 
 #[test]
-fn schema_three_indexes_require_an_explicit_rebuild() {
-    let c = case();
-    drop(built(&c));
-    let connection = rusqlite::Connection::open(&c.out).unwrap();
-    connection
-        .execute("UPDATE meta SET value = '3' WHERE key = 'schema'", [])
-        .unwrap();
-    drop(connection);
-    let before = std::fs::read(&c.out).unwrap();
-    assert!(
-        search::open_index(&s(&c.out))
-            .unwrap_err()
-            .to_string()
-            .contains("different schema")
-    );
-    assert_eq!(std::fs::read(&c.out).unwrap(), before);
+fn older_schema_indexes_require_an_explicit_rebuild() {
+    for old_schema in ["3", "4"] {
+        let c = case();
+        drop(built(&c));
+        let connection = rusqlite::Connection::open(&c.out).unwrap();
+        connection
+            .execute(
+                "UPDATE meta SET value = ?1 WHERE key = 'schema'",
+                [old_schema],
+            )
+            .unwrap();
+        // Make the schema-4 fixture representative by removing schema-5 additions.
+        connection
+            .execute("DROP TABLE unmatched_citations", [])
+            .unwrap();
+        connection
+            .execute(
+                "DELETE FROM meta WHERE key = 'unmatched_citations_count'",
+                [],
+            )
+            .unwrap();
+        drop(connection);
+        let before = std::fs::read(&c.out).unwrap();
+        assert!(
+            search::open_index(&s(&c.out))
+                .unwrap_err()
+                .to_string()
+                .contains("different schema"),
+            "schema {old_schema} must be refused"
+        );
+        assert_eq!(
+            std::fs::read(&c.out).unwrap(),
+            before,
+            "schema {old_schema} index must stay byte-for-byte unchanged on refusal"
+        );
+        // Operational rebuild into a new file succeeds as schema 5.
+        let rebuilt = c
+            .out
+            .parent()
+            .unwrap()
+            .join(format!("rebuilt-{old_schema}.sqlite"));
+        search::build(&s(&c.root), &s(&rebuilt)).unwrap();
+        let reopened = search::open_index(&s(&rebuilt)).unwrap();
+        let schema: String = reopened
+            .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(schema, "5");
+    }
 }
 
 #[test]
@@ -4403,4 +4437,403 @@ fn refs_refuses_invalid_ambiguous_container_range_and_missing_citations() {
             "{bad:?}: {error}"
         );
     }
+}
+
+type AuditRow = (
+    String,
+    String,
+    Option<String>,
+    String,
+    Option<String>,
+    String,
+    String,
+);
+
+fn read_unmatched_audit(connection: &rusqlite::Connection) -> (usize, usize, Vec<AuditRow>) {
+    let meta_count: usize = connection
+        .query_row(
+            "SELECT value FROM meta WHERE key = 'unmatched_citations_count'",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .unwrap()
+        .parse()
+        .unwrap();
+    let refs_count: usize = usize::try_from(
+        connection
+            .query_row("SELECT COUNT(*) FROM refs", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+    )
+    .unwrap();
+    let mut stmt = connection
+        .prepare(
+            "SELECT from_row_id, kind, to_register_id, to_key, cited_act, citation, reason \
+             FROM unmatched_citations \
+             ORDER BY rowid",
+        )
+        .unwrap();
+    let rows: Vec<AuditRow> = stmt
+        .query_map([], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+            ))
+        })
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(meta_count, rows.len());
+    assert!(rows.len() <= refs_count);
+    (meta_count, refs_count, rows)
+}
+
+#[test]
+fn unmatched_citations_audit_classifies_all_edge_cases_deterministically() {
+    let dup1 = "C2099A00010";
+    let dup2 = "C2099A00011";
+    let write_fixture = |root: &Path| {
+        let mut null_heading_row = row(ACT, 9, Some("19"), "", "", None);
+        null_heading_row["heading"] = Value::Null;
+
+        let act_rows = vec![
+            // Row 1: exercises all classification categories + negative controls + duplicates + NBH.
+            row(
+                ACT,
+                1,
+                Some("1"),
+                &format!(
+                    "Resolved: section 2{NBH}1, section 6 of the Other Sample Act 2099, \
+                     section 15, section 16, section 17, section 19, section 20, \
+                     Division 10, Division 20. \
+                     Missing: section 99, Division 99, Subdivision 99-A, Division 50, section 6. \
+                     Repealed: section 12, section 13, section 14, Division 30. \
+                     Unheld: section 7 of the Ghost Tax Act 2099. \
+                     Ambiguous: section 8 of the Shared Name Act 2099. \
+                     Duplicate unmatched: section 99."
+                ),
+                "1 Audit driver",
+                None,
+            ),
+            // Row 2: NBH section key (resolved)
+            row(
+                ACT,
+                2,
+                Some(&format!("2{NBH}1")),
+                "Substantive widgets.",
+                &format!("2{NBH}1 Widgets"),
+                None,
+            ),
+            // Row 3: explicit repealed heading with empty text -> repealed_or_omitted
+            row(ACT, 3, Some("12"), "", "12 [Repealed]", None),
+            // Row 4: explicit omitted body (Tas-style) -> repealed_or_omitted
+            row(ACT, 4, Some("13"), "  [omitted]\n", "13 Old levy", None),
+            // Row 5: standalone Repealed body -> repealed_or_omitted
+            row(
+                ACT,
+                5,
+                Some("14"),
+                "\u{00a0}Repealed ",
+                "14 Older levy",
+                None,
+            ),
+            // Row 6: substantive prose mentioning "repealed" -> resolved
+            row(
+                ACT,
+                6,
+                Some("15"),
+                "Section 15 was repealed on 1 July.",
+                "15 Transitional",
+                None,
+            ),
+            // Row 7: substantive heading mentioning "repealed" -> resolved
+            row(
+                ACT,
+                7,
+                Some("16"),
+                "Applies to legacy schemes.",
+                "16 Application of repealed provisions",
+                None,
+            ),
+            // Row 8: substantive prose mentioning "omitted" -> resolved
+            row(
+                ACT,
+                8,
+                Some("17"),
+                "This provision must not be omitted from the calculation.",
+                "17 Calculation",
+                None,
+            ),
+            // Row 9: NULL heading and empty text -> NOT sufficient evidence of repeal -> resolved
+            null_heading_row,
+            // Rows 10 & 11: duplicate section key 20 with mixed statuses (1 repealed + 1 substantive) -> resolved
+            row(ACT, 10, Some("20"), "[Repealed]", "20 First", None),
+            row(
+                ACT,
+                11,
+                Some("20"),
+                "Substantive schedule item.",
+                "20 Second",
+                Some("Schedule 1"),
+            ),
+            // Rows 12 & 13: Division 10 has multiple substantive rows -> resolved
+            row(ACT, 12, Some("10-1"), "Substantive A.", "10-1 A", None),
+            row(ACT, 13, Some("10-2"), "Substantive B.", "10-2 B", None),
+            // Rows 14 & 15: Division 20 has 1 substantive + 1 repealed row -> resolved
+            row(ACT, 14, Some("20-1"), "Substantive C.", "20-1 C", None),
+            row(ACT, 15, Some("20-2"), "[Repealed]", "20-2 D", None),
+            // Rows 16 & 17: Division 30 has ONLY placeholder rows -> ONE repealed_or_omitted entry
+            row(ACT, 16, Some("30-1"), "[Repealed]", "30-1 E", None),
+            row(ACT, 17, Some("30-2"), "[Omitted]", "30-2 F", None),
+            // Row 18: section 50 exists as section only, NOT Division 50 -> citing Division 50 is missing_provision
+            row(ACT, 18, Some("50"), "Substantive fifty.", "50 Fifty", None),
+        ];
+
+        let act_struct = BTreeMap::from([
+            (
+                12,
+                vec!["### Division 10\u{2014}All substantive".to_string()],
+            ),
+            (14, vec!["### Division 20\u{2014}Mixed".to_string()]),
+            (16, vec!["### Division 30\u{2014}All repealed".to_string()]),
+            (18, vec!["## Part 9\u{2014}Standalone".to_string()]),
+        ]);
+
+        let mut titles = BTreeMap::new();
+        titles.insert(ACT, ("Sample Levy Act 2099", act_rows, act_struct));
+        titles.insert(
+            OTHER,
+            (
+                "Other Sample Act 2099",
+                vec![row(
+                    OTHER,
+                    1,
+                    Some("6"),
+                    "Section 6 exists only in Other Sample Act.",
+                    "6 Other",
+                    None,
+                )],
+                BTreeMap::new(),
+            ),
+        );
+        // Two held titles sharing the same name -> ambiguous title -> unheld_act.
+        titles.insert(
+            dup1,
+            (
+                "Shared Name Act 2099",
+                vec![row(dup1, 1, Some("8"), "First shared.", "8 First", None)],
+                BTreeMap::new(),
+            ),
+        );
+        titles.insert(
+            dup2,
+            (
+                "Shared Name Act 2099",
+                vec![row(dup2, 1, Some("8"), "Second shared.", "8 Second", None)],
+                BTreeMap::new(),
+            ),
+        );
+
+        let mut listed = Vec::new();
+        for (rid, (name, rows, structure)) in &titles {
+            let directory = root.join("markdown").join(rid);
+            std::fs::create_dir_all(&directory).unwrap();
+            let text: String = rows.iter().map(|r| format!("{r}\n")).collect();
+            std::fs::write(directory.join("sections.jsonl"), text).unwrap();
+            let mut md_lines = vec![format!("# {name}")];
+            for (ordinal, entry) in rows.iter().enumerate().map(|(i, r)| (i + 1, r)) {
+                md_lines.extend(structure.get(&ordinal).cloned().unwrap_or_default());
+                let heading = entry["heading"].as_str().unwrap_or("");
+                md_lines.push(format!("##### {heading}"));
+                md_lines.push(entry["text"].as_str().unwrap().to_string());
+            }
+            std::fs::write(
+                directory.join(format!("{rid}.md")),
+                md_lines.join("\n\n") + "\n",
+            )
+            .unwrap();
+            listed.push(json!({
+                "register_id": rid, "name": name, "collection": "Act",
+                "compilation_number": "1", "compilation_date": "2099-07-01",
+                "version_is_current": true, "retrieved": "2099-08-01",
+                "jsonl_rows": rows.len(),
+                "register_page": format!("https://example.invalid/{rid}"),
+                "source_url": format!("https://example.invalid/{rid}.epub"),
+            }));
+        }
+        std::fs::write(
+            root.join("sources.json"),
+            json!({"retrieved": "2099-08-01", "titles": listed}).to_string(),
+        )
+        .unwrap();
+    };
+
+    let c1 = case();
+    write_fixture(&c1.root);
+    build(&c1);
+    let conn1 = search::open_index(&s(&c1.out)).unwrap();
+    let (count1, _, rows1) = read_unmatched_audit(&conn1);
+
+    let from = format!("{ACT}:0001:1");
+    let expected: Vec<AuditRow> = vec![
+        (
+            from.clone(),
+            "section".into(),
+            Some(ACT.into()),
+            "99".into(),
+            None,
+            "section 99".into(),
+            "missing_provision".into(),
+        ),
+        (
+            from.clone(),
+            "division".into(),
+            Some(ACT.into()),
+            "99".into(),
+            None,
+            "Division 99".into(),
+            "missing_provision".into(),
+        ),
+        (
+            from.clone(),
+            "subdivision".into(),
+            Some(ACT.into()),
+            "99-A".into(),
+            None,
+            "Subdivision 99-A".into(),
+            "missing_provision".into(),
+        ),
+        (
+            from.clone(),
+            "division".into(),
+            Some(ACT.into()),
+            "50".into(),
+            None,
+            "Division 50".into(),
+            "missing_provision".into(),
+        ),
+        (
+            from.clone(),
+            "section".into(),
+            Some(ACT.into()),
+            "6".into(),
+            None,
+            "section 6".into(),
+            "missing_provision".into(),
+        ),
+        (
+            from.clone(),
+            "section".into(),
+            Some(ACT.into()),
+            "12".into(),
+            None,
+            "section 12".into(),
+            "repealed_or_omitted".into(),
+        ),
+        (
+            from.clone(),
+            "section".into(),
+            Some(ACT.into()),
+            "13".into(),
+            None,
+            "section 13".into(),
+            "repealed_or_omitted".into(),
+        ),
+        (
+            from.clone(),
+            "section".into(),
+            Some(ACT.into()),
+            "14".into(),
+            None,
+            "section 14".into(),
+            "repealed_or_omitted".into(),
+        ),
+        (
+            from.clone(),
+            "division".into(),
+            Some(ACT.into()),
+            "30".into(),
+            None,
+            "Division 30".into(),
+            "repealed_or_omitted".into(),
+        ),
+        (
+            from.clone(),
+            "section".into(),
+            None,
+            "7".into(),
+            Some("Ghost Tax Act 2099".into()),
+            "section 7 of the Ghost Tax Act 2099".into(),
+            "unheld_act".into(),
+        ),
+        (
+            from.clone(),
+            "section".into(),
+            None,
+            "8".into(),
+            Some("Shared Name Act 2099".into()),
+            "section 8 of the Shared Name Act 2099".into(),
+            "unheld_act".into(),
+        ),
+        // Multiplicity preserved for duplicate unmatched source reference.
+        (
+            from,
+            "section".into(),
+            Some(ACT.into()),
+            "99".into(),
+            None,
+            "section 99".into(),
+            "missing_provision".into(),
+        ),
+    ];
+    assert_eq!(rows1, expected);
+    assert_eq!(count1, expected.len());
+
+    // Two builds of the same fixture produce identical logical audit contents.
+    let c2 = case();
+    write_fixture(&c2.root);
+    build(&c2);
+    let conn2 = search::open_index(&s(&c2.out)).unwrap();
+    let (count2, _, rows2) = read_unmatched_audit(&conn2);
+    assert_eq!(count1, count2);
+    assert_eq!(rows1, rows2);
+    drop(conn1);
+    drop(conn2);
+
+    // CHECK constraint rejects unknown reasons.
+    let rw = rusqlite::Connection::open(&c1.out).unwrap();
+    assert!(
+        rw.execute(
+            "INSERT INTO unmatched_citations VALUES (?1, 'section', ?2, '1', NULL, 'section 1', 'invalid_reason')",
+            [format!("{ACT}:0001:1"), ACT.to_string()],
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn unmatched_citations_audit_is_empty_when_every_citation_resolves() {
+    let c = case();
+    let mut titles = BTreeMap::new();
+    titles.insert(
+        ACT,
+        (
+            "Sample Levy Act 2099",
+            vec![
+                row(ACT, 1, Some("1"), "See section 2.", "1 Start", None),
+                row(ACT, 2, Some("2"), "Substantive target.", "2 Target", None),
+            ],
+        ),
+    );
+    write_corpus(&c.root, &titles, &[]);
+    build(&c);
+    let conn = search::open_index(&s(&c.out)).unwrap();
+    let (count, refs_count, rows) = read_unmatched_audit(&conn);
+    assert_eq!(refs_count, 1);
+    assert_eq!(count, 0);
+    assert!(rows.is_empty());
 }
