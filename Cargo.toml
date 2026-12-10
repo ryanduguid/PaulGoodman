@@ -39,7 +39,7 @@ rustls-platform-verifier = "0.7.1"
 libc = "0.2"
 
 [target."cfg(windows)".dependencies]
-windows-sys = { version = "0.61", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_SystemInformation"] }
+windows-sys = { version = "0.101", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_SystemInformation"] }
 
 [features]
 # Scripted HTTP responses and a fixed date for the differential harness; see
@@ -51,7 +51,7 @@ libc = "0.2"
 
 # DeviceIoControl, so tests/fadden_dist.rs can make a third-party reparse point.
 [target."cfg(windows)".dev-dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl"] }
 
 [dev-dependencies]
 # tests/manifest_md_schema.rs checks docs/manifest-md.schema.json; no remote
