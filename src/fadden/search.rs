@@ -33,7 +33,7 @@ use crate::pypath::PyPath;
 use crate::pyre::{self, S as DOTALL};
 use crate::pyvalue::{self, dumps_line, py_eq, repr, str_for_stderr, type_name};
 
-const SCHEMA: &str = "4";
+const SCHEMA: &str = "5";
 pub const STEM_NOTICE: &str = "Word-form matches are not quotation matches.";
 
 #[derive(Clone, Copy)]
@@ -764,7 +764,86 @@ CREATE TABLE refs (
   to_register_id TEXT, to_key TEXT NOT NULL, cited_act TEXT, citation TEXT NOT NULL);
 CREATE INDEX refs_to ON refs (to_register_id, kind, to_key);
 CREATE INDEX refs_from ON refs (from_row_id);
+CREATE TABLE unmatched_citations (
+  from_row_id TEXT NOT NULL REFERENCES rows (row_id), kind TEXT NOT NULL,
+  to_register_id TEXT, to_key TEXT NOT NULL, cited_act TEXT, citation TEXT NOT NULL,
+  reason TEXT NOT NULL CHECK (reason IN ('missing_provision', 'repealed_or_omitted', 'unheld_act')));
 ";
+
+/// Explicit repeal/omission placeholder predicate over target row `r`.
+/// Always yields a definite boolean (never SQL NULL) so `NOT (...)` never excludes
+/// a substantive row with a NULL heading.
+macro_rules! placeholder_sql {
+    () => {
+        "(LOWER(TRIM(r.text, ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160))) \
+           IN ('[repealed]', '[omitted]', 'repealed', 'omitted') \
+         OR (TRIM(r.text, ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160)) = '' \
+           AND (CASE \
+             WHEN TRIM(COALESCE(r.section, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160)) != '' \
+               AND LOWER(SUBSTR( \
+                 TRIM(COALESCE(r.heading, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160)), \
+                 1, \
+                 LENGTH(TRIM(COALESCE(r.section, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160))) \
+               )) = LOWER(TRIM(COALESCE(r.section, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160))) \
+               AND SUBSTR( \
+                 TRIM(COALESCE(r.heading, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160)), \
+                 LENGTH(TRIM(COALESCE(r.section, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160))) + 1, \
+                 1 \
+               ) IN (' ', CHAR(9), CHAR(10), CHAR(13), CHAR(160)) \
+             THEN LOWER(TRIM(SUBSTR( \
+               TRIM(COALESCE(r.heading, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160)), \
+               LENGTH(TRIM(COALESCE(r.section, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160))) + 1 \
+             ), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160))) \
+             ELSE LOWER(TRIM(COALESCE(r.heading, ''), ' ' || CHAR(9) || CHAR(10) || CHAR(13) || CHAR(160))) \
+           END) IN ('[repealed]', '[omitted]', 'repealed', 'omitted')))"
+    };
+}
+
+/// Reference-level existence-based audit of `refs`. Classifies each reference at most
+/// once in deterministic `refs.rowid` order without target-row fan-out.
+const UNMATCHED_CITATIONS_SQL: &str = concat!(
+    "INSERT INTO unmatched_citations (\
+      from_row_id, kind, to_register_id, to_key, cited_act, citation, reason\
+    ) \
+    SELECT from_row_id, kind, to_register_id, to_key, cited_act, citation, reason \
+    FROM (\
+      SELECT \
+        f.rowid AS ref_rowid, \
+        f.from_row_id, f.kind, f.to_register_id, f.to_key, f.cited_act, f.citation, \
+        CASE \
+          WHEN f.to_register_id IS NULL AND f.cited_act IS NOT NULL THEN 'unheld_act' \
+          WHEN f.to_register_id IS NOT NULL AND NOT (\
+            (f.kind = 'section' AND EXISTS (\
+              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.section_key = f.to_key\
+            )) \
+            OR (f.kind = 'division' AND EXISTS (\
+              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.division_key = f.to_key\
+            )) \
+            OR (f.kind = 'subdivision' AND EXISTS (\
+              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.subdivision_key = f.to_key\
+            ))\
+          ) THEN 'missing_provision' \
+          WHEN f.to_register_id IS NOT NULL AND NOT (\
+            (f.kind = 'section' AND EXISTS (\
+              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.section_key = f.to_key AND NOT ",
+    placeholder_sql!(),
+    ")) \
+            OR (f.kind = 'division' AND EXISTS (\
+              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.division_key = f.to_key AND NOT ",
+    placeholder_sql!(),
+    ")) \
+            OR (f.kind = 'subdivision' AND EXISTS (\
+              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.subdivision_key = f.to_key AND NOT ",
+    placeholder_sql!(),
+    "))\
+          ) THEN 'repealed_or_omitted' \
+          ELSE NULL \
+        END AS reason \
+      FROM refs f\
+    ) \
+    WHERE reason IS NOT NULL \
+    ORDER BY ref_rowid"
+);
 
 /// Written only when `build` is given a rulings run, so an index without rulings is
 /// byte for byte what it was. A reader checks for `ruling_refs` before using it.
@@ -1402,6 +1481,7 @@ fn write_index(
         if holds_rulings {
             insert_rulings(&connection, runs, names, &mut counts)?;
         }
+        let unmatched_citations_count = run(&connection, UNMATCHED_CITATIONS_SQL, [])?;
         let mut meta = vec![
             ("schema".to_string(), Json::str(SCHEMA)),
             (
@@ -1422,6 +1502,7 @@ fn write_index(
             ("rows", counts.rows),
             ("definitions", counts.definitions),
             ("refs", counts.refs),
+            ("unmatched_citations", unmatched_citations_count),
         ] {
             meta.push((format!("{name}_count"), Json::str(&value.to_string())));
         }
