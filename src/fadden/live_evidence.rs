@@ -440,7 +440,7 @@ mod win {
     /// `SetFileInformationByHandle(handle, FileDispositionInfo, delete)`:
     /// the held object is removed when its last handle closes.
     pub fn mark_for_deletion(handle: RawHandle) -> bool {
-        let information = FILE_DISPOSITION_INFO { DeleteFile: true };
+        let information = FILE_DISPOSITION_INFO { DeleteFile: 1 };
         // SAFETY: the handle is open and the structure outlives the call.
         unsafe {
             SetFileInformationByHandle(
