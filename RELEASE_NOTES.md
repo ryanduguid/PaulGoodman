@@ -1,3 +1,11 @@
+# v0.13.0
+
+This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
+
+- Search index audit (schema 5): `fadden search build` advances the SQLite index schema from 4 to 5, adding the build-time `unmatched_citations` audit table (`missing_provision`, `repealed_or_omitted` and `unheld_act`) and `meta.unmatched_citations_count`. Existing schema 3 and 4 indexes are refused until rebuilt with `fadden search build` (#416).
+- Temporal-misgrounding regression test: `tests/fadden_quick.rs` now tests `--in-force-on` and `--as-at` with 2 distinct EPUB payloads (amended current text versus historical provision text), verifying historical compilation isolation and fail-closed refusal (0 hits and no leaked current text) before `compilation_date` (#416).
+- Dependencies: updates `windows-sys` from 0.61 to 0.101 and adapts `FILE_DISPOSITION_INFO.DeleteFile` in `src/fadden/live_evidence.rs` for the `BOOLEAN` binding change (#417); updates `sha2` from 0.11.1 to 0.11.3 (#413), `rustls` from 0.23.46 to 0.23.47 (#412), yanked `serde` (`serde_core`, `serde_derive`) from 1.0.229 to 1.0.230 (#415) and `coverage` from 7.17.5 to 7.18.0 (#410).
+
 # v0.12.0
 
 This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence. Every `fadden` corpus stage now runs from the Rust binary.
