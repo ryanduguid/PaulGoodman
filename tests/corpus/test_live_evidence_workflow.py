@@ -687,7 +687,7 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
             [
                 "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
                 "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
-                "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+                "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
                 "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6",
             ],
         )
