@@ -11,6 +11,7 @@
 
 [![tests](https://img.shields.io/github/actions/workflow/status/ryanduguid/PaulGoodman/ci.yml?branch=main&label=tests&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/actions/workflows/ci.yml)
 [![Codecov](https://img.shields.io/codecov/c/github/ryanduguid/PaulGoodman?label=Codecov&labelColor=000000&style=flat)](https://codecov.io/gh/ryanduguid/PaulGoodman)
+[![Mutation score (argument parsing)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fryanduguid%2FPaulGoodman%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
 [![CodeQL](https://img.shields.io/github/actions/workflow/status/ryanduguid/PaulGoodman/codeql.yml?branch=main&label=CodeQL&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/actions/workflows/codeql.yml)
 [![SonarCloud](https://img.shields.io/sonar/quality_gate/ryanduguid_au-tax-legislation-corpus?server=https%3A%2F%2Fsonarcloud.io&label=SonarCloud&labelColor=000000&style=flat)](https://sonarcloud.io/summary/new_code?id=ryanduguid_au-tax-legislation-corpus)
 [![Codacy code quality](https://img.shields.io/codacy/grade/a474c8d33a4a4bd6bd97993f5c4113bd?label=Codacy&labelColor=000000&style=flat)](https://app.codacy.com/gh/ryanduguid/PaulGoodman/dashboard)<br>
