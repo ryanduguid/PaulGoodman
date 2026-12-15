@@ -1,0 +1,537 @@
+[
+  {
+    "name": "valid_blocked_observation",
+    "argv": [],
+    "stdin_text": "{\"schema_version\": \"au-tax-register-observation.v4\", \"mode\": \"live\", \"observed_at\": \"2026-12-15T01:23:45.678901Z\", \"scope_id\": \"au-primary-tax-legislation.v4\", \"complete\": true, \"run_status\": \"BLOCKED\", \"observations\": [{\"register_id\": \"C2004A05138\", \"state\": \"UNCHANGED\", \"error_category\": null, \"checked_at\": \"2026-12-15T01:23:46Z\", \"evidence_url\": \"https://www.legislation.gov.au/C2004A05138\"}, {\"register_id\": \"C2004A00446\", \"state\": \"SUPERSEDED\", \"error_category\": null, \"checked_at\": \"2026-12-15T01:23:47Z\"}, {\"register_id\": \"C2004A00982\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"HTTP_STATUS\", \"checked_at\": \"2026-12-15T01:23:48.123456Z\", \"evidence_url\": \"https://www.legislation.gov.au/C2004A00982\", \"primary_response_sha256\": \"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}, {\"register_id\": \"F2025L00281\", \"state\": \"CURRENT_NO_PUBLISHED_COMPILATION\", \"error_category\": null, \"checked_at\": \"2026-12-15T01:23:49Z\"}, {\"register_id\": \"F2005B01198\", \"state\": \"NO_LONGER_IN_FORCE\", \"error_category\": null, \"checked_at\": \"2026-12-15T01:23:50Z\"}]}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": \"au-tax-register-observation.v4\",\n  \"observed_at\": \"2026-12-15T01:23:45.678901Z\",\n  \"complete\": true,\n  \"run_status\": \"BLOCKED\",\n  \"observation_count\": 5,\n  \"state_counts\": {\n    \"CURRENT_NO_PUBLISHED_COMPILATION\": 1,\n    \"LOOKUP_FAILED\": 1,\n    \"NO_LONGER_IN_FORCE\": 1,\n    \"SUPERSEDED\": 1,\n    \"UNCHANGED\": 1\n  },\n  \"non_ok_total\": 3,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": [\n    {\n      \"register_id\": \"C2004A00982\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"HTTP_STATUS\",\n      \"checked_at\": \"2026-12-15T01:23:48.123456Z\"\n    },\n    {\n      \"register_id\": \"F2025L00281\",\n      \"state\": \"CURRENT_NO_PUBLISHED_COMPILATION\",\n      \"error_category\": null,\n      \"checked_at\": \"2026-12-15T01:23:49Z\"\n    },\n    {\n      \"register_id\": \"F2005B01198\",\n      \"state\": \"NO_LONGER_IN_FORCE\",\n      \"error_category\": null,\n      \"checked_at\": \"2026-12-15T01:23:50Z\"\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "valid_verified_all_ok",
+    "argv": [],
+    "stdin_text": "{\"schema_version\": \"au-tax-register-observation.v4\", \"observed_at\": \"2026-12-15T00:00:00Z\", \"complete\": false, \"run_status\": \"VERIFIED\", \"observations\": [{\"register_id\": \"C2004A05138\", \"state\": \"UNCHANGED\", \"checked_at\": \"2026-12-15T00:00:01Z\"}, {\"register_id\": \"C2004A00446\", \"state\": \"SUPERSEDED\", \"checked_at\": \"2026-12-15T00:00:02Z\"}]}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": \"au-tax-register-observation.v4\",\n  \"observed_at\": \"2026-12-15T00:00:00Z\",\n  \"complete\": false,\n  \"run_status\": \"VERIFIED\",\n  \"observation_count\": 2,\n  \"state_counts\": {\n    \"SUPERSEDED\": 1,\n    \"UNCHANGED\": 1\n  },\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "all_ten_failure_categories",
+    "argv": [],
+    "stdin_text": "{\"schema_version\": \"au-tax-register-observation.v4\", \"observed_at\": \"2026-12-15T01:02:03.1Z\", \"complete\": true, \"run_status\": \"BLOCKED\", \"observations\": [{\"register_id\": \"C2004A00000\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00001\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"HTTP_STATUS\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00002\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"RESPONSE_TOO_LARGE\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00003\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"UNSUPPORTED_MEDIA_TYPE\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00004\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"INVALID_JSON\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00005\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"INVALID_ODATA_SHAPE\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00006\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"IDENTITY_MISMATCH\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00007\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"INCONSISTENT_CHRONOLOGY\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00008\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"INVALID_EXCHANGE\", \"checked_at\": \"2026-12-15T01:02:03Z\"}, {\"register_id\": \"C2004A00009\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"NO_VERSION_EVIDENCE\", \"checked_at\": \"2026-12-15T01:02:03Z\"}]}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": \"au-tax-register-observation.v4\",\n  \"observed_at\": \"2026-12-15T01:02:03.1Z\",\n  \"complete\": true,\n  \"run_status\": \"BLOCKED\",\n  \"observation_count\": 10,\n  \"state_counts\": {\n    \"LOOKUP_FAILED\": 10\n  },\n  \"non_ok_total\": 10,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": [\n    {\n      \"register_id\": \"C2004A00000\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"TRANSPORT_ERROR\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00001\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"HTTP_STATUS\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00002\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"RESPONSE_TOO_LARGE\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00003\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"UNSUPPORTED_MEDIA_TYPE\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00004\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"INVALID_JSON\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00005\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"INVALID_ODATA_SHAPE\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00006\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"IDENTITY_MISMATCH\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00007\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"INCONSISTENT_CHRONOLOGY\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00008\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"INVALID_EXCHANGE\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    },\n    {\n      \"register_id\": \"C2004A00009\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"NO_VERSION_EVIDENCE\",\n      \"checked_at\": \"2026-12-15T01:02:03Z\"\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "unsafe_fields_and_unallowlisted_values",
+    "argv": [],
+    "stdin_text": "{\"schema_version\": \"bad schema with spaces and secret=token123\", \"observed_at\": \"\\u0662\\u0660\\u0662\\u0666-\\u0661\\u0662-\\u0661\\u0665T01:23:45Z\", \"complete\": \"true\", \"run_status\": \"CUSTOM_ERROR_TEXT\", \"authorization\": \"Bearer super-secret-token\", \"runner_path\": \"C:\\\\Users\\\\runneradmin\\\\secret\", \"observations\": [{\"register_id\": \"../etc/passwd\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"RAW_BODY: <html>secret</html>\", \"checked_at\": \"not-a-timestamp\", \"response_headers\": {\"set-cookie\": \"session=abc\"}, \"response_body\": \"RAW_HTTP_BODY_BYTES\"}, {\"register_id\": \"C2004A00982\", \"state\": \"INJECTED_STATE\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, \"non-object-entry\"]}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 3,\n  \"state_counts\": {\n    \"LOOKUP_FAILED\": 1,\n    \"UNKNOWN\": 2\n  },\n  \"non_ok_total\": 3,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": [\n    {\n      \"register_id\": null,\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": null,\n      \"checked_at\": null\n    },\n    {\n      \"register_id\": \"C2004A00982\",\n      \"state\": \"UNKNOWN\",\n      \"error_category\": \"TRANSPORT_ERROR\",\n      \"checked_at\": \"2026-12-15T01:23:48Z\"\n    },\n    {\n      \"register_id\": null,\n      \"state\": \"UNKNOWN\",\n      \"error_category\": null,\n      \"checked_at\": null\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "unknown_benign_schema_version",
+    "argv": [],
+    "stdin_text": "{\"schema_version\": \"token123\", \"observed_at\": \"2026-12-15T01:23:45Z\", \"complete\": true, \"run_status\": \"BLOCKED\", \"observations\": []}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": \"2026-12-15T01:23:45Z\",\n  \"complete\": true,\n  \"run_status\": \"BLOCKED\",\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "timestamp_and_register_id_boundaries",
+    "argv": [],
+    "stdin_text": "{\"schema_version\": \"au-tax-register-observation.v4\", \"observed_at\": \"2026-12-15T01:23:45Z\\n\", \"complete\": 1, \"run_status\": \"BLOCKED\", \"observations\": [{\"register_id\": \"A0000Z99999\", \"state\": \"LOOKUP_FAILED\", \"checked_at\": \"2026-12-15T01:23:45.1Z\"}, {\"register_id\": \"C2004A00982\\n\", \"state\": \"LOOKUP_FAILED\", \"checked_at\": \"2026-12-15T01:23:45.123456Z\"}, {\"register_id\": \"c2004a00982\", \"state\": \"LOOKUP_FAILED\", \"checked_at\": \"2026-12-15T01:23:45.Z\"}, {\"register_id\": \"C2004A0098\", \"state\": \"LOOKUP_FAILED\", \"checked_at\": \"2026-12-15T01:23:45.1234567Z\"}, {\"register_id\": \"C2004A009820\", \"state\": \"LOOKUP_FAILED\", \"checked_at\": \"2026-12-15T01:23:45z\"}, {\"register_id\": \"C\\u0662\\u0660\\u0660\\u0664A00982\", \"state\": \"LOOKUP_FAILED\", \"checked_at\": \"2026-12-15t01:23:45Z\"}, {\"register_id\": 12345, \"state\": \"LOOKUP_FAILED\", \"checked_at\": \"2026-12-15T01:23:45+00:00\"}, {\"register_id\": \"C2004A00982\", \"state\": 123, \"error_category\": 456, \"checked_at\": true}]}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": \"au-tax-register-observation.v4\",\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": \"BLOCKED\",\n  \"observation_count\": 8,\n  \"state_counts\": {\n    \"LOOKUP_FAILED\": 7,\n    \"UNKNOWN\": 1\n  },\n  \"non_ok_total\": 8,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": [\n    {\n      \"register_id\": \"A0000Z99999\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": null,\n      \"checked_at\": \"2026-12-15T01:23:45.1Z\"\n    },\n    {\n      \"register_id\": null,\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": null,\n      \"checked_at\": \"2026-12-15T01:23:45.123456Z\"\n    },\n    {\n      \"register_id\": null,\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": null,\n      \"checked_at\": null\n    },\n    {\n      \"register_id\": null,\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": null,\n      \"checked_at\": null\n    },\n    {\n      \"register_id\": null,\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": null,\n      \"checked_at\": null\n    },\n    {\n      \"register_id\": null,\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": null,\n      \"checked_at\": null\n    },\n    {\n      \"register_id\": null,\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": null,\n      \"checked_at\": null\n    },\n    {\n      \"register_id\": \"C2004A00982\",\n      \"state\": \"UNKNOWN\",\n      \"error_category\": null,\n      \"checked_at\": null\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "complete_zero_not_bool",
+    "argv": [],
+    "stdin_text": "{\"complete\": 0, \"observations\": []}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "observations_missing",
+    "argv": [],
+    "stdin_text": "{\"run_status\": \"VERIFIED\"}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": \"VERIFIED\",\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "observations_not_list",
+    "argv": [],
+    "stdin_text": "{\"observations\": {\"a\": 1}}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "duplicate_keys_last_wins",
+    "argv": [],
+    "stdin_text": "{\"run_status\":\"VERIFIED\",\"run_status\":\"BLOCKED\",\"complete\":false,\"complete\":true,\"observations\":[]}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": true,\n  \"run_status\": \"BLOCKED\",\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "nan_and_infinity_values",
+    "argv": [],
+    "stdin_text": "{\"complete\": NaN, \"observed_at\": Infinity, \"observations\": [{\"state\": -Infinity}]}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 1,\n  \"state_counts\": {\n    \"UNKNOWN\": 1\n  },\n  \"non_ok_total\": 1,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": [\n    {\n      \"register_id\": null,\n      \"state\": \"UNKNOWN\",\n      \"error_category\": null,\n      \"checked_at\": null\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "unicode_and_escaped_lone_surrogate",
+    "argv": [],
+    "stdin_text": "{\"schema_version\":\"\\ud800\",\"note\":\"café 日本語 😀\",\"observations\":[{\"register_id\":\"C2004A00982\",\"state\":\"LOOKUP_FAILED\",\"error_category\":\"INVALID_JSON\",\"checked_at\":\"2026-12-15T01:23:45Z\",\"extra\":\"\\ud800héllo\"}]}",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 1,\n  \"state_counts\": {\n    \"LOOKUP_FAILED\": 1\n  },\n  \"non_ok_total\": 1,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": [\n    {\n      \"register_id\": \"C2004A00982\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"INVALID_JSON\",\n      \"checked_at\": \"2026-12-15T01:23:45Z\"\n    }\n  ]\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "empty_input",
+    "argv": [],
+    "stdin_text": "",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"malformed_json\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "whitespace_only_input",
+    "argv": [],
+    "stdin_text": "   \n\t  ",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"malformed_json\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "malformed_json",
+    "argv": [],
+    "stdin_text": "{not valid json",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"malformed_json\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "invalid_utf8_bytes",
+    "argv": [],
+    "stdin_hex": "fffefd",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"malformed_json\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "raw_utf8_lone_surrogate_bytes",
+    "argv": [],
+    "stdin_hex": "7b2261223a22eda080227d",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"malformed_json\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "utf8_bom_json",
+    "argv": [],
+    "stdin_hex": "efbbbf7b7d",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"malformed_json\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "non_object_root_array",
+    "argv": [],
+    "stdin_text": "[]",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"invalid_schema\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "non_object_root_null",
+    "argv": [],
+    "stdin_text": "null",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"invalid_schema\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "non_object_root_scalar",
+    "argv": [],
+    "stdin_text": "123",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"invalid_schema\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "deeply_nested_recursion_limit",
+    "argv": [],
+    "stdin_repeat": {
+      "prefix": "",
+      "item": "[",
+      "sep": "",
+      "count": 50000,
+      "suffix_item": "]",
+      "suffix": ""
+    },
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"malformed_json\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "cap_1000_non_ok_items_not_truncated",
+    "argv": [],
+    "stdin_repeat": {
+      "prefix": "{\"schema_version\":\"au-tax-register-observation.v4\",\"observed_at\":\"2026-12-15T01:23:45Z\",\"complete\":true,\"run_status\":\"BLOCKED\",\"observations\":[",
+      "item": "{\"register_id\":\"C2099A{i:05d}\",\"state\":\"LOOKUP_FAILED\",\"error_category\":\"TRANSPORT_ERROR\",\"checked_at\":\"2026-12-15T01:23:48Z\"}",
+      "sep": ",",
+      "count": 1000,
+      "suffix": "]}"
+    },
+    "exit_code": 0,
+    "stdout_sha256": "0847ee9a0aa8f51540fcb84649448d48d0378c4e28f5a1899d72bb20b983bd62",
+    "stdout_len": 167402,
+    "stderr": ""
+  },
+  {
+    "name": "cap_1001_non_ok_items_truncated",
+    "argv": [],
+    "stdin_repeat": {
+      "prefix": "{\"schema_version\":\"au-tax-register-observation.v4\",\"observed_at\":\"2026-12-15T01:23:45Z\",\"complete\":true,\"run_status\":\"BLOCKED\",\"observations\":[",
+      "item": "{\"register_id\":\"C2099A{i:05d}\",\"state\":\"LOOKUP_FAILED\",\"error_category\":\"TRANSPORT_ERROR\",\"checked_at\":\"2026-12-15T01:23:48Z\"}",
+      "sep": ",",
+      "count": 1001,
+      "suffix": "]}"
+    },
+    "exit_code": 0,
+    "stdout_sha256": "12a5dae942743ae20a477b757d92c60c1b8d94949e48cf2dadaa9aa27291261c",
+    "stdout_len": 167401,
+    "stderr": ""
+  },
+  {
+    "name": "size_exact_16mib_accepted",
+    "argv": [],
+    "stdin_repeat": {
+      "prefix": "{\"run_status\":\"BLOCKED\",\"pad\":\"",
+      "item": "x",
+      "sep": "",
+      "count": 16777183,
+      "suffix": "\"}"
+    },
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": \"BLOCKED\",\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "size_16mib_plus_one_rejected",
+    "argv": [],
+    "stdin_repeat": {
+      "prefix": "{\"run_status\":\"BLOCKED\",\"pad\":\"",
+      "item": "x",
+      "sep": "",
+      "count": 16777184,
+      "suffix": "\"}"
+    },
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"observation_too_large\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "input_state_missing",
+    "argv": [
+      "--input-state",
+      "missing"
+    ],
+    "stdin_hex": "fffefd",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"missing_observation\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "input_state_unreadable",
+    "argv": [
+      "--input-state",
+      "unreadable"
+    ],
+    "stdin_text": "",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"unreadable_observation\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "input_state_non_regular",
+    "argv": [
+      "--input-state",
+      "non-regular"
+    ],
+    "stdin_text": "",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"unreadable_observation\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "input_state_oversized",
+    "argv": [
+      "--input-state",
+      "oversized"
+    ],
+    "stdin_text": "",
+    "exit_code": 0,
+    "stdout": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"observation_too_large\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_valid_blocked",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": \"au-tax-register-observation.v4\",\n  \"observed_at\": \"2026-12-15T01:23:45.678901Z\",\n  \"complete\": true,\n  \"run_status\": \"BLOCKED\",\n  \"observation_count\": 5,\n  \"state_counts\": {\n    \"CURRENT_NO_PUBLISHED_COMPILATION\": 1,\n    \"LOOKUP_FAILED\": 1,\n    \"NO_LONGER_IN_FORCE\": 1,\n    \"SUPERSEDED\": 1,\n    \"UNCHANGED\": 1\n  },\n  \"non_ok_total\": 3,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": [\n    {\n      \"register_id\": \"C2004A00982\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"HTTP_STATUS\",\n      \"checked_at\": \"2026-12-15T01:23:48.123456Z\"\n    },\n    {\n      \"register_id\": \"F2025L00281\",\n      \"state\": \"CURRENT_NO_PUBLISHED_COMPILATION\",\n      \"error_category\": null,\n      \"checked_at\": \"2026-12-15T01:23:49Z\"\n    },\n    {\n      \"register_id\": \"F2005B01198\",\n      \"state\": \"NO_LONGER_IN_FORCE\",\n      \"error_category\": null,\n      \"checked_at\": \"2026-12-15T01:23:50Z\"\n    }\n  ]\n}\n",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `projected`\n- Schema version: `au-tax-register-observation.v4`\n- Observed at: `2026-12-15T01:23:45.678901Z`\n- Complete: `True`\n- Run status: `BLOCKED`\n- Observations: `5`\n- State counts: CURRENT_NO_PUBLISHED_COMPILATION=1, LOOKUP_FAILED=1, NO_LONGER_IN_FORCE=1, SUPERSEDED=1, UNCHANGED=1\n\n| Register ID | State | Error category | Checked at |\n| --- | --- | --- | --- |\n| `C2004A00982` | `LOOKUP_FAILED` | `HTTP_STATUS` | `2026-12-15T01:23:48.123456Z` |\n| `F2025L00281` | `CURRENT_NO_PUBLISHED_COMPILATION` | `-` | `2026-12-15T01:23:49Z` |\n| `F2005B01198` | `NO_LONGER_IN_FORCE` | `-` | `2026-12-15T01:23:50Z` |\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_empty_missing",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"missing_observation\",\n  \"schema_version\": null,\n  \"observed_at\": null,\n  \"complete\": null,\n  \"run_status\": null,\n  \"observation_count\": 0,\n  \"state_counts\": {},\n  \"non_ok_total\": 0,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": []\n}\n",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `missing_observation`\n- Schema version: `None`\n- Observed at: `None`\n- Complete: `None`\n- Run status: `None`\n- Observations: `0`\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_50_items_not_truncated",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\", \"projection_status\": \"projected\", \"schema_version\": \"au-tax-register-observation.v4\", \"observed_at\": \"2026-12-15T01:23:45Z\", \"complete\": true, \"run_status\": \"BLOCKED\", \"observation_count\": 50, \"state_counts\": {\"LOOKUP_FAILED\": 50}, \"non_ok_total\": 50, \"non_ok_truncated\": false, \"non_ok_items\": [{\"register_id\": \"C2099A00000\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00001\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00002\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00003\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00004\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00005\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00006\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00007\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00008\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00009\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00010\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00011\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00012\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00013\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00014\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00015\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00016\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00017\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00018\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00019\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00020\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00021\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00022\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00023\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00024\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00025\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00026\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00027\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00028\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00029\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00030\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00031\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00032\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00033\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00034\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00035\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00036\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00037\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00038\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00039\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00040\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00041\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00042\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00043\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00044\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00045\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00046\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00047\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00048\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00049\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}]}",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `projected`\n- Schema version: `au-tax-register-observation.v4`\n- Observed at: `2026-12-15T01:23:45Z`\n- Complete: `True`\n- Run status: `BLOCKED`\n- Observations: `50`\n- State counts: LOOKUP_FAILED=50\n\n| Register ID | State | Error category | Checked at |\n| --- | --- | --- | --- |\n| `C2099A00000` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00001` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00002` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00003` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00004` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00005` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00006` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00007` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00008` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00009` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00010` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00011` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00012` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00013` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00014` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00015` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00016` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00017` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00018` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00019` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00020` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00021` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00022` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00023` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00024` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00025` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00026` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00027` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00028` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00029` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00030` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00031` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00032` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00033` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00034` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00035` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00036` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00037` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00038` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00039` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00040` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00041` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00042` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00043` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00044` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00045` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00046` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00047` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00048` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00049` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_50_items_truncated",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\", \"projection_status\": \"projected\", \"schema_version\": \"au-tax-register-observation.v4\", \"observed_at\": \"2026-12-15T01:23:45Z\", \"complete\": true, \"run_status\": \"BLOCKED\", \"observation_count\": 75, \"state_counts\": {\"LOOKUP_FAILED\": 75}, \"non_ok_total\": 75, \"non_ok_truncated\": true, \"non_ok_items\": [{\"register_id\": \"C2099A00000\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00001\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00002\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00003\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00004\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00005\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00006\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00007\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00008\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00009\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00010\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00011\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00012\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00013\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00014\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00015\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00016\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00017\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00018\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00019\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00020\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00021\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00022\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00023\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00024\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00025\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00026\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00027\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00028\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00029\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00030\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00031\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00032\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00033\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00034\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00035\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00036\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00037\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00038\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00039\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00040\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00041\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00042\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00043\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00044\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00045\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00046\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00047\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00048\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00049\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}]}",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `projected`\n- Schema version: `au-tax-register-observation.v4`\n- Observed at: `2026-12-15T01:23:45Z`\n- Complete: `True`\n- Run status: `BLOCKED`\n- Observations: `75`\n- State counts: LOOKUP_FAILED=75\n\n| Register ID | State | Error category | Checked at |\n| --- | --- | --- | --- |\n| `C2099A00000` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00001` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00002` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00003` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00004` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00005` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00006` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00007` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00008` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00009` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00010` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00011` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00012` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00013` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00014` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00015` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00016` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00017` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00018` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00019` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00020` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00021` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00022` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00023` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00024` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00025` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00026` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00027` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00028` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00029` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00030` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00031` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00032` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00033` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00034` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00035` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00036` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00037` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00038` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00039` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00040` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00041` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00042` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00043` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00044` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00045` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00046` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00047` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00048` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00049` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n\nShowing 50 of 75 non-OK observations; see the uploaded diagnostic JSON artefact for the bounded list.\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_51_items_capped_at_50",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\", \"projection_status\": \"projected\", \"schema_version\": \"au-tax-register-observation.v4\", \"observed_at\": \"2026-12-15T01:23:45Z\", \"complete\": true, \"run_status\": \"BLOCKED\", \"observation_count\": 51, \"state_counts\": {\"LOOKUP_FAILED\": 51}, \"non_ok_total\": 51, \"non_ok_truncated\": false, \"non_ok_items\": [{\"register_id\": \"C2099A00000\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00001\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00002\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00003\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00004\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00005\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00006\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00007\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00008\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00009\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00010\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00011\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00012\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00013\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00014\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00015\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00016\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00017\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00018\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00019\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00020\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00021\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00022\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00023\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00024\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00025\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00026\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00027\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00028\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00029\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00030\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00031\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00032\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00033\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00034\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00035\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00036\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00037\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00038\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00039\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00040\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00041\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00042\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00043\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00044\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00045\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00046\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00047\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00048\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00049\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00050\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}]}",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `projected`\n- Schema version: `au-tax-register-observation.v4`\n- Observed at: `2026-12-15T01:23:45Z`\n- Complete: `True`\n- Run status: `BLOCKED`\n- Observations: `51`\n- State counts: LOOKUP_FAILED=51\n\n| Register ID | State | Error category | Checked at |\n| --- | --- | --- | --- |\n| `C2099A00000` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00001` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00002` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00003` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00004` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00005` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00006` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00007` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00008` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00009` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00010` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00011` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00012` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00013` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00014` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00015` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00016` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00017` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00018` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00019` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00020` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00021` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00022` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00023` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00024` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00025` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00026` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00027` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00028` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00029` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00030` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00031` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00032` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00033` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00034` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00035` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00036` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00037` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00038` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00039` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00040` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00041` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00042` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00043` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00044` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00045` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00046` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00047` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00048` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00049` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n\nShowing 50 of 51 non-OK observations; see the uploaded diagnostic JSON artefact for the bounded list.\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_2_items_truncated",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\", \"projection_status\": \"projected\", \"schema_version\": \"au-tax-register-observation.v4\", \"observed_at\": \"2026-12-15T01:23:45Z\", \"complete\": true, \"run_status\": \"BLOCKED\", \"observation_count\": 5, \"state_counts\": {\"LOOKUP_FAILED\": 5}, \"non_ok_total\": 5, \"non_ok_truncated\": true, \"non_ok_items\": [{\"register_id\": \"C2099A00000\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}, {\"register_id\": \"C2099A00001\", \"state\": \"LOOKUP_FAILED\", \"error_category\": \"TRANSPORT_ERROR\", \"checked_at\": \"2026-12-15T01:23:48Z\"}]}",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `projected`\n- Schema version: `au-tax-register-observation.v4`\n- Observed at: `2026-12-15T01:23:45Z`\n- Complete: `True`\n- Run status: `BLOCKED`\n- Observations: `5`\n- State counts: LOOKUP_FAILED=5\n\n| Register ID | State | Error category | Checked at |\n| --- | --- | --- | --- |\n| `C2099A00000` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n| `C2099A00001` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |\n\nShowing 2 of 5 non-OK observations; see the uploaded diagnostic JSON artefact for the bounded list.\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_0_items_truncated",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\", \"projection_status\": \"projected\", \"schema_version\": \"au-tax-register-observation.v4\", \"observed_at\": \"2026-12-15T01:23:45Z\", \"complete\": true, \"run_status\": \"BLOCKED\", \"observation_count\": 5, \"state_counts\": {\"LOOKUP_FAILED\": 5}, \"non_ok_total\": 5, \"non_ok_truncated\": true, \"non_ok_items\": []}",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `projected`\n- Schema version: `au-tax-register-observation.v4`\n- Observed at: `2026-12-15T01:23:45Z`\n- Complete: `True`\n- Run status: `BLOCKED`\n- Observations: `5`\n- State counts: LOOKUP_FAILED=5\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_malformed_json",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{bad",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `malformed_json`\n- Schema version: `None`\n- Observed at: `None`\n- Complete: `None`\n- Run status: `None`\n- Observations: `0`\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_invalid_utf8",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_hex": "fffefd",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `malformed_json`\n- Schema version: `None`\n- Observed at: `None`\n- Complete: `None`\n- Run status: `None`\n- Observations: `0`\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_wrong_schema",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\"diagnostic_schema\": \"other\"}",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `invalid_schema`\n- Schema version: `None`\n- Observed at: `None`\n- Complete: `None`\n- Run status: `None`\n- Observations: `0`\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_non_object_root",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "[]",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `invalid_schema`\n- Schema version: `None`\n- Observed at: `None`\n- Complete: `None`\n- Run status: `None`\n- Observations: `0`\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_empty_input",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `malformed_json`\n- Schema version: `None`\n- Observed at: `None`\n- Complete: `None`\n- Run status: `None`\n- Observations: `0`\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_oversized",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_repeat": {
+      "prefix": "",
+      "item": "x",
+      "sep": "",
+      "count": 16777217,
+      "suffix": ""
+    },
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `observation_too_large`\n- Schema version: `None`\n- Observed at: `None`\n- Complete: `None`\n- Run status: `None`\n- Observations: `0`\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_precedence_over_input_state",
+    "argv": [
+      "--summary",
+      "--input-state",
+      "missing"
+    ],
+    "stdin_text": "{\n  \"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\",\n  \"projection_status\": \"projected\",\n  \"schema_version\": \"au-tax-register-observation.v4\",\n  \"observed_at\": \"2026-12-15T01:23:45.678901Z\",\n  \"complete\": true,\n  \"run_status\": \"BLOCKED\",\n  \"observation_count\": 5,\n  \"state_counts\": {\n    \"CURRENT_NO_PUBLISHED_COMPILATION\": 1,\n    \"LOOKUP_FAILED\": 1,\n    \"NO_LONGER_IN_FORCE\": 1,\n    \"SUPERSEDED\": 1,\n    \"UNCHANGED\": 1\n  },\n  \"non_ok_total\": 3,\n  \"non_ok_truncated\": false,\n  \"non_ok_items\": [\n    {\n      \"register_id\": \"C2004A00982\",\n      \"state\": \"LOOKUP_FAILED\",\n      \"error_category\": \"HTTP_STATUS\",\n      \"checked_at\": \"2026-12-15T01:23:48.123456Z\"\n    },\n    {\n      \"register_id\": \"F2025L00281\",\n      \"state\": \"CURRENT_NO_PUBLISHED_COMPILATION\",\n      \"error_category\": null,\n      \"checked_at\": \"2026-12-15T01:23:49Z\"\n    },\n    {\n      \"register_id\": \"F2005B01198\",\n      \"state\": \"NO_LONGER_IN_FORCE\",\n      \"error_category\": null,\n      \"checked_at\": \"2026-12-15T01:23:50Z\"\n    }\n  ]\n}\n",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `projected`\n- Schema version: `au-tax-register-observation.v4`\n- Observed at: `2026-12-15T01:23:45.678901Z`\n- Complete: `True`\n- Run status: `BLOCKED`\n- Observations: `5`\n- State counts: CURRENT_NO_PUBLISHED_COMPILATION=1, LOOKUP_FAILED=1, NO_LONGER_IN_FORCE=1, SUPERSEDED=1, UNCHANGED=1\n\n| Register ID | State | Error category | Checked at |\n| --- | --- | --- | --- |\n| `C2004A00982` | `LOOKUP_FAILED` | `HTTP_STATUS` | `2026-12-15T01:23:48.123456Z` |\n| `F2025L00281` | `CURRENT_NO_PUBLISHED_COMPILATION` | `-` | `2026-12-15T01:23:49Z` |\n| `F2005B01198` | `NO_LONGER_IN_FORCE` | `-` | `2026-12-15T01:23:50Z` |\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_falsy_strings_and_order",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\", \"projection_status\": \"projected\", \"schema_version\": null, \"observed_at\": null, \"complete\": false, \"run_status\": null, \"observation_count\": 1, \"state_counts\": {\"UNKNOWN\": 1, \"LOOKUP_FAILED\": 2}, \"non_ok_total\": 1, \"non_ok_truncated\": false, \"non_ok_items\": [{\"register_id\": \"\", \"state\": \"\", \"error_category\": \"\", \"checked_at\": \"\"}]}",
+    "exit_code": 0,
+    "stdout": "### Stage 3A failure diagnostics\n\n- Projection status: `projected`\n- Schema version: `None`\n- Observed at: `None`\n- Complete: `False`\n- Run status: `None`\n- Observations: `1`\n- State counts: UNKNOWN=1, LOOKUP_FAILED=2\n\n| Register ID | State | Error category | Checked at |\n| --- | --- | --- | --- |\n| `-` | `UNKNOWN` | `-` | `-` |\n",
+    "stderr": ""
+  },
+  {
+    "name": "summary_missing_required_key",
+    "argv": [
+      "--summary"
+    ],
+    "stdin_text": "{\"diagnostic_schema\": \"au-tax-stage3a-failure-diagnostics.v1\"}",
+    "exit_code": 1,
+    "stdout": "",
+    "stderr": "KeyError: 'projection_status'\n"
+  },
+  {
+    "name": "cli_help_long",
+    "argv": [
+      "--help"
+    ],
+    "stdin_text": "",
+    "exit_code": 0,
+    "stdout": "usage: fadden stage3a-diagnostics [-h] [--summary]\n                                  [--input-state {missing,non-regular,oversized,unreadable}]\n\nProject bounded sanitised Stage 3A failure diagnostics from stdin to stdout.\n\noptions:\n  -h, --help            show this help message and exit\n  --summary             Read projected diagnostic JSON from stdin and print\n                        Markdown summary.\n  --input-state {missing,non-regular,oversized,unreadable}\n                        Emit a bounded projection for a pre-classified input\n                        state without reading stdin.\n",
+    "stderr": ""
+  },
+  {
+    "name": "cli_help_short",
+    "argv": [
+      "-h"
+    ],
+    "stdin_text": "",
+    "exit_code": 0,
+    "stdout": "usage: fadden stage3a-diagnostics [-h] [--summary]\n                                  [--input-state {missing,non-regular,oversized,unreadable}]\n\nProject bounded sanitised Stage 3A failure diagnostics from stdin to stdout.\n\noptions:\n  -h, --help            show this help message and exit\n  --summary             Read projected diagnostic JSON from stdin and print\n                        Markdown summary.\n  --input-state {missing,non-regular,oversized,unreadable}\n                        Emit a bounded projection for a pre-classified input\n                        state without reading stdin.\n",
+    "stderr": ""
+  },
+  {
+    "name": "cli_unknown_flag",
+    "argv": [
+      "--unknown"
+    ],
+    "stdin_text": "",
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "usage: fadden stage3a-diagnostics [-h] [--summary]\n                                  [--input-state {missing,non-regular,oversized,unreadable}]\nfadden stage3a-diagnostics: error: unrecognized arguments: --unknown\n"
+  },
+  {
+    "name": "cli_unknown_max_items",
+    "argv": [
+      "--max-items",
+      "5"
+    ],
+    "stdin_text": "",
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "usage: fadden stage3a-diagnostics [-h] [--summary]\n                                  [--input-state {missing,non-regular,oversized,unreadable}]\nfadden stage3a-diagnostics: error: unrecognized arguments: --max-items 5\n"
+  },
+  {
+    "name": "cli_invalid_input_state",
+    "argv": [
+      "--input-state",
+      "bogus"
+    ],
+    "stdin_text": "",
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "usage: fadden stage3a-diagnostics [-h] [--summary]\n                                  [--input-state {missing,non-regular,oversized,unreadable}]\nfadden stage3a-diagnostics: error: argument --input-state: invalid choice: 'bogus' (choose from 'missing', 'non-regular', 'oversized', 'unreadable')\n"
+  },
+  {
+    "name": "cli_missing_input_state_value",
+    "argv": [
+      "--input-state"
+    ],
+    "stdin_text": "",
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "usage: fadden stage3a-diagnostics [-h] [--summary]\n                                  [--input-state {missing,non-regular,oversized,unreadable}]\nfadden stage3a-diagnostics: error: argument --input-state: expected one argument\n"
+  },
+  {
+    "name": "cli_extra_positional",
+    "argv": [
+      "extra"
+    ],
+    "stdin_text": "",
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "usage: fadden stage3a-diagnostics [-h] [--summary]\n                                  [--input-state {missing,non-regular,oversized,unreadable}]\nfadden stage3a-diagnostics: error: unrecognized arguments: extra\n"
+  },
+  {
+    "name": "cli_summary_explicit_arg",
+    "argv": [
+      "--summary=1"
+    ],
+    "stdin_text": "",
+    "exit_code": 2,
+    "stdout": "",
+    "stderr": "usage: fadden stage3a-diagnostics [-h] [--summary]\n                                  [--input-state {missing,non-regular,oversized,unreadable}]\nfadden stage3a-diagnostics: error: argument --summary: ignored explicit argument '1'\n"
+  }
+]

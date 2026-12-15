@@ -41,6 +41,7 @@ pub mod rulings;
 pub mod rulings_dist;
 pub mod rulings_targets;
 pub mod search;
+pub mod stage3a_diagnostics;
 pub mod state;
 pub mod state_robots;
 pub mod state_tas;

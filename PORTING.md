@@ -11,6 +11,7 @@ files and exit statuses.
 | `fadden/download.py` | `src/fadden/download.rs`, with the rollback journal in `download/snapshot.rs` and the JSON envelope decoder in `download/envelope.rs` |
 | `fadden/retry13.py` | `src/fadden/retry13.rs` |
 | `fadden/quick.py` | `src/fadden/quick.rs`, with `--in-force-on` compilations in `quick/dated.rs` |
+| `tools/stage3a_diagnostics.py` | `src/fadden/stage3a_diagnostics.rs` (`fadden stage3a-diagnostics`), pure stdin-to-stdout with zero filesystem I/O |
 
 ## How parity is checked
 
@@ -29,7 +30,9 @@ destination checks.
 `tests/fadden_download.rs`, `tests/fadden_retry13.rs` and
 `tests/fadden_quick.rs` carry the retired Python unit tests' cases, including
 the transfer limits, HTTPS-only redirects, rollback failures and a full 9-Act
-`quick` build over scripted responses.
+`quick` build over scripted responses. `tests/fadden_stage3a_diagnostics.rs`
+replays the 54 frozen cases in `tests/golden/stage3a_diagnostics.cases.json`
+captured from `tools/stage3a_diagnostics.py` before its retirement.
 
 ## Intended differences
 

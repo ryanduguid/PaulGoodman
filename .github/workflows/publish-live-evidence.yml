@@ -208,7 +208,8 @@ jobs:
         if: failure() && steps.export.outcome == 'failure'
         run: |
           $ErrorActionPreference = 'Stop'
-          $script = Join-Path $env:GITHUB_WORKSPACE 'tools/stage3a_diagnostics.py'
+          $fadden = Join-Path $env:GITHUB_WORKSPACE 'target/release/fadden.exe'
+          if (-not (Test-Path -LiteralPath $fadden -PathType Leaf)) { throw 'The fadden binary is missing.' }
           $captureDir = Join-Path $env:RUNNER_TEMP 'register-capture'
           $observationPath = Join-Path $captureDir 'register-observation.json'
           $diagDir = Join-Path $env:RUNNER_TEMP 'capture-diagnostics'
@@ -238,9 +239,9 @@ jobs:
           }
 
           if ($null -ne $inputState) {
-            $diagLines = @(& python $script --input-state $inputState)
+            $diagLines = @(& $fadden stage3a-diagnostics --input-state $inputState)
           } else {
-            $diagLines = @($rawObservation | & python $script)
+            $diagLines = @($rawObservation | & $fadden stage3a-diagnostics)
           }
           if ($LASTEXITCODE -ne 0) { throw 'Stage 3A failure diagnostics projection failed.' }
 
@@ -248,7 +249,7 @@ jobs:
           $diagJson = ($diagLines -join "`n") + "`n"
           Set-Content -LiteralPath $diagOut -Value $diagJson -NoNewline -Encoding utf8NoBOM
 
-          $summaryLines = @($diagJson | & python $script --summary)
+          $summaryLines = @($diagJson | & $fadden stage3a-diagnostics --summary)
           if ($LASTEXITCODE -ne 0) { throw 'Stage 3A failure diagnostics summary failed.' }
           $summaryText = ($summaryLines -join "`n") + "`n"
           Write-Host $summaryText

@@ -7,8 +7,8 @@ use std::io::Write;
 use super::{
     Run, as_at, authorities, capture_register, check_current, compare_builds, diff, discover, dist,
     dist_verify, download, extract, finalize, live_evidence, monitor_contract, pii_scan, probe13,
-    publication_bundles, quick, rates, retry13, rulings, rulings_targets, search, state, versions,
-    witness,
+    publication_bundles, quick, rates, retry13, rulings, rulings_targets, search,
+    stage3a_diagnostics, state, versions, witness,
 };
 use crate::argparse::Exit;
 
@@ -74,6 +74,41 @@ pub(super) fn write_stdout(bytes: &[u8]) {
     let _ = std::io::stdout().flush();
 }
 
+fn dispatch_stage(stage: &str, rest: &[String], run: &mut Run) -> Option<Result<i32, Exit>> {
+    Some(match stage {
+        "stage3a-diagnostics" => stage3a_diagnostics::main(rest, run),
+        "as_at" => as_at::main(rest, run),
+        "authorities" => authorities::main(rest, run),
+        "capture_register" => capture_register::main(rest, run),
+        "check_current" => check_current::main(rest, run),
+        "compare_builds" => compare_builds::main(rest, run),
+        "diff" => diff::main(rest, run),
+        "diff_title" => diff::title_main(rest, run),
+        "download" => download::main(rest, run),
+        "quick" => quick::main(rest, run),
+        "rates" => rates::main(rest, run),
+        "retry13" => retry13::main(rest, run),
+        "rulings" => rulings::main(rest, run),
+        "rulings_targets" => rulings_targets::main(rest, run),
+        "search" => search::main(rest, run),
+        "state" => state::main(rest, run),
+        "pii_scan" => pii_scan::main(rest, run),
+        "pii_scan2" => pii_scan::main2(rest, run),
+        "probe13" => probe13::main(rest, run),
+        "discover" => discover::main(rest, run),
+        "versions" => versions::main(rest, run),
+        "witness" => witness::main(rest, run),
+        "dist_verify" => dist_verify::main(rest, run),
+        "dist" => dist::main(rest, run),
+        "extract" => extract::main(rest, run),
+        "finalize" => finalize::main(rest, run),
+        "export_live_evidence_bundles" => live_evidence::main(rest, run),
+        "export_monitor_contract" => monitor_contract::main(rest, run),
+        "export_publication_bundles" => publication_bundles::main(rest, run),
+        _ => return None,
+    })
+}
+
 /// Run the command line; the result is the exit status.
 pub fn main(argv: &[String]) -> i32 {
     let mut run = Run {
@@ -81,42 +116,6 @@ pub fn main(argv: &[String]) -> i32 {
         ..Run::default()
     };
     let outcome = match argv.split_first() {
-        Some((stage, rest)) if stage == "as_at" => as_at::main(rest, &mut run),
-        Some((stage, rest)) if stage == "authorities" => authorities::main(rest, &mut run),
-        Some((stage, rest)) if stage == "capture_register" => {
-            capture_register::main(rest, &mut run)
-        }
-        Some((stage, rest)) if stage == "check_current" => check_current::main(rest, &mut run),
-        Some((stage, rest)) if stage == "compare_builds" => compare_builds::main(rest, &mut run),
-        Some((stage, rest)) if stage == "diff" => diff::main(rest, &mut run),
-        Some((stage, rest)) if stage == "diff_title" => diff::title_main(rest, &mut run),
-        Some((stage, rest)) if stage == "download" => download::main(rest, &mut run),
-        Some((stage, rest)) if stage == "quick" => quick::main(rest, &mut run),
-        Some((stage, rest)) if stage == "rates" => rates::main(rest, &mut run),
-        Some((stage, rest)) if stage == "retry13" => retry13::main(rest, &mut run),
-        Some((stage, rest)) if stage == "rulings" => rulings::main(rest, &mut run),
-        Some((stage, rest)) if stage == "rulings_targets" => rulings_targets::main(rest, &mut run),
-        Some((stage, rest)) if stage == "search" => search::main(rest, &mut run),
-        Some((stage, rest)) if stage == "state" => state::main(rest, &mut run),
-        Some((stage, rest)) if stage == "pii_scan" => pii_scan::main(rest, &mut run),
-        Some((stage, rest)) if stage == "pii_scan2" => pii_scan::main2(rest, &mut run),
-        Some((stage, rest)) if stage == "probe13" => probe13::main(rest, &mut run),
-        Some((stage, rest)) if stage == "discover" => discover::main(rest, &mut run),
-        Some((stage, rest)) if stage == "versions" => versions::main(rest, &mut run),
-        Some((stage, rest)) if stage == "witness" => witness::main(rest, &mut run),
-        Some((stage, rest)) if stage == "dist_verify" => dist_verify::main(rest, &mut run),
-        Some((stage, rest)) if stage == "dist" => dist::main(rest, &mut run),
-        Some((stage, rest)) if stage == "extract" => extract::main(rest, &mut run),
-        Some((stage, rest)) if stage == "finalize" => finalize::main(rest, &mut run),
-        Some((stage, rest)) if stage == "export_live_evidence_bundles" => {
-            live_evidence::main(rest, &mut run)
-        }
-        Some((stage, rest)) if stage == "export_monitor_contract" => {
-            monitor_contract::main(rest, &mut run)
-        }
-        Some((stage, rest)) if stage == "export_publication_bundles" => {
-            publication_bundles::main(rest, &mut run)
-        }
         Some((flag, _)) if flag == "--version" => Err(Exit::Help(format!(
             "fadden {}\n",
             env!("CARGO_PKG_VERSION")
@@ -124,10 +123,14 @@ pub fn main(argv: &[String]) -> i32 {
         Some((flag, _)) if flag == "-h" || flag == "--help" => Err(Exit::Help(format!(
             "{USAGE}\nRun one ported corpus-builder stage; `python -m fadden` forwards these stages here.\n"
         ))),
-        _ => Err(Exit::Error(format!(
-            "{USAGE}fadden: error: choose a stage: {}\n",
-            STAGES.join(", ")
-        ))),
+        other => other
+            .and_then(|(stage, rest)| dispatch_stage(stage, rest, &mut run))
+            .unwrap_or_else(|| {
+                Err(Exit::Error(format!(
+                    "{USAGE}fadden: error: choose a stage: {}\n",
+                    STAGES.join(", ")
+                )))
+            }),
     };
     let code = match outcome {
         Ok(code) => code,
@@ -143,4 +146,26 @@ pub fn main(argv: &[String]) -> i32 {
     write_stdout(&run.stdout);
     let _ = std::io::stderr().write_all(&text_mode(&run.stderr));
     code
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dispatch_stage_routes_stage3a_diagnostics_and_rejects_unknown() {
+        let mut run = Run::default();
+        let result = dispatch_stage(
+            "stage3a-diagnostics",
+            &["--input-state".into(), "missing".into()],
+            &mut run,
+        );
+        assert_eq!(result.unwrap().unwrap(), 0);
+        assert!(
+            std::str::from_utf8(&run.stdout)
+                .unwrap()
+                .contains("\"missing_observation\"")
+        );
+        assert!(dispatch_stage("not-a-stage", &[], &mut run).is_none());
+    }
 }
