@@ -106,7 +106,7 @@ def test_readme_routes_agents_to_the_published_corpus_snapshot() -> None:
     assert "claude mcp add --scope user aus-accounting -e AUS_ACCOUNTING_CORPUS_ROOT=" in readme
     assert "codex mcp add aus-accounting --env AUS_ACCOUNTING_CORPUS_ROOT=" in readme
     assert '"env": { "AUS_ACCOUNTING_CORPUS_ROOT":' in readme
-    assert "aus-accounting-mcp==0.12.0" in readme
+    assert "aus-accounting-mcp==0.15.0" in readme
     assert "Get-FileHash" in readme
     assert "shasum -a 256 -c SHA256SUMS" in readme
     assert "aus-accounting-mcp doctor" in readme
@@ -145,7 +145,7 @@ def test_agents_reach_the_same_snapshot_from_llms_txt() -> None:
     assert set(snapshot.findall(llms)) == tags
     assert set(snapshot.findall(comparison)) == tags
     assert "## Answer from the published snapshot" in llms
-    for needed in ("AUS_ACCOUNTING_RULINGS_ROOT", "aus-accounting-mcp` server (0.12.0)", "fadden search build dist", "cite-check"):
+    for needed in ("AUS_ACCOUNTING_RULINGS_ROOT", "aus-accounting-mcp` server (0.15.0)", "fadden search build dist", "cite-check"):
         assert needed in llms
     assert 'AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings"' in readme
 
