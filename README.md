@@ -151,6 +151,32 @@ not quotation matches. `--exact` matches only the words as typed. See
 
 To answer for a past date or income year from the text of the time, add `--in-force-on YYYY-MM-DD` (repeatable): the build also holds each Act's compilation in force on that date under `compilations/<date>/`. An Act whose Register history does not reach the date is listed and left out; on 14 November 2026 the Income Tax Assessment Act 1997's reached back to 1 July 2020. The search index holds only the current compilations, so only a reader of `compilations/` answers from the earlier ones; the `corpus-2026-11-23` snapshot holds those of each 1 July from 2020 to 2026 that the Register publishes ([BUILD.md](BUILD.md#earlier-compilations)). To see what changed in a provision between 2 dates, `fadden diff ROOT REGISTER_ID SECTION FROM_DATE TO_DATE` names the compilation in force on each date and prints a line diff of the section between them; when both dates fall in one compilation it says so and lists the windows the corpus holds, and it refuses a date no held compilation covers. `fadden diff_title ROOT REGISTER_ID FROM_DATE TO_DATE` does the same for a whole title: it lists the sections added, removed and changed between the 2 dates, each with its heading and no text, and `fadden diff` on a section then shows the text. It matches sections on container and label, so a section that moved or whose container was retitled appears as removed and added, and a closing note names it.
 
+#### Querying as at a date
+
+Pass `--as-at YYYY-MM-DD` to `search query`, `define` or `cite-check` to check whether each title's captured compilation covers that date. Against the fabricated `../search-demo.sqlite` index built above (compilation 1 from `2099-07-01`, retrieved `2099-08-01`), a date inside the window returns the rows and a date before it withholds them and exits 1:
+
+```console
+$ python -m fadden search query ../search-demo.sqlite taxable sale --as-at 2099-07-15
+1. Sample Consumption Tax Act 2099: 2 Definitions
+   C2099A00001:0002:2, compilation 1 (2099-07-01), current, retrieved 2099-08-01
+   https://example.invalid/C2099A00001
+   [taxable] [sale] means a [sale] a seller makes in the course of an enterprise.
+2. Sample Consumption Tax Act 2099: 3 Liability for sample consumption tax
+   C2099A00001:0003:3, compilation 1 (2099-07-01), current, retrieved 2099-08-01
+   https://example.invalid/C2099A00001
+   A seller is liable for sample consumption tax on each [taxable] [sale].
+Titles against 2099-07-15: 1 captured, 0 before_compilation, 0 superseded, 0 after_retrieval. captured means the build holds the compilation for that date; it is not a finding that the text was the law then.
+2 rows. Index of the corpus retrieved 2099-08-01, sources.json sha256 73d95db611177211. Finding aid derived from the Register's EPUB reading view, not authorised legislation or tax advice. Read the authorised compilation on the Register before relying on a row.
+[exit 0]
+$ python -m fadden search query ../search-demo.sqlite taxable sale --as-at 2099-06-30
+refused C2099A00001 (Sample Consumption Tax Act 2099): before_compilation on 2099-06-30, 2 matching rows withheld: read the Register's earlier compilations
+Titles against 2099-06-30: 0 captured, 1 before_compilation, 0 superseded, 0 after_retrieval. captured means the build holds the compilation for that date; it is not a finding that the text was the law then.
+0 rows. Index of the corpus retrieved 2099-08-01, sources.json sha256 73d95db611177211. Finding aid derived from the Register's EPUB reading view, not authorised legislation or tax advice. Read the authorised compilation on the Register before relying on a row.
+[exit 1]
+```
+
+**Compilation date versus commencement:** a compilation date describes the law as represented by that compilation on the Register. It does not independently resolve commencement, transitional or saving application, modifications or retrospective effect; check the authorised text and application provisions on the Register before relying on any dated result.
+
 ## Two related systems
 
 The corpus builder (`python -m fadden`) produces retrieval material from Commonwealth legislation. Its `rulings` stage derives paragraph JSONL from named ATO rulings and related documents under the ATO's reuse notice ([docs/rulings.md](docs/rulings.md)). The change-review queue (`tax-radar-au`) consumes a reviewed observation contract and raises items for a person to assess. Documented network access is 7 builder stages that reach the Federal Register, `quick`, which runs some of them, and `rulings`, which reaches the ATO Legal Database; the review queue itself makes no network request.

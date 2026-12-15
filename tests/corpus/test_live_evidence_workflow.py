@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -689,6 +690,7 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
                 "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
                 "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
                 "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6",
+                "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
             ],
         )
         checkout_step = self._step_containing(action_references[0])
@@ -709,6 +711,19 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
         self.assertEqual(
             self._yaml_scalar_lines(install_step, "enable-cache", 10),
             ["          enable-cache: false"],
+        )
+        upload_step = self._step_containing(action_references[4])
+        self.assertEqual(
+            self._yaml_scalar_lines(upload_step, "name", 10),
+            ["          name: failed-capture-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}"],
+        )
+        self.assertEqual(
+            self._yaml_scalar_lines(upload_step, "path", 10),
+            ["          path: ${{ runner.temp }}/capture-diagnostics/stage3a-failure-diagnostics.json"],
+        )
+        self.assertEqual(
+            self._yaml_scalar_lines(upload_step, "retention-days", 10),
+            ["          retention-days: 14"],
         )
         self.assertNotRegex(workflow, r"(?m)^\s+uses: [^\s@]+@(?:v|main|master)")
 
@@ -763,11 +778,38 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
                 "$env:FADDEN_MODULE_DIR = Join-Path $env:GITHUB_WORKSPACE 'fadden'",
             ],
         )
-        # A failed or missing build stops the job: no later step may run regardless.
+        # A failed or missing build stops the job: no later step may run unless
+        # it is strictly scoped to a failure of the export step itself.
         self.assertNotIn("continue-on-error", workflow)
-        self.assertNotRegex(workflow, r"\b(?:always|failure|cancelled)\(\)")
+        self.assertNotRegex(workflow, r"\b(?:always|cancelled)\(\)")
+        failure_steps = [step for step in steps if re.search(r"\bfailure\(\)", step)]
+        self.assertEqual(len(failure_steps), 2)
+        for diag_step in failure_steps:
+            self.assertIn("steps.export.outcome == 'failure'", diag_step)
+            self.assertNotIn("gh ", diag_step)
+            self.assertNotIn("actions/attest", diag_step)
         for later in steps[export_index + 1 :]:
             self.assertNotIn("cargo", later)
+
+    def test_failure_diagnostics_are_scoped_to_export_and_isolated_from_candidates(self) -> None:
+        project_step = self._step_containing("id: diagnostics")
+        upload_step = self._step_containing("Upload Stage 3A failure diagnostics")
+        self.assertEqual(
+            self._yaml_scalar_lines(project_step, "if", 8),
+            ["        if: failure() && steps.export.outcome == 'failure'"],
+        )
+        self.assertEqual(
+            self._yaml_scalar_lines(upload_step, "if", 8),
+            [
+                "        if: failure() && steps.export.outcome == 'failure' "
+                "&& steps.diagnostics.outcome == 'success'"
+            ],
+        )
+        self.assertNotIn("ConvertFrom-Json", project_step)
+        self.assertNotIn("live-evidence", project_step)
+        self.assertNotIn("live-evidence", upload_step)
+        self.assertNotIn("GH_TOKEN", project_step)
+        self.assertNotIn("GH_TOKEN", upload_step)
 
     def test_capture_start_time_is_read_without_datetime_coercion(self) -> None:
         """ConvertFrom-Json turns an ISO 8601 scalar into a culture-formatted DateTime.
@@ -930,6 +972,268 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
         self.assertNotRegex(workflow, r"gh release upload[^\n]*\*\.json")
         self.assertNotIn("softprops/", workflow)
         self.assertNotIn("ncipollo/", workflow)
+
+
+def _load_diagnostics_module():
+    path = ROOT / "tools" / "stage3a_diagnostics.py"
+    spec = importlib.util.spec_from_file_location("stage3a_diagnostics", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Stage3AFailureDiagnosticsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.mod = _load_diagnostics_module()
+
+    def test_projects_valid_blocked_observation_and_preserves_iso8601_verbatim(self) -> None:
+        raw_observation = {
+            "schema_version": "au-tax-register-observation.v4",
+            "mode": "live",
+            "observed_at": "2026-12-15T01:23:45.678901Z",
+            "scope_id": "au-primary-tax-legislation.v4",
+            "complete": True,
+            "run_status": "BLOCKED",
+            "observations": [
+                {
+                    "register_id": "C2004A05138",
+                    "state": "UNCHANGED",
+                    "error_category": None,
+                    "checked_at": "2026-12-15T01:23:46Z",
+                    "evidence_url": "https://www.legislation.gov.au/C2004A05138",
+                },
+                {
+                    "register_id": "C2004A00446",
+                    "state": "SUPERSEDED",
+                    "error_category": None,
+                    "checked_at": "2026-12-15T01:23:47Z",
+                },
+                {
+                    "register_id": "C2004A00982",
+                    "state": "LOOKUP_FAILED",
+                    "error_category": "HTTP_STATUS",
+                    "checked_at": "2026-12-15T01:23:48.123456Z",
+                    "evidence_url": "https://www.legislation.gov.au/C2004A00982",
+                    "primary_response_sha256": "sha256:" + "a" * 64,
+                },
+                {
+                    "register_id": "F2025L00281",
+                    "state": "CURRENT_NO_PUBLISHED_COMPILATION",
+                    "error_category": None,
+                    "checked_at": "2026-12-15T01:23:49Z",
+                },
+                {
+                    "register_id": "F2005B01198",
+                    "state": "NO_LONGER_IN_FORCE",
+                    "error_category": None,
+                    "checked_at": "2026-12-15T01:23:50Z",
+                },
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            obs_path = Path(tmp) / "register-observation.json"
+            obs_path.write_text(json.dumps(raw_observation), encoding="utf-8")
+            projected = self.mod.project_observation_file(obs_path)
+
+        self.assertEqual(projected["projection_status"], "projected")
+        self.assertEqual(projected["schema_version"], "au-tax-register-observation.v4")
+        self.assertEqual(projected["observed_at"], "2026-12-15T01:23:45.678901Z")
+        self.assertIs(projected["complete"], True)
+        self.assertEqual(projected["run_status"], "BLOCKED")
+        self.assertEqual(projected["observation_count"], 5)
+        self.assertEqual(
+            projected["state_counts"],
+            {
+                "CURRENT_NO_PUBLISHED_COMPILATION": 1,
+                "LOOKUP_FAILED": 1,
+                "NO_LONGER_IN_FORCE": 1,
+                "SUPERSEDED": 1,
+                "UNCHANGED": 1,
+            },
+        )
+        self.assertEqual(projected["non_ok_total"], 3)
+        self.assertIs(projected["non_ok_truncated"], False)
+        self.assertEqual(
+            projected["non_ok_items"],
+            [
+                {
+                    "register_id": "C2004A00982",
+                    "state": "LOOKUP_FAILED",
+                    "error_category": "HTTP_STATUS",
+                    "checked_at": "2026-12-15T01:23:48.123456Z",
+                },
+                {
+                    "register_id": "F2025L00281",
+                    "state": "CURRENT_NO_PUBLISHED_COMPILATION",
+                    "error_category": None,
+                    "checked_at": "2026-12-15T01:23:49Z",
+                },
+                {
+                    "register_id": "F2005B01198",
+                    "state": "NO_LONGER_IN_FORCE",
+                    "error_category": None,
+                    "checked_at": "2026-12-15T01:23:50Z",
+                },
+            ],
+        )
+
+    def test_strips_unsafe_fields_and_rejects_unallowlisted_values(self) -> None:
+        unsafe = {
+            "schema_version": "bad schema with spaces and secret=token123",
+            "observed_at": "15/12/2026 01:23:45",
+            "complete": "true",
+            "run_status": "CUSTOM_ERROR_TEXT",
+            "authorization": "Bearer super-secret-token",
+            "runner_path": r"C:\Users\runneradmin\secret",
+            "observations": [
+                {
+                    "register_id": "../etc/passwd",
+                    "state": "LOOKUP_FAILED",
+                    "error_category": "RAW_BODY: <html>secret</html>",
+                    "checked_at": "not-a-timestamp",
+                    "response_headers": {"set-cookie": "session=abc"},
+                    "response_body": "RAW_HTTP_BODY_BYTES",
+                },
+                {
+                    "register_id": "C2004A00982",
+                    "state": "INJECTED_STATE",
+                    "error_category": "TRANSPORT_ERROR",
+                    "checked_at": "2026-12-15T01:23:48Z",
+                },
+                "non-object-entry",
+            ],
+        }
+        projected = self.mod.project_observation_document(unsafe)
+        serialised = json.dumps(projected)
+        for forbidden in (
+            "super-secret-token",
+            "runneradmin",
+            "/etc/passwd",
+            "RAW_HTTP_BODY_BYTES",
+            "session=abc",
+            "CUSTOM_ERROR_TEXT",
+            "INJECTED_STATE",
+            "RAW_BODY",
+        ):
+            self.assertNotIn(forbidden, serialised)
+
+        self.assertIsNone(projected["schema_version"])
+        self.assertIsNone(projected["observed_at"])
+        self.assertIsNone(projected["complete"])
+        self.assertIsNone(projected["run_status"])
+        self.assertEqual(projected["state_counts"], {"LOOKUP_FAILED": 1, "UNKNOWN": 2})
+        self.assertEqual(
+            projected["non_ok_items"],
+            [
+                {
+                    "register_id": None,
+                    "state": "LOOKUP_FAILED",
+                    "error_category": None,
+                    "checked_at": None,
+                },
+                {
+                    "register_id": "C2004A00982",
+                    "state": "UNKNOWN",
+                    "error_category": "TRANSPORT_ERROR",
+                    "checked_at": "2026-12-15T01:23:48Z",
+                },
+                {
+                    "register_id": None,
+                    "state": "UNKNOWN",
+                    "error_category": None,
+                    "checked_at": None,
+                },
+            ],
+        )
+
+    def test_handles_missing_malformed_oversized_and_non_regular_files_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            missing = self.mod.project_observation_file(root / "absent.json")
+            self.assertEqual(missing["projection_status"], "missing_observation")
+
+            directory = self.mod.project_observation_file(root)
+            self.assertEqual(directory["projection_status"], "unreadable_observation")
+
+            malformed_path = root / "malformed.json"
+            malformed_path.write_text("{not valid json", encoding="utf-8")
+            self.assertEqual(
+                self.mod.project_observation_file(malformed_path)["projection_status"],
+                "malformed_json",
+            )
+
+            non_utf8_path = root / "bytes.json"
+            non_utf8_path.write_bytes(b"\xff\xfe\xfd")
+            self.assertEqual(
+                self.mod.project_observation_file(non_utf8_path)["projection_status"],
+                "malformed_json",
+            )
+
+            list_path = root / "list.json"
+            list_path.write_text("[]", encoding="utf-8")
+            self.assertEqual(
+                self.mod.project_observation_file(list_path)["projection_status"],
+                "invalid_schema",
+            )
+
+            big_path = root / "big.json"
+            big_path.write_text('{"run_status": "BLOCKED", "pad": "' + "x" * 2048 + '"}', encoding="utf-8")
+            self.assertEqual(
+                self.mod.project_observation_file(big_path, max_bytes=128)["projection_status"],
+                "observation_too_large",
+            )
+
+    def test_truncation_bound_and_cli_summary_emit_no_runner_paths(self) -> None:
+        items = [
+            {
+                "register_id": f"C2099A{i:05d}",
+                "state": "LOOKUP_FAILED",
+                "error_category": "TRANSPORT_ERROR",
+                "checked_at": "2026-12-15T01:23:48Z",
+            }
+            for i in range(5)
+        ]
+        doc = {
+            "schema_version": "au-tax-register-observation.v4",
+            "observed_at": "2026-12-15T01:23:45Z",
+            "complete": True,
+            "run_status": "BLOCKED",
+            "observations": items,
+        }
+        bounded = self.mod.project_observation_document(doc, max_items=2)
+        self.assertEqual(bounded["non_ok_total"], 5)
+        self.assertIs(bounded["non_ok_truncated"], True)
+        self.assertEqual(len(bounded["non_ok_items"]), 2)
+        summary = self.mod.format_summary(bounded)
+        self.assertIn("Showing 2 of 5 non-OK observations", summary)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            obs_path = root / "register-observation.json"
+            obs_path.write_text(json.dumps(doc), encoding="utf-8")
+            out_path = root / "diag" / "stage3a-failure-diagnostics.json"
+            summary_path = root / "step-summary.md"
+            rc = self.mod.main(
+                [
+                    "--observation",
+                    str(obs_path),
+                    "--out",
+                    str(out_path),
+                    "--summary",
+                    str(summary_path),
+                ]
+            )
+            self.assertEqual(rc, 0)
+            written = out_path.read_text(encoding="utf-8")
+            summary_text = summary_path.read_text(encoding="utf-8")
+            self.assertNotIn(str(root), written)
+            self.assertNotIn(str(root), summary_text)
+            parsed = json.loads(written)
+            self.assertEqual(parsed["observed_at"], "2026-12-15T01:23:45Z")
+            self.assertEqual(parsed["non_ok_total"], 5)
+            self.assertIn("| `C2099A00000` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |", summary_text)
 
 
 if __name__ == "__main__":

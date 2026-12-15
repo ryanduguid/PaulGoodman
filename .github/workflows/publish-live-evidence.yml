@@ -202,3 +202,25 @@ jobs:
             & gh release upload $releaseTag @batch --repo ryanduguid/PaulGoodman
             if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI release operation failed.' }
           }
+
+      - name: Project Stage 3A failure diagnostics
+        id: diagnostics
+        if: failure() && steps.export.outcome == 'failure'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $observationPath = Join-Path $env:RUNNER_TEMP 'register-capture/register-observation.json'
+          $diagnosticsDir = Join-Path $env:RUNNER_TEMP 'capture-diagnostics'
+          $diagnosticsPath = Join-Path $diagnosticsDir 'stage3a-failure-diagnostics.json'
+          $script = Join-Path $env:GITHUB_WORKSPACE 'tools/stage3a_diagnostics.py'
+          $summaryArgs = if ([string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) { @() } else { @('--summary', $env:GITHUB_STEP_SUMMARY) }
+          & python $script --observation $observationPath --out $diagnosticsPath @summaryArgs
+          if ($LASTEXITCODE -ne 0) { throw 'Stage 3A failure diagnostics projection failed.' }
+
+      - name: Upload Stage 3A failure diagnostics
+        if: failure() && steps.export.outcome == 'failure' && steps.diagnostics.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-capture-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/capture-diagnostics/stage3a-failure-diagnostics.json
+          retention-days: 14
+          if-no-files-found: warn
