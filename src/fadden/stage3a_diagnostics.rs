@@ -10,7 +10,7 @@
 //! runner paths or unbounded error text. Preserves exact UTC ISO 8601 strings
 //! verbatim.
 use std::collections::BTreeMap;
-use std::io::Read;
+use std::io::{self, Read};
 
 use super::{Exc, Run, getitem, head, iterate, py_len};
 use crate::argparse::{Action, Exit, Get, Parser};
@@ -360,17 +360,19 @@ fn parser() -> Parser {
         ))
 }
 
-fn read_bounded(reader: &mut dyn Read, max_bytes: usize) -> Vec<u8> {
+fn read_bounded(reader: &mut dyn Read, max_bytes: usize) -> io::Result<Vec<u8>> {
     let mut raw = Vec::new();
-    let _ = reader.take((max_bytes + 1) as u64).read_to_end(&mut raw);
-    raw
+    reader.take((max_bytes + 1) as u64).read_to_end(&mut raw)?;
+    Ok(raw)
 }
 
 pub fn run_with_reader(argv: &[String], reader: &mut dyn Read, run: &mut Run) -> Result<i32, Exit> {
     let args = parser().parse(argv)?;
     if args.flag("summary") {
-        let raw = read_bounded(reader, MAX_OBSERVATION_BYTES);
-        let projection = load_projection_for_summary(&raw, MAX_OBSERVATION_BYTES);
+        let projection = match read_bounded(reader, MAX_OBSERVATION_BYTES) {
+            Ok(raw) => load_projection_for_summary(&raw, MAX_OBSERVATION_BYTES),
+            Err(_) => empty_projection("unreadable_observation"),
+        };
         return match format_summary(&projection) {
             Ok(text) => {
                 run.stdout.extend_from_slice(text.as_bytes());
@@ -381,10 +383,10 @@ pub fn run_with_reader(argv: &[String], reader: &mut dyn Read, run: &mut Run) ->
     }
     let projection = match args.str("input_state") {
         Some(state) => empty_projection(input_state_status(&state)),
-        None => {
-            let raw = read_bounded(reader, MAX_OBSERVATION_BYTES);
-            project_observation_bytes(&raw, MAX_OBSERVATION_BYTES, MAX_NON_OK_ITEMS)
-        }
+        None => match read_bounded(reader, MAX_OBSERVATION_BYTES) {
+            Ok(raw) => project_observation_bytes(&raw, MAX_OBSERVATION_BYTES, MAX_NON_OK_ITEMS),
+            Err(_) => empty_projection("unreadable_observation"),
+        },
     };
     let output = dump_projection(&projection);
     run.stdout.extend_from_slice(output.as_bytes());
@@ -500,5 +502,39 @@ mod tests {
         assert!(summary.contains(
             "| `C2099A00000` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |"
         ));
+    }
+
+    #[test]
+    fn read_errors_emit_unreadable_observation_in_both_modes() {
+        struct FailingReader(&'static [u8]);
+        impl Read for FailingReader {
+            fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+                if !self.0.is_empty() {
+                    let n = self.0.len().min(buf.len());
+                    buf[..n].copy_from_slice(&self.0[..n]);
+                    self.0 = &self.0[n..];
+                    return Ok(n);
+                }
+                Err(io::Error::other("read failed"))
+            }
+        }
+        let valid = br#"{"schema_version":"au-tax-register-observation.v4","observed_at":"2026-12-15T01:23:45Z","complete":true,"run_status":"BLOCKED","observations":[]}"#;
+        let mut proj = Run::default();
+        assert_eq!(
+            run_with_reader(&[], &mut FailingReader(valid), &mut proj).unwrap(),
+            0
+        );
+        let text = std::str::from_utf8(&proj.stdout).unwrap();
+        assert!(text.contains("\"projection_status\": \"unreadable_observation\""));
+        assert!(!text.contains("\"projected\""));
+
+        let mut summary = Run::default();
+        assert_eq!(
+            run_with_reader(&["--summary".into()], &mut FailingReader(b""), &mut summary).unwrap(),
+            0
+        );
+        let md = std::str::from_utf8(&summary.stdout).unwrap();
+        assert!(md.contains("`unreadable_observation`"));
+        assert!(!md.contains("`malformed_json`"));
     }
 }
