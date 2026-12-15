@@ -18,7 +18,9 @@
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/ryanduguid/PaulGoodman.svg)](https://scorecard.dev/viewer/?uri=github.com/ryanduguid/PaulGoodman)
 [![OpenSSF Best Practices](https://img.shields.io/cii/level/15425?label=Best%20Practices&labelColor=000000&style=flat)](https://www.bestpractices.dev/projects/15425)
 [![SLSA provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/PaulGoodman/attestations)
-[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/PaulGoodman/releases/latest)<br>
+[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/PaulGoodman/releases/latest)
+[![audit](https://img.shields.io/github/actions/workflow/status/ryanduguid/PaulGoodman/audit.yml?branch=main&label=audit&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/actions/workflows/audit.yml)
+[![dependency status](https://deps.rs/repo/github/ryanduguid/PaulGoodman/status.svg)](https://deps.rs/repo/github/ryanduguid/PaulGoodman)<br>
 [![code release](https://img.shields.io/github/v/release/ryanduguid/PaulGoodman?filter=v*&label=code%20release&color=66023C&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/releases)
 [![corpus snapshot](https://img.shields.io/github/v/release/ryanduguid/PaulGoodman?filter=corpus-*&label=corpus%20snapshot&color=66023C&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/releases?q=corpus&expanded=true)
 ![python: 3.14+](.github/assets/badges/python.svg)
