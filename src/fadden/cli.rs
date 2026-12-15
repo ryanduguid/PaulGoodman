@@ -167,5 +167,14 @@ mod tests {
                 .contains("\"missing_observation\"")
         );
         assert!(dispatch_stage("not-a-stage", &[], &mut run).is_none());
+        let help = ["--help".to_string()];
+        assert!(matches!(
+            dispatch_stage("rulings_targets", &help, &mut run),
+            Some(Err(Exit::Help(_)))
+        ));
+        assert!(matches!(
+            dispatch_stage("state", &help, &mut run),
+            Some(Err(Exit::Help(_)))
+        ));
     }
 }
