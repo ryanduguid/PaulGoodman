@@ -209,8 +209,54 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $script = Join-Path $env:GITHUB_WORKSPACE 'tools/stage3a_diagnostics.py'
-          & python $script
+          $captureDir = Join-Path $env:RUNNER_TEMP 'register-capture'
+          $observationPath = Join-Path $captureDir 'register-observation.json'
+          $diagDir = Join-Path $env:RUNNER_TEMP 'capture-diagnostics'
+          $diagOut = Join-Path $diagDir 'stage3a-failure-diagnostics.json'
+          $maxBytes = 16 * 1024 * 1024
+
+          $inputState = $null
+          if (-not (Test-Path -LiteralPath $observationPath)) {
+            $inputState = 'missing'
+          } else {
+            $dirInfo = Get-Item -LiteralPath $captureDir -Force
+            $fileInfo = Get-Item -LiteralPath $observationPath -Force
+            $reparse = [System.IO.FileAttributes]::ReparsePoint
+            if (($dirInfo.Attributes -band $reparse) -or ($fileInfo.Attributes -band $reparse) -or $fileInfo.PSIsContainer) {
+              $inputState = 'non-regular'
+            } elseif ($fileInfo.Length -gt $maxBytes) {
+              $inputState = 'oversized'
+            }
+          }
+
+          $rawObservation = $null
+          if ($null -eq $inputState) {
+            try {
+              $rawObservation = Get-Content -Raw -LiteralPath $observationPath -Encoding utf8
+              if ($null -eq $rawObservation) { $rawObservation = '' }
+            } catch {
+              $inputState = 'unreadable'
+            }
+          }
+
+          if ($null -ne $inputState) {
+            $diagLines = @(& python $script --input-state $inputState)
+          } else {
+            $diagLines = @($rawObservation | & python $script)
+          }
           if ($LASTEXITCODE -ne 0) { throw 'Stage 3A failure diagnostics projection failed.' }
+
+          New-Item -ItemType Directory -Path $diagDir -Force | Out-Null
+          $diagJson = ($diagLines -join "`n") + "`n"
+          Set-Content -LiteralPath $diagOut -Value $diagJson -NoNewline -Encoding utf8NoBOM
+
+          $summaryLines = @($diagJson | & python $script --summary)
+          if ($LASTEXITCODE -ne 0) { throw 'Stage 3A failure diagnostics summary failed.' }
+          $summaryText = ($summaryLines -join "`n") + "`n"
+          Write-Host $summaryText
+          if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summaryText -NoNewline -Encoding utf8NoBOM
+          }
 
       - name: Upload Stage 3A failure diagnostics
         if: failure() && steps.export.outcome == 'failure' && steps.diagnostics.outcome == 'success'
