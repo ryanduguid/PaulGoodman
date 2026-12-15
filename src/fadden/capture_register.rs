@@ -83,6 +83,12 @@ pub fn odata_context() -> String {
     format!("{SOURCE_API}$metadata#Versions({SELECT_FIELDS})")
 }
 
+/// The Register returns either label over HTTPS. Never fetch it or rewrite the response.
+pub(super) fn is_odata_context(value: &Json) -> bool {
+    let context = odata_context();
+    is(value, &context) || is(value, &context.replacen("https:", "http:", 1))
+}
+
 type P = Vec<u32>;
 
 fn is(value: &Json, text: &str) -> bool {
@@ -868,7 +874,7 @@ fn parse_odata_rows(
         Err(other) => return Err(super::json_error(other)),
     };
     if !document.has_exactly(&["@odata.context", "value"])
-        || !is(get(&document, "@odata.context"), &odata_context())
+        || !is_odata_context(get(&document, "@odata.context"))
     {
         return Ok(Err("INVALID_ODATA_SHAPE"));
     }

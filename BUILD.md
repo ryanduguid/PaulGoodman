@@ -105,6 +105,10 @@ Run incremental operational work outside the Register's preferred 08:00-20:00
 Australian window. The API needs no key. The adapter refuses redirects, uses a
 90-second socket timeout and makes at most 3 attempts.
 
+The Register can label `@odata.context` with `http:` or `https:` in an HTTPS
+response. Capture and export require the exact host, path and ordered fields
+in either label. They never follow the label or change the response bytes.
+
 The manifest's 47 legacy unnumbered compilations carry an explicit null
 `compilationNumber`. Capture preserves the null and verifies it against the
 same date and null in the current Register row; it never substitutes a display

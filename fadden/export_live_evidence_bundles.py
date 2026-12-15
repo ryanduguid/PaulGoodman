@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import IO, Any, Sequence
 
 from .capture_register import (
-    ODATA_CONTEXT,
+    ODATA_CONTEXTS,
     ROW_FIELDS,
     CaptureRegisterError,
     _sha256_id,
@@ -786,7 +786,7 @@ def _raw_current_row(response: bytes, register_id: str) -> dict[str, Any]:
     if (
         not isinstance(document, dict)
         or set(document) != {"@odata.context", "value"}
-        or document["@odata.context"] != ODATA_CONTEXT
+        or document["@odata.context"] not in ODATA_CONTEXTS
         or not isinstance(document["value"], list)
         or len(document["value"]) != 1
     ):

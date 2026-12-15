@@ -50,13 +50,12 @@ REGISTER_SITE = "https://www.legislation.gov.au"
 CAPTURE_SCHEMA = "au-tax-register-capture.v1"
 OBSERVATION_SCHEMA = "au-tax-register-observation.v4"
 OBSERVATION_SCOPE = "au-primary-tax-legislation.v4"
-ODATA_CONTEXT = (
-    f"{SOURCE_API}$metadata#Versions("
-    "titleId,start,compilationNumber,registerId,isCurrent,status,registeredAt)"
-)
 SELECT_FIELDS = (
     "titleId,start,compilationNumber,registerId,isCurrent,status,registeredAt"
 )
+# The Register returns either label over HTTPS. Never fetch it or rewrite the response.
+ODATA_CONTEXT = f"{SOURCE_API}$metadata#Versions({SELECT_FIELDS})"
+ODATA_CONTEXTS = (ODATA_CONTEXT, ODATA_CONTEXT.replace("https:", "http:", 1))
 ROW_FIELDS = {
     "titleId",
     "start",
@@ -630,7 +629,7 @@ def _parse_odata_rows(body: bytes, title_id: str, role: str) -> list[dict[str, A
         raise CaptureRegisterError("INVALID_JSON") from exc
     if not isinstance(document, dict) or set(document) != {"@odata.context", "value"}:
         raise CaptureRegisterError("INVALID_ODATA_SHAPE")
-    if document["@odata.context"] != ODATA_CONTEXT:
+    if document["@odata.context"] not in ODATA_CONTEXTS:
         raise CaptureRegisterError("INVALID_ODATA_SHAPE")
     values = document["value"]
     if not isinstance(values, list) or len(values) > 1:

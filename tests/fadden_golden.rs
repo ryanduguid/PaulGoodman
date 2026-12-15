@@ -26,6 +26,10 @@
 //! leaves out the other cases, which the default run covers and which never
 //! reach the script. How hard can it be? (Top Gear)
 //!
+//! `capture_register` and `export_live_evidence_bundles` now accept both
+//! exact Register context labels (HTTP and HTTPS) over HTTPS. The original
+//! response bytes and all recorded HTTPS cases remain unchanged.
+//!
 //! `check_current`: the cases were recorded from the Python stage at the
 //! revision that ported it, on Linux only; finalize still ships that module,
 //! and on Windows `tests/corpus/test_rust_parity.py` compares the binary with

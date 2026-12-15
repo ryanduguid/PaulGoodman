@@ -234,6 +234,20 @@ fn the_candidate_must_be_a_current_superseded_json_capture() {
 }
 
 #[test]
+fn export_accepts_the_register_http_context_only_for_the_exact_projection() {
+    let response = RESPONSE.replacen("https:", "http:", 1);
+    raw_current_row(response.as_bytes(), "F2022L00347").unwrap();
+    for changed in [
+        response.replace("api.prod.legislation.gov.au", "example.invalid"),
+        response.replace("/v1/", "/v2/"),
+        response.replace("titleId,start", "start,titleId"),
+    ] {
+        let error = raw_current_row(changed.as_bytes(), "F2022L00347").unwrap_err();
+        assert_eq!(raised(&error), "retained response OData shape is invalid.");
+    }
+}
+
+#[test]
 fn the_retained_response_must_be_one_current_odata_row() {
     let context = "https://api.prod.legislation.gov.au/v1/$metadata#Versions(titleId,start,\
                    compilationNumber,registerId,isCurrent,status,registeredAt)";

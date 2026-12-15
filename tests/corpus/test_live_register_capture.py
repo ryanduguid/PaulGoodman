@@ -1122,6 +1122,22 @@ class LiveRegisterCaptureStateTests(unittest.TestCase):
                 ["LOOKUP_FAILED", "UNCHANGED"],
             )
 
+    def test_register_http_context_is_data_only(self) -> None:
+        body = CURRENT_BODY.replace(b"https:", b"http:", 1)
+        self.assertEqual(
+            capture_module._parse_odata_rows(body, "C2004A00467", "current"),
+            json.loads(CURRENT_BODY)["value"],
+        )
+        for changed in (
+            body.replace(b"api.prod.legislation.gov.au", b"example.invalid"),
+            body.replace(b"/v1/", b"/v2/"),
+            body.replace(b"titleId,start", b"start,titleId"),
+        ):
+            with self.assertRaisesRegex(CaptureRegisterError, "INVALID_ODATA_SHAPE"):
+                capture_module._parse_odata_rows(changed, "C2004A00467", "current")
+        with self.assertRaisesRegex(CaptureRegisterError, "outside the fixed API boundary"):
+            capture_module._HttpsRegisterSession()._request(CURRENT_URL.replace("https:", "http:"))
+
     def test_invalid_responses_use_fixed_fail_closed_categories(self) -> None:
         """Malformed source facts must never be coerced into a valid development state."""
         valid_document = json.loads(CURRENT_BODY)

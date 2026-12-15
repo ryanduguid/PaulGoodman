@@ -20,7 +20,7 @@ use std::io::{Read, Write};
 
 use super::capture_register::{
     self as capture, ITEM_FIELDS, REQUEST_FIELDS, RESULT_FIELDS, ROW_FIELDS, TITLE_FIELDS,
-    capture_message, odata_context, safe_output_leaf, sha256_id,
+    capture_message, is_odata_context, safe_output_leaf, sha256_id,
 };
 use super::corpus_paths::{self, abspath};
 use super::iso::{self, Zone};
@@ -1310,7 +1310,7 @@ fn raw_current_row(response: &[u8], register: &str) -> Result<(Json, P), Exc> {
         _ => &[],
     };
     if !document.has_exactly(&["@odata.context", "value"])
-        || !is(get(&document, "@odata.context"), &odata_context())
+        || !is_odata_context(get(&document, "@odata.context"))
         || rows.is_empty()
     {
         return Err(live_error("retained response OData shape is invalid."));

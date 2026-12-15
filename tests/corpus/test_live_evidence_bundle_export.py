@@ -299,6 +299,20 @@ class LiveEvidenceBundleContractTests(unittest.TestCase):
             self.assertEqual(base64.b64encode(decoded).decode("ascii"), encoded)
 
     @WINDOWS_ONLY_EXPORT
+    def test_http_context_preserves_original_evidence_and_https_request(self) -> None:
+        response = DEFAULT_RESPONSE.replace(b"https:", b"http:", 1)
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            capture, _ = self._write_capture(root, response=response)
+            result = export_live_evidence_bundles(capture, root / "output")
+            bundle = json.loads(result.candidates[0].read_bytes())
+
+        request = bundle["capture_result"]["requests"][0]
+        self.assertTrue(request["url"].startswith("https://api.prod.legislation.gov.au/"))
+        self.assertEqual(request["response_sha256"], _sha256_id(response))
+        self.assertEqual(base64.b64decode(bundle["primary_response_base64"], validate=True), response)
+
+    @WINDOWS_ONLY_EXPORT
     def test_accepts_a_raw_response_at_the_256_kib_limit(self) -> None:
         """The permitted raw-response boundary must remain usable."""
         with tempfile.TemporaryDirectory() as temporary:

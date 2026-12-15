@@ -291,6 +291,20 @@ fn one_title(exchange: RegisterExchange) -> (Value, Value, Vec<(String, Vec<u8>)
     )
 }
 
+#[test]
+fn http_context_is_retained_verbatim_on_an_https_request() {
+    let body = std::str::from_utf8(CURRENT_BODY)
+        .unwrap()
+        .replacen("https:", "http:", 1);
+    let (capture, observation, evidence) =
+        one_title(successful_exchange(body.as_bytes(), "2026-08-29T06:00:01Z"));
+    assert_eq!(observation["run_status"], "VERIFIED");
+    let request = &capture["results"][0]["requests"][0];
+    assert_eq!(request["url"], CURRENT_URL);
+    assert_eq!(request["response_sha256"], sha256_id(body.as_bytes()));
+    assert_eq!(evidence[0].1, body.as_bytes());
+}
+
 /// Removing malformed source bytes would make the closed decision unauditable.
 #[test]
 fn a_bounded_malformed_200_body_is_retained_as_failure_evidence() {
@@ -1293,6 +1307,7 @@ fn invalid_responses_use_fixed_fail_closed_categories() {
         json!({"@odata.context": CONTEXT, "value": [row0], "unexpected": true}).to_string();
     let wrong_context =
         json!({"@odata.context": "https://example.invalid/$metadata", "value": [row0]}).to_string();
+    let http_body = valid.to_string().replacen("https:", "http:", 1);
     let duplicate = String::from_utf8(CURRENT_BODY.to_vec()).unwrap().replacen(
         "\"titleId\":\"C2004A00467\",",
         "\"titleId\":\"C2004A00467\",\"titleId\":\"C2004A00467\",",
@@ -1340,6 +1355,16 @@ fn invalid_responses_use_fixed_fail_closed_categories() {
         (ok(duplicate.as_bytes()), "INVALID_JSON"),
         (ok(envelope.as_bytes()), "INVALID_ODATA_SHAPE"),
         (ok(wrong_context.as_bytes()), "INVALID_ODATA_SHAPE"),
+        (
+            ok(http_body.replace("/v1/", "/v2/").as_bytes()),
+            "INVALID_ODATA_SHAPE",
+        ),
+        (
+            ok(http_body
+                .replace("titleId,start", "start,titleId")
+                .as_bytes()),
+            "INVALID_ODATA_SHAPE",
+        ),
         (ok(two_rows.as_bytes()), "INVALID_ODATA_SHAPE"),
         (
             ok(&with_row(json!({}), Some("status"), false)),
@@ -2034,6 +2059,14 @@ fn production_session_failures_on_every_attempt_and_its_url_boundary() {
     );
     assert_eq!(
         message(session.get("https://example.test/v1/versions").unwrap_err()),
+        "Register request URL is outside the fixed API boundary."
+    );
+    assert_eq!(
+        message(
+            session
+                .get(&CURRENT_URL.replacen("https:", "http:", 1))
+                .unwrap_err()
+        ),
         "Register request URL is outside the fixed API boundary."
     );
     // A repeated contract header keeps its case-swapped spelling, which is
