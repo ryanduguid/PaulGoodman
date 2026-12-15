@@ -444,7 +444,7 @@ fn q04_retrospective_amendment() {
     );
 }
 
-/// Question 5 (outcomes 9 and 10): transitional or saving provision fails closed when unresolved.
+/// Question 5 (outcomes 9 and 10): transitional or saving provision in a superseded compilation is refused after cutover.
 #[test]
 fn q05_transitional_or_saving_provision() {
     let dir = tempfile::tempdir().unwrap();
@@ -482,7 +482,8 @@ fn q05_transitional_or_saving_provision() {
     assert_eq!(hit["as_at"]["superseded_from"], "2099-07-01");
     assert_eq!(hit["as_at"]["covers"], CAPTURED_MEANS);
 
-    // Outcome 5b: after cutover (2099-07-15), unresolved transitional applicability fails closed.
+    // Outcome 5b: after cutover (2099-07-15), the superseded compilation is refused with SUPERSEDED
+    // and directs the reader to application provisions.
     let post = search::query_as_at(
         &conn,
         &["transitional".into()],

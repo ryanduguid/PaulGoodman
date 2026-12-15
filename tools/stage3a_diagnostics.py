@@ -22,12 +22,12 @@ DIAGNOSTIC_SCHEMA = "au-tax-stage3a-failure-diagnostics.v1"
 MAX_OBSERVATION_BYTES = 16 * 1024 * 1024
 MAX_NON_OK_ITEMS = 1000
 
-SCHEMA_VERSION_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}\Z")
 REGISTER_ID_RE = re.compile(r"^[A-Z][0-9]{4}[A-Z][0-9]{5}\Z")
 UTC_TIMESTAMP_RE = re.compile(
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z\Z"
 )
 
+OBSERVATION_SCHEMAS = frozenset({"au-tax-register-observation.v4"})
 RUN_STATUSES = frozenset({"VERIFIED", "BLOCKED"})
 OBSERVATION_STATES = frozenset(
     {
@@ -139,7 +139,7 @@ def project_observation_document(
     return {
         "diagnostic_schema": DIAGNOSTIC_SCHEMA,
         "projection_status": "projected",
-        "schema_version": _match_str(document.get("schema_version"), SCHEMA_VERSION_RE),
+        "schema_version": _allow_str(document.get("schema_version"), OBSERVATION_SCHEMAS),
         "observed_at": _match_str(document.get("observed_at"), UTC_TIMESTAMP_RE),
         "complete": complete,
         "run_status": _allow_str(document.get("run_status"), RUN_STATUSES),

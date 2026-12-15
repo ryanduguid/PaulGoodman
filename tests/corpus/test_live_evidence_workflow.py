@@ -817,6 +817,12 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
             self.assertNotIn(cli_flag, project_step)
         self.assertIn("--summary", project_step)
         self.assertIn("--input-state", project_step)
+        active = self._active_run_lines(project_step)
+        try_index = active.index("try {")
+        catch_index = active.index("} catch {")
+        self.assertLess(try_index, active.index("if (-not (Test-Path -LiteralPath $observationPath)) {"))
+        self.assertLess(active.index("$fileInfo = Get-Item -LiteralPath $observationPath -Force"), catch_index)
+        self.assertEqual(active[catch_index + 1], "$inputState = 'unreadable'")
         # The Python helper stays a pure stdin->stdout filter with zero filesystem I/O.
         helper_source = (ROOT / "tools" / "stage3a_diagnostics.py").read_text(encoding="utf-8")
         for forbidden in ("open(", "os.environ", "pathlib", "import os"):
@@ -1131,6 +1137,20 @@ class Stage3AFailureDiagnosticsTests(unittest.TestCase):
         self.assertIsNone(projected["observed_at"])
         self.assertIsNone(projected["complete"])
         self.assertIsNone(projected["run_status"])
+
+        # Strict schema_version allowlist rejects benign-looking unknown strings too.
+        unknown_schema = self.mod.project_observation_document(
+            {
+                "schema_version": "token123",
+                "observed_at": "2026-12-15T01:23:45Z",
+                "complete": True,
+                "run_status": "BLOCKED",
+                "observations": [],
+            }
+        )
+        self.assertIsNone(unknown_schema["schema_version"])
+        self.assertNotIn("token123", json.dumps(unknown_schema))
+        self.assertNotIn("token123", self.mod.format_summary(unknown_schema))
         self.assertEqual(projected["state_counts"], {"LOOKUP_FAILED": 1, "UNKNOWN": 2})
         self.assertEqual(
             projected["non_ok_items"],

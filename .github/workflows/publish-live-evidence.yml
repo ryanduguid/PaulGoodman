@@ -216,27 +216,25 @@ jobs:
           $maxBytes = 16 * 1024 * 1024
 
           $inputState = $null
-          if (-not (Test-Path -LiteralPath $observationPath)) {
-            $inputState = 'missing'
-          } else {
-            $dirInfo = Get-Item -LiteralPath $captureDir -Force
-            $fileInfo = Get-Item -LiteralPath $observationPath -Force
-            $reparse = [System.IO.FileAttributes]::ReparsePoint
-            if (($dirInfo.Attributes -band $reparse) -or ($fileInfo.Attributes -band $reparse) -or $fileInfo.PSIsContainer) {
-              $inputState = 'non-regular'
-            } elseif ($fileInfo.Length -gt $maxBytes) {
-              $inputState = 'oversized'
-            }
-          }
-
           $rawObservation = $null
-          if ($null -eq $inputState) {
-            try {
-              $rawObservation = Get-Content -Raw -LiteralPath $observationPath -Encoding utf8
-              if ($null -eq $rawObservation) { $rawObservation = '' }
-            } catch {
-              $inputState = 'unreadable'
+          try {
+            if (-not (Test-Path -LiteralPath $observationPath)) {
+              $inputState = 'missing'
+            } else {
+              $dirInfo = Get-Item -LiteralPath $captureDir -Force
+              $fileInfo = Get-Item -LiteralPath $observationPath -Force
+              $reparse = [System.IO.FileAttributes]::ReparsePoint
+              if (($dirInfo.Attributes -band $reparse) -or ($fileInfo.Attributes -band $reparse) -or $fileInfo.PSIsContainer) {
+                $inputState = 'non-regular'
+              } elseif ($fileInfo.Length -gt $maxBytes) {
+                $inputState = 'oversized'
+              } else {
+                $rawObservation = Get-Content -Raw -LiteralPath $observationPath -Encoding utf8
+                if ($null -eq $rawObservation) { $rawObservation = '' }
+              }
             }
+          } catch {
+            $inputState = 'unreadable'
           }
 
           if ($null -ne $inputState) {
