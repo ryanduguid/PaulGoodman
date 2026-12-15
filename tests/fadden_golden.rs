@@ -26,6 +26,10 @@
 //! leaves out the other cases, which the default run covers and which never
 //! reach the script. How hard can it be? (Top Gear)
 //!
+//! `as_at` cases 9 and 13 read the shipped manifest. Their stdout hashes
+//! use the Python stage at 43b5e0c with the corrected 7 September 2000
+//! compilation date for C2004A00707. The classification rules are unchanged.
+//!
 //! `capture_register` and `export_live_evidence_bundles` now accept both
 //! exact Register context labels (HTTP and HTTPS) over HTTPS. The original
 //! response bytes and all recorded HTTPS cases remain unchanged.
