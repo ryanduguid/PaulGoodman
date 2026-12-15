@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess  # nosec B404 - runs the approval script against a stub gh
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -810,6 +814,9 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
         self.assertNotIn("live-evidence", upload_step)
         self.assertNotIn("GH_TOKEN", project_step)
         self.assertNotIn("GH_TOKEN", upload_step)
+        self.assertIn("& python $script", project_step)
+        for cli_flag in ("--observation", "--out", "--summary"):
+            self.assertNotIn(cli_flag, project_step)
 
     def test_capture_start_time_is_read_without_datetime_coercion(self) -> None:
         """ConvertFrom-Json turns an ISO 8601 scalar into a culture-formatted DateTime.
@@ -1082,7 +1089,7 @@ class Stage3AFailureDiagnosticsTests(unittest.TestCase):
     def test_strips_unsafe_fields_and_rejects_unallowlisted_values(self) -> None:
         unsafe = {
             "schema_version": "bad schema with spaces and secret=token123",
-            "observed_at": "15/12/2026 01:23:45",
+            "observed_at": "٢٠٢٦-١٢-١٥T01:23:45Z",
             "complete": "true",
             "run_status": "CUSTOM_ERROR_TEXT",
             "authorization": "Bearer super-secret-token",
@@ -1209,23 +1216,28 @@ class Stage3AFailureDiagnosticsTests(unittest.TestCase):
         summary = self.mod.format_summary(bounded)
         self.assertIn("Showing 2 of 5 non-OK observations", summary)
 
+        empty_summary = self.mod.format_summary(self.mod._empty_projection("missing_observation"))
+        self.assertIn("missing_observation", empty_summary)
+        self.assertNotIn("State counts:", empty_summary)
+        self.assertNotIn("| Register ID |", empty_summary)
+
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            obs_path = root / "register-observation.json"
+            obs_path = root / "register-capture" / "register-observation.json"
+            obs_path.parent.mkdir(parents=True)
             obs_path.write_text(json.dumps(doc), encoding="utf-8")
-            out_path = root / "diag" / "stage3a-failure-diagnostics.json"
             summary_path = root / "step-summary.md"
-            rc = self.mod.main(
-                [
-                    "--observation",
-                    str(obs_path),
-                    "--out",
-                    str(out_path),
-                    "--summary",
-                    str(summary_path),
-                ]
-            )
+            summary_path.write_text("", encoding="utf-8")
+
+            with patch.dict(
+                os.environ,
+                {"RUNNER_TEMP": str(root), "GITHUB_STEP_SUMMARY": str(summary_path)},
+                clear=False,
+            ):
+                rc = self.mod.main()
             self.assertEqual(rc, 0)
+
+            out_path = root / "capture-diagnostics" / "stage3a-failure-diagnostics.json"
             written = out_path.read_text(encoding="utf-8")
             summary_text = summary_path.read_text(encoding="utf-8")
             self.assertNotIn(str(root), written)
@@ -1233,7 +1245,169 @@ class Stage3AFailureDiagnosticsTests(unittest.TestCase):
             parsed = json.loads(written)
             self.assertEqual(parsed["observed_at"], "2026-12-15T01:23:45Z")
             self.assertEqual(parsed["non_ok_total"], 5)
-            self.assertIn("| `C2099A00000` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |", summary_text)
+            self.assertIn(
+                "| `C2099A00000` | `LOOKUP_FAILED` | `TRANSPORT_ERROR` | `2026-12-15T01:23:48Z` |",
+                summary_text,
+            )
+
+            # Without GITHUB_STEP_SUMMARY, main still writes the diagnostic JSON cleanly.
+            with patch.dict(
+                os.environ,
+                {"RUNNER_TEMP": str(root), "GITHUB_STEP_SUMMARY": ""},
+                clear=False,
+            ):
+                self.assertEqual(self.mod.main(), 0)
+
+            # Missing RUNNER_TEMP fails explicitly.
+            with patch.dict(os.environ, {"RUNNER_TEMP": ""}, clear=False):
+                with self.assertRaises(RuntimeError):
+                    self.mod.main()
+
+    def test_cli_entrypoint_subprocess_smoke(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            summary_path = root / "summary.md"
+            summary_path.write_text("", encoding="utf-8")
+            env = {
+                **os.environ,
+                "RUNNER_TEMP": str(root),
+                "GITHUB_STEP_SUMMARY": str(summary_path),
+            }
+            # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit.dangerous-subprocess-use-audit
+            result = subprocess.run(  # nosec B603
+                [sys.executable, str(ROOT / "tools" / "stage3a_diagnostics.py")],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            out_path = root / "capture-diagnostics" / "stage3a-failure-diagnostics.json"
+            self.assertTrue(out_path.is_file())
+            parsed = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertEqual(parsed["projection_status"], "missing_observation")
+            self.assertIn("missing_observation", summary_path.read_text(encoding="utf-8"))
+
+    def test_path_containment_symlink_reparse_and_fd_error_boundaries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            file_path = root / "not-a-dir"
+            file_path.write_text("x", encoding="utf-8")
+
+            # Escape / absolute / empty relative paths fail closed.
+            for bad_rel in (Path("../escape.json"), root / "abs.json", Path(".")):
+                with self.assertRaises(ValueError):
+                    self.mod._resolve_contained_path(root, bad_rel, allow_missing=True)
+
+            # Non-directory base or ancestor fails closed.
+            with self.assertRaises(OSError):
+                self.mod._resolve_contained_path(file_path, Path("a.json"), allow_missing=True)
+            with self.assertRaises(OSError):
+                self.mod._resolve_contained_path(root, Path("not-a-dir/child.json"), allow_missing=True)
+
+            # Missing path with allow_missing=False via allowed_root reports missing_observation.
+            missing = self.mod.project_observation_file(
+                self.mod.OBSERVATION_RELATIVE,
+                allowed_root=root,
+            )
+            self.assertEqual(missing["projection_status"], "missing_observation")
+
+            # Uncontained / symlinked ancestor via allowed_root reports unreadable_observation.
+            bad_root = self.mod.project_observation_file(
+                Path("../outside.json"),
+                allowed_root=root,
+            )
+            self.assertEqual(bad_root["projection_status"], "unreadable_observation")
+
+            obs_dir = root / "register-capture"
+            obs_dir.mkdir()
+            obs_file = obs_dir / "register-observation.json"
+            obs_file.write_text('{"run_status": "BLOCKED"}', encoding="utf-8")
+
+            # Symlink / reparse point on component is rejected.
+            fake_link = SimpleNamespace(st_mode=stat.S_IFLNK | 0o777, st_reparse_tag=0)
+            real_lstat = os.lstat
+
+            def lstat_link_on_dir(p: os.PathLike[str] | str) -> object:
+                if Path(p).name == "register-capture":
+                    return fake_link
+                return real_lstat(p)
+
+            with patch.object(self.mod.os, "lstat", side_effect=lstat_link_on_dir):
+                with self.assertRaises(OSError):
+                    self.mod._resolve_contained_path(root, self.mod.OBSERVATION_RELATIVE, allow_missing=False)
+
+            # Canonical containment guard rejects resolved path outside base.
+            with patch.object(Path, "is_relative_to", return_value=False):
+                with self.assertRaises(OSError):
+                    self.mod._resolve_contained_path(root, self.mod.OBSERVATION_RELATIVE, allow_missing=False)
+
+            # lstat OSError on observation reports unreadable_observation.
+            with patch.object(self.mod.os, "lstat", side_effect=PermissionError("denied")):
+                self.assertEqual(
+                    self.mod.project_observation_file(obs_file)["projection_status"],
+                    "unreadable_observation",
+                )
+
+            # os.open OSError reports unreadable_observation.
+            with patch.object(self.mod.os, "open", side_effect=OSError("open failed")):
+                self.assertEqual(
+                    self.mod.project_observation_file(obs_file)["projection_status"],
+                    "unreadable_observation",
+                )
+
+            # os.fstat non-regular, size > max_bytes, and fstat OSError on read.
+            fake_fifo = SimpleNamespace(st_mode=stat.S_IFIFO | 0o600, st_size=10)
+            with patch.object(self.mod.os, "fstat", return_value=fake_fifo):
+                self.assertEqual(
+                    self.mod.project_observation_file(obs_file)["projection_status"],
+                    "unreadable_observation",
+                )
+
+            fake_big = SimpleNamespace(st_mode=stat.S_IFREG | 0o600, st_size=9999)
+            with patch.object(self.mod.os, "fstat", return_value=fake_big):
+                self.assertEqual(
+                    self.mod.project_observation_file(obs_file, max_bytes=1024)["projection_status"],
+                    "observation_too_large",
+                )
+
+            with patch.object(self.mod.os, "fstat", side_effect=OSError("fstat failed")):
+                self.assertEqual(
+                    self.mod.project_observation_file(obs_file)["projection_status"],
+                    "unreadable_observation",
+                )
+
+            # Post-read growth (file grows between stat and read) reports observation_too_large.
+            with patch.object(
+                self.mod.os,
+                "fdopen",
+                side_effect=lambda fd, *_a, **_kw: (os.close(fd), io.BytesIO(b"x" * 2048))[1],
+            ):
+                self.assertEqual(
+                    self.mod.project_observation_file(obs_file, max_bytes=128)["projection_status"],
+                    "observation_too_large",
+                )
+
+            # Read OSError during fdopen reports unreadable_observation.
+            with patch.object(
+                self.mod.os,
+                "fdopen",
+                side_effect=lambda fd, *_a, **_kw: (os.close(fd), (_ for _ in ()).throw(OSError("read failed")))[1],
+            ):
+                self.assertEqual(
+                    self.mod.project_observation_file(obs_file)["projection_status"],
+                    "unreadable_observation",
+                )
+
+            # _write_regular_file rejects existing non-regular target and non-regular fstat.
+            with self.assertRaises(OSError):
+                self.mod._write_regular_file(obs_dir, b"{}", append=False)
+
+            out_target = root / "out.json"
+            with patch.object(self.mod.os, "fstat", return_value=fake_fifo):
+                with self.assertRaises(OSError):
+                    self.mod._write_regular_file(out_target, b"{}", append=False)
 
 
 if __name__ == "__main__":

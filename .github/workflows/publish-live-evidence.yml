@@ -208,12 +208,8 @@ jobs:
         if: failure() && steps.export.outcome == 'failure'
         run: |
           $ErrorActionPreference = 'Stop'
-          $observationPath = Join-Path $env:RUNNER_TEMP 'register-capture/register-observation.json'
-          $diagnosticsDir = Join-Path $env:RUNNER_TEMP 'capture-diagnostics'
-          $diagnosticsPath = Join-Path $diagnosticsDir 'stage3a-failure-diagnostics.json'
           $script = Join-Path $env:GITHUB_WORKSPACE 'tools/stage3a_diagnostics.py'
-          $summaryArgs = if ([string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) { @() } else { @('--summary', $env:GITHUB_STEP_SUMMARY) }
-          & python $script --observation $observationPath --out $diagnosticsPath @summaryArgs
+          & python $script
           if ($LASTEXITCODE -ne 0) { throw 'Stage 3A failure diagnostics projection failed.' }
 
       - name: Upload Stage 3A failure diagnostics
