@@ -205,9 +205,11 @@ there any single stage can be re-run with those scripts.
 
 **`fadden/titles_principal.json` is unchanged from its 4 August 2026
 commit.** The rows in `fadden/manifest_md.json` record retrieval on 3 or
-4 August 2026; the C2004A00982 row's version metadata and source URL were
-corrected on 30 August. These files do not establish the Register's current
-status. In the manifest, 156 of the 175 rows marked `cached` have a null
+4 August 2026. Version metadata and source URLs were corrected for C2004A00982
+on 30 August and C2004A00707 on 16 December 2026. The 7 September 2000
+EPUB for C2004A00707 matches the retained bytes. Its retrieval date is unchanged.
+These files do not establish the Register's current status. In the manifest,
+155 of the 175 rows marked `cached` have a null
 `compilationRegisterId`.
 
 The [extracted manifest schema](docs/manifest-md.schema.json) describes title
