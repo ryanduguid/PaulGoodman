@@ -735,7 +735,7 @@ fn tls_pair(
     std::sync::Arc<rustls::ClientConfig>,
     std::sync::Arc<rustls::ServerConfig>,
 ) {
-    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let client = rustls::ClientConfig::builder_with_provider(provider.clone())
         .with_protocol_versions(&[version])
         .unwrap()

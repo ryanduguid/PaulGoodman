@@ -32,7 +32,7 @@ unicode-normalization = "=0.1.25"
 unicode-bidi = "0.3.18"
 # TLS for src/fadden/http.rs, verified against the operating system's
 # certificate store.
-rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 rustls-platform-verifier = "0.7.1"
 
 [target."cfg(unix)".dependencies]
