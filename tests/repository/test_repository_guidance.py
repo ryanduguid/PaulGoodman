@@ -101,9 +101,10 @@ def _without_fenced_commands(section: str) -> str:
 
 
 def _workflow_run_gates(workflow: str) -> list[tuple[bool, str]]:
-    # The trailing aggregate job checks job results, not the repository, so its
-    # scripts are not contributor commands.
+    # The path-selection and trailing aggregate jobs orchestrate CI rather than
+    # checking the repository, so their scripts are not contributor commands.
     workflow = re.split(r"(?m)^  [\w-]+-gates:$", workflow, maxsplit=1)[0]
+    workflow = re.sub(r"(?m)^  changes:\n(?:(?:    .*)?\n)*", "", workflow)
     lines = workflow.splitlines()
     gates: list[tuple[bool, str]] = []
     index = 0
@@ -247,15 +248,21 @@ def test_agents_tracks_ci_commands_and_platform_scope() -> None:
 
 def test_workflow_parser_detects_new_non_python_and_multiline_run_gates() -> None:
     workflow = """\
-steps:
-  - run: pwsh -File scripts/check-policy.ps1
-  - run: uv run --locked pytest tests  # NOSONAR: justification
-  - run: |
-      npm ci
-      npm test
-  - run: >-
-      cargo fmt --check &&
-      cargo test
+jobs:
+  changes:
+    steps:
+      - run: |
+          echo "rust=true" >> "$GITHUB_OUTPUT"
+  check:
+    steps:
+      - run: pwsh -File scripts/check-policy.ps1
+      - run: uv run --locked pytest tests  # NOSONAR: justification
+      - run: |
+          npm ci
+          npm test
+      - run: >-
+          cargo fmt --check &&
+          cargo test
 """
 
     assert _workflow_run_gates(workflow) == [

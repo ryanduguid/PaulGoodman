@@ -22,6 +22,131 @@ env:
   UV_PYTHON: "3.15"
 
 jobs:
+  changes:
+    # Skip release-targets on pull requests that touch no Rust crate, toolchain,
+    # test or fixture input read by `cargo test`, or this workflow. Every other
+    # event and any selector fault fail closed to rust=true.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      rust: ${{ steps.select.outputs.rust }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select whether release-targets must run
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          CI_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+          CI_HEAD: ${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          EXACT_PATHS = {
+              "Cargo.toml",
+              "Cargo.lock",
+              "rust-toolchain.toml",
+              "rust-toolchain",
+              "build.rs",
+              "VERSION",
+              "pyproject.toml",
+              "docs/manifest-md.schema.json",
+              ".github/workflows/ci.yml",
+              "fadden/check_current.py",
+              "fadden/corpus_paths.py",
+              "fadden/http_fetch.py",
+          }
+          PREFIXES = (
+              ".cargo/",
+              "src/",
+              "samples/",
+              "fuzz/seeds/",
+              "fuzz/corpus/",
+          )
+
+
+          def is_python_only_test(path: str) -> bool:
+              parts = path.split("/")
+              if not path.endswith(".py"):
+                  return False
+              return (len(parts) == 2 and parts[0] == "tests") or (
+                  len(parts) == 3 and parts[0] == "tests" and parts[1] in ("corpus", "repository")
+              )
+
+
+          def affects_rust(path: str) -> bool:
+              # README.md is read by tests/fadden_search_as_at.rs, which always runs on
+              # Linux and Windows in the rust job; excluding it lets README-only PRs skip
+              # the 6 cross-target VMs.
+              if path in EXACT_PATHS or path.startswith(PREFIXES):
+                  return True
+              if path.startswith("fadden/") and not path.endswith(".py"):
+                  return True
+              if path.startswith("tests/") and not is_python_only_test(path):
+                  return True
+              return False
+
+
+          def write_rust(value: bool, reason: str) -> None:
+              print(f"changes: rust={str(value).lower()} ({reason})", file=sys.stderr)
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                  out.write(f"rust={'true' if value else 'false'}\n")
+
+
+          def main() -> None:
+              event = os.environ.get("EVENT_NAME", "")
+              if event != "pull_request":
+                  write_rust(True, f"event={event or 'unknown'}")
+                  return
+              base = os.environ.get("CI_BASE", "")
+              head = os.environ.get("CI_HEAD", "") or "HEAD"
+              if not base or base.startswith("-") or head.startswith("-"):
+                  write_rust(True, "missing or invalid revision")
+                  return
+              try:
+                  check = subprocess.run(
+                      ["git", "cat-file", "-e", f"{base}^{{commit}}"],
+                      stdout=subprocess.DEVNULL,
+                      stderr=subprocess.PIPE,
+                      check=False,
+                  )
+                  if check.returncode != 0:
+                      write_rust(True, f"unknown base commit {base}")
+                      return
+                  diff = subprocess.run(
+                      ["git", "diff", "--name-only", "--no-renames", "-z", base, head, "--"],
+                      capture_output=True,
+                      check=False,
+                  )
+                  if diff.returncode != 0:
+                      msg = diff.stderr.decode("utf-8", errors="replace").splitlines()[:1]
+                      write_rust(True, f"git diff failed: {msg[0] if msg else diff.returncode}")
+                      return
+                  raw = diff.stdout.decode("utf-8")
+              except Exception as exc:
+                  write_rust(True, f"selector error: {exc}")
+                  return
+              paths = [p for p in raw.split("\0") if p]
+              if not paths:
+                  write_rust(True, "empty diff")
+                  return
+              matched = [p for p in paths if affects_rust(p)]
+              if matched:
+                  write_rust(True, f"matched {matched[0]}")
+              else:
+                  write_rust(False, f"{len(paths)} non-Rust paths")
+
+
+          main()
+          PY
+
   test:
     needs: rust
     permissions:
@@ -331,6 +456,8 @@ jobs:
   # `cargo test --locked --target <target>`. Run the same command here, so a
   # platform-only test fault fails the pull request and not the tag.
   release-targets:
+    needs: [changes]
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.rust != 'false') }}
     permissions:
       contents: read
     strategy:
@@ -438,23 +565,58 @@ jobs:
 
   tests-gates:
     # The one context branch protection requires from this workflow. It fails
-    # unless every job it needs succeeded, when a job in this file is missing
-    # from needs, or when a pull request removes a job without adding a
-    # "# removed-jobs: <job>" comment to this file.
-    needs: [test, coverage-merged, package, lint, rust, release-targets, rust-coverage]
+    # unless every job it needs succeeded (or release-targets was skipped on a
+    # pull request with rust=false from a passing changes job), when a job in
+    # this file is missing from needs, or when a pull request removes a job
+    # without adding a "# removed-jobs: <job>" comment to this file.
+    needs: [changes, test, coverage-merged, package, lint, rust, release-targets, rust-coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
+      - name: Require every job to succeed or skip only when unselected
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUST_CHANGED: ${{ needs.changes.outputs.rust }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          results = json.loads(os.environ["RESULTS"])
+          if not isinstance(results, dict) or not results:
+              raise SystemExit("RESULTS must be a non-empty object")
+          changes = results.get("changes")
+          allow_release_targets_skip = (
+              os.environ.get("EVENT_NAME") == "pull_request"
+              and isinstance(changes, dict)
+              and changes.get("result") == "success"
+              and os.environ.get("RUST_CHANGED") == "false"
+          )
+          failed = [
+              name
+              for name, value in sorted(results.items())
+              if not (isinstance(value, dict) and value.get("result") == "success")
+              and not (
+                  name == "release-targets"
+                  and isinstance(value, dict)
+                  and value.get("result") == "skipped"
+                  and allow_release_targets_skip
+              )
+          ]
+          if failed:
+              raise SystemExit("Checks did not complete as expected: " + ", ".join(failed))
+          PY
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # The merge commit's first parent holds the base branch's workflow.
           fetch-depth: 2
           sparse-checkout: .github
-      - name: Require every job to be listed, kept and successful
+      - name: Require every job to be listed and kept
         env:
           POLICY_VERSION: "0.7.0"
           POLICY_SHA256: "5f612b9631ad7a0950ef1785530a8e1d35d8bd158cba00ae23b75da9c62f83ca"
@@ -466,4 +628,4 @@ jobs:
             "https://github.com/ryanduguid/release-policy/releases/download/v${POLICY_VERSION}/release-policy-${POLICY_VERSION}-x86_64-unknown-linux-musl.tar.gz"
           printf '%s %s\n' "$POLICY_SHA256" "$archive" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP" release-policy
-          "$RUNNER_TEMP/release-policy" check-gates .github/workflows/ci.yml tests-gates --exempt codecov
+          "$RUNNER_TEMP/release-policy" check-gates .github/workflows/ci.yml tests-gates --exempt codecov --no-results
