@@ -192,15 +192,16 @@ jobs:
           # Fail closed. A pre-existing tag, draft or release for this identity fails
           # here and is never moved, replaced or reused; an operator handles it by hand.
           & gh api --method POST repos/ryanduguid/PaulGoodman/git/refs --raw-field "ref=refs/tags/$releaseTag" --raw-field "sha=$env:GITHUB_SHA"
-          if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI release operation failed.' }
+          if ($LASTEXITCODE -ne 0) { throw "GitHub CLI tag creation failed for $releaseTag (exit $LASTEXITCODE)." }
           & gh release create $releaseTag --repo ryanduguid/PaulGoodman --draft --verify-tag --title $releaseTag --notes $notes
-          if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI release operation failed.' }
+          if ($LASTEXITCODE -ne 0) { throw "GitHub CLI draft release creation failed for $releaseTag (exit $LASTEXITCODE); tag $releaseTag already exists." }
           $batchSize = 64
           for ($offset = 0; $offset -lt $assetPaths.Count; $offset += $batchSize) {
+            $batchNumber = [int]($offset / $batchSize) + 1
             $last = [Math]::Min($offset + $batchSize - 1, $assetPaths.Count - 1)
             $batch = $assetPaths[$offset..$last]
             & gh release upload $releaseTag @batch --repo ryanduguid/PaulGoodman
-            if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI release operation failed.' }
+            if ($LASTEXITCODE -ne 0) { throw "GitHub CLI asset upload failed on batch $batchNumber ($($offset + 1)-$($last + 1) of $($assetPaths.Count)) for $releaseTag (exit $LASTEXITCODE); draft release may be partial." }
           }
 
       - name: Project Stage 3A failure diagnostics

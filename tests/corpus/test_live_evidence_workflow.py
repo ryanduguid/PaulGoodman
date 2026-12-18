@@ -536,10 +536,10 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
     _CREATE_REF_AND_DRAFT = (
         "          & gh api --method POST repos/ryanduguid/PaulGoodman/git/refs "
         "--raw-field \"ref=refs/tags/$releaseTag\" --raw-field \"sha=$env:GITHUB_SHA\"\n"
-        "          if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI release operation failed.' }\n"
+        "          if ($LASTEXITCODE -ne 0) { throw \"GitHub CLI tag creation failed for $releaseTag (exit $LASTEXITCODE).\" }\n"
         "          & gh release create $releaseTag --repo ryanduguid/PaulGoodman "
         "--draft --verify-tag --title $releaseTag --notes $notes\n"
-        "          if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI release operation failed.' }\n"
+        "          if ($LASTEXITCODE -ne 0) { throw \"GitHub CLI draft release creation failed for $releaseTag (exit $LASTEXITCODE); tag $releaseTag already exists.\" }\n"
     )
 
     def test_existing_tag_or_draft_fails_closed(self) -> None:
@@ -558,10 +558,11 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
                 *(line.strip() for line in self._CREATE_REF_AND_DRAFT.splitlines()),
                 "$batchSize = 64",
                 "for ($offset = 0; $offset -lt $assetPaths.Count; $offset += $batchSize) {",
+                "$batchNumber = [int]($offset / $batchSize) + 1",
                 "$last = [Math]::Min($offset + $batchSize - 1, $assetPaths.Count - 1)",
                 "$batch = $assetPaths[$offset..$last]",
                 "& gh release upload $releaseTag @batch --repo ryanduguid/PaulGoodman",
-                "if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI release operation failed.' }",
+                'if ($LASTEXITCODE -ne 0) { throw "GitHub CLI asset upload failed on batch $batchNumber ($($offset + 1)-$($last + 1) of $($assetPaths.Count)) for $releaseTag (exit $LASTEXITCODE); draft release may be partial." }',
                 "}",
             ],
         )
@@ -966,13 +967,16 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
             "          $batchSize = 64\n"
             "          for ($offset = 0; $offset -lt $assetPaths.Count; "
             "$offset += $batchSize) {\n"
+            "            $batchNumber = [int]($offset / $batchSize) + 1\n"
             "            $last = [Math]::Min($offset + $batchSize - 1, "
             "$assetPaths.Count - 1)\n"
             "            $batch = $assetPaths[$offset..$last]\n"
             "            & gh release upload $releaseTag @batch "
             "--repo ryanduguid/PaulGoodman\n"
             "            if ($LASTEXITCODE -ne 0) { throw "
-            "'GitHub CLI release operation failed.' }\n"
+            "\"GitHub CLI asset upload failed on batch $batchNumber "
+            "($($offset + 1)-$($last + 1) of $($assetPaths.Count)) "
+            "for $releaseTag (exit $LASTEXITCODE); draft release may be partial.\" }\n"
             "          }"
         )
         self.assertIn(upload_loop, release_step)
@@ -999,8 +1003,12 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
         gh_indexes = [
             index for index, line in enumerate(lines) if self._is_gh_command(line)
         ]
-        mutation_check = "if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI release operation failed.' }"
-        expected_checks = (mutation_check, mutation_check, mutation_check)
+        expected_checks = (
+            'if ($LASTEXITCODE -ne 0) { throw "GitHub CLI tag creation failed for $releaseTag (exit $LASTEXITCODE)." }',
+            'if ($LASTEXITCODE -ne 0) { throw "GitHub CLI draft release creation failed for $releaseTag (exit $LASTEXITCODE); tag $releaseTag already exists." }',
+            'if ($LASTEXITCODE -ne 0) { throw "GitHub CLI asset upload failed on batch $batchNumber ($($offset + 1)-$($last + 1) of $($assetPaths.Count)) for $releaseTag (exit $LASTEXITCODE); draft release may be partial." }',
+        )
+        self.assertEqual(len(set(expected_checks)), 3)
         self.assertEqual(len(gh_indexes), len(expected_checks))
         for index, expected in zip(gh_indexes, expected_checks):
             with self.subTest(command=lines[index].strip()):
