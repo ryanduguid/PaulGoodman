@@ -415,3 +415,54 @@ fn a_rate_table_without_a_section_is_indexed_without_one() {
     let (_, markdown) = export_with(&rows, &[], "\n").unwrap();
     assert!(markdown.contains("** : Rates"), "{markdown}");
 }
+
+#[test]
+fn wpi_and_gdp_adjustment_phrases_classify_as_indexation() {
+    let cases = [
+        ("10", "Study loan", "The WPI movement applies at 2.8%."),
+        (
+            "11",
+            "Wage index",
+            "The threshold moves with the wage\u{00a0}price\u{00a0}index by $500.",
+        ),
+        ("12", "Instalment uplift", "The GDP adjustment adds $500."),
+        (
+            "13",
+            "Notional tax",
+            "The GDP\u{2011}adjusted notional tax uses a 5% uplift.",
+        ),
+        ("14", "Leading token", "A swpi charge of 10% applies."),
+        ("15", "Trailing token", "A wpis charge of 10% applies."),
+    ];
+    let rows: Vec<Value> = cases
+        .iter()
+        .map(|(sec, heading, text)| {
+            with(
+                &row(),
+                json!({"section": sec, "heading": heading, "text": text}),
+            )
+        })
+        .collect();
+    let (records, _) = export_with(&rows, &[], "\n").expect("rates export");
+    let mut kinds: Vec<(&str, &str)> = records
+        .iter()
+        .map(|r| {
+            (
+                r["section"].as_str().expect("section text"),
+                r["kind"].as_str().expect("kind text"),
+            )
+        })
+        .collect();
+    kinds.sort_unstable();
+    assert_eq!(
+        kinds,
+        [
+            ("10", "indexation"),
+            ("11", "indexation"),
+            ("12", "indexation"),
+            ("13", "indexation"),
+            ("14", "rate"),
+            ("15", "rate"),
+        ]
+    );
+}

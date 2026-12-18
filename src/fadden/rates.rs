@@ -35,8 +35,11 @@ const RATE_PHRASE: &str =
     "(rate[s]? (?:is|are|of)|percentage|factor|multiplied by|gross[\u{2011}-]up|indexation factor)";
 const THRESHOLD_PHRASE: &str =
     "(threshold|limit|cap|maximum|minimum|exceeds|does not exceed|tax[\u{2011}-]free)";
-const INDEX_PHRASE: &str =
-    "(index(ed|ation)|CPI|consumer price index|AWOTE|average weekly ordinary time earnings)";
+const INDEX_PHRASE: &str = concat!(
+    "(index(ed|ation)|CPI|consumer price index|AWOTE|average weekly ordinary time earnings",
+    "|(?<![A-Za-z])WPI(?![A-Za-z])|wage[ \u{00a0}]price[ \u{00a0}]index",
+    "|(?<![A-Za-z])GDP[ \u{00a0}\u{2011}-]adjust(?:ed|ment))",
+);
 const YEAR: &str = "\\b(19|20)\\d{2}[\u{2011}-]\\d{2}\\b|\\b(19|20)\\d{2}\\b";
 
 const OWNERSHIP_PHRASES: [&str; 9] = [
