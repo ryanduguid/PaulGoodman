@@ -1,3 +1,11 @@
+# v0.15.0
+
+This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
+
+- Indexation phrase extraction: `fadden rates` now matches WPI and GDP adjustment indexation phrases alongside CPI and AWOTE references across Commonwealth tax legislation (#434).
+- Live-evidence publishing diagnostics: `publish-live-evidence.yml` distinguishes tag creation, draft release creation and numbered asset upload batch failures whilst preserving fail-closed invariants (#435).
+- Release workflow and CI efficiency: bumps `release-policy` to `v0.15.1` for Windows zip extraction (#432) and skips the 6-target `release-targets` matrix on non-Rust pull requests (#433).
+
 # v0.14.0
 
 This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
