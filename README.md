@@ -25,6 +25,7 @@
 [![corpus snapshot](https://img.shields.io/github/v/release/ryanduguid/PaulGoodman?filter=corpus-*&label=corpus%20snapshot&color=66023C&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/releases?q=corpus&expanded=true)
 ![python: 3.14+](.github/assets/badges/python.svg)
 [![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
+[![listed on | Rustyard](.github/assets/badges/rustyard.svg)](https://rustyard.store/apps/paulgoodman/)
 
 [Install and try it](#install-and-try-it) · [Two related systems](#two-related-systems) · [Guides and reference](#guides-and-reference) · [Development](#development) · [Source and licence](#source-and-licence)
 
