@@ -1904,23 +1904,25 @@ pub fn capture_register_run(
     capture_register_run_with_progress(manifest_path, destination, session, None)
 }
 
-/// [`capture_register_run`] with an optional aggregate `(completed, total)`
-/// progress callback invoked every [`PROGRESS_EVERY`] titles.
-pub fn capture_register_run_with_progress(
-    manifest_path: &str,
-    destination: &str,
+struct ObservedCapture {
+    results: Vec<Json>,
+    observations: Vec<Json>,
+    evidence: Vec<(String, Vec<u8>)>,
+}
+
+struct CaptureDocuments {
+    baseline: Vec<u8>,
+    capture: Vec<u8>,
+    observation: Vec<u8>,
+    evidence: Vec<(String, Vec<u8>)>,
+}
+
+fn collect_observations(
+    titles: &[Json],
     session: &mut dyn RegisterSession,
     mut progress: Option<&mut dyn FnMut(usize, usize)>,
-) -> Result<CapturePaths, Exc> {
-    let observed_at = utc_timestamp(&session.observed_at(), "session observed_at")?;
-    let manifest = PyPath::new(&abspath(manifest_path));
-    let output = PyPath::new(&abspath(destination));
-    let (baseline, titles) = project_baseline(&load_manifest(&manifest)?)?;
-    let create_output_parent = preflight_output(&output, &manifest.display())?;
-
-    let baseline_content = json_bytes(&baseline)?;
-    let baseline_sha256 = sha256_id(&baseline_content);
-    let mut evidence: Vec<(String, Vec<u8>)> = Vec::new();
+) -> Result<ObservedCapture, Exc> {
+    let mut evidence = Vec::new();
     let mut results = Vec::new();
     let mut observations = Vec::new();
     let total = titles.len();
@@ -1935,6 +1937,26 @@ pub fn capture_register_run_with_progress(
             report(completed, total);
         }
     }
+    Ok(ObservedCapture {
+        results,
+        observations,
+        evidence,
+    })
+}
+
+fn build_capture_documents(
+    observed_at: Vec<u32>,
+    baseline: &Json,
+    titles: &[Json],
+    observed: ObservedCapture,
+) -> Result<CaptureDocuments, Exc> {
+    let ObservedCapture {
+        results,
+        observations,
+        evidence,
+    } = observed;
+    let baseline_content = json_bytes(baseline)?;
+    let baseline_sha256 = sha256_id(&baseline_content);
     let expected_ids: Vec<Json> = titles
         .iter()
         .map(|t| get(t, "register_id").clone())
@@ -1954,6 +1976,11 @@ pub fn capture_register_run_with_progress(
         ("results", Json::Array(results)),
     ]);
     let capture_content = json_bytes(&capture)?;
+    let run_status = if complete && !blocked {
+        "VERIFIED"
+    } else {
+        "BLOCKED"
+    };
     let observation = obj(vec![
         ("schema_version", Json::str(OBSERVATION_SCHEMA)),
         ("mode", Json::str("live")),
@@ -1963,18 +1990,49 @@ pub fn capture_register_run_with_progress(
         ("capture_sha256", Json::str(&sha256_id(&capture_content))),
         ("expected_register_ids", Json::Array(expected_ids)),
         ("complete", Json::Bool(complete)),
-        (
-            "run_status",
-            Json::str(if complete && !blocked {
-                "VERIFIED"
-            } else {
-                "BLOCKED"
-            }),
-        ),
+        ("run_status", Json::str(run_status)),
         ("observations", Json::Array(observations)),
     ]);
     let observation_content = json_bytes(&observation)?;
+    Ok(CaptureDocuments {
+        baseline: baseline_content,
+        capture: capture_content,
+        observation: observation_content,
+        evidence,
+    })
+}
 
+fn write_staged_documents(
+    staging: &PyPath,
+    staging_text: &str,
+    docs: &CaptureDocuments,
+    created: &std::cell::Cell<bool>,
+) -> std::io::Result<()> {
+    mkdir_private(staging_text)?;
+    created.set(true);
+    mkdir_private(&staging.join("evidence").display())?;
+    write_new(
+        &staging.join("monitor-baseline.json").display(),
+        &docs.baseline,
+    )?;
+    for (relative, content) in &docs.evidence {
+        write_new(&pypath::join(staging_text, relative), content)?;
+    }
+    write_new(
+        &staging.join("register-capture.json").display(),
+        &docs.capture,
+    )?;
+    write_new(
+        &staging.join("register-observation.json").display(),
+        &docs.observation,
+    )
+}
+
+fn commit_capture_directory(
+    output: &PyPath,
+    create_output_parent: bool,
+    docs: &CaptureDocuments,
+) -> Result<(), Exc> {
     let parent = output.parent();
     let parent_text = parent.display();
     if create_output_parent && mkdir_private(&parent_text).is_err() {
@@ -1990,23 +2048,8 @@ pub fn capture_register_run_with_progress(
     let staging_text = staging.display();
     let created = std::cell::Cell::new(false);
     let outcome = (|| -> Result<(), Exc> {
-        let written = (|| -> std::io::Result<()> {
-            mkdir_private(&staging_text)?;
-            created.set(true);
-            mkdir_private(&staging.join("evidence").display())?;
-            write_new(
-                &staging.join("monitor-baseline.json").display(),
-                &baseline_content,
-            )?;
-            for (relative, content) in &evidence {
-                write_new(&pypath::join(&staging_text, relative), content)?;
-            }
-            let capture_file = staging.join("register-capture.json").display();
-            write_new(&capture_file, &capture_content)?;
-            let obs_file = staging.join("register-observation.json").display();
-            write_new(&obs_file, &observation_content)
-        })();
-        written.map_err(|_| capture_error("capture output could not be written."))?;
+        write_staged_documents(&staging, &staging_text, docs, &created)
+            .map_err(|_| capture_error("capture output could not be written."))?;
         injected(Step::Validate(&staging_text));
         validate_staged_graph(&staging)?;
         injected(Step::Validated(&staging_text));
@@ -2020,7 +2063,25 @@ pub fn capture_register_run_with_progress(
     if created.get() {
         remove_owned_staging(&staging, &parent, &prefix)?;
     }
-    outcome?;
+    outcome
+}
+
+/// [`capture_register_run`] with an optional aggregate `(completed, total)`
+/// progress callback invoked every [`PROGRESS_EVERY`] titles.
+pub fn capture_register_run_with_progress(
+    manifest_path: &str,
+    destination: &str,
+    session: &mut dyn RegisterSession,
+    progress: Option<&mut dyn FnMut(usize, usize)>,
+) -> Result<CapturePaths, Exc> {
+    let observed_at = utc_timestamp(&session.observed_at(), "session observed_at")?;
+    let manifest = PyPath::new(&abspath(manifest_path));
+    let output = PyPath::new(&abspath(destination));
+    let (baseline, titles) = project_baseline(&load_manifest(&manifest)?)?;
+    let create_output_parent = preflight_output(&output, &manifest.display())?;
+    let observed = collect_observations(&titles, session, progress)?;
+    let docs = build_capture_documents(observed_at, &baseline, &titles, observed)?;
+    commit_capture_directory(&output, create_output_parent, &docs)?;
     Ok(CapturePaths {
         baseline: output.join("monitor-baseline.json").display(),
         capture: output.join("register-capture.json").display(),
