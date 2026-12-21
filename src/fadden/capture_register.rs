@@ -1891,12 +1891,26 @@ pub struct CapturePaths {
     pub observation: String,
 }
 
+/// Emit an aggregate progress count to stderr every 100 captured titles.
+pub const PROGRESS_EVERY: usize = 100;
+
 /// `capture_register_run(manifest, destination, session=...)`: capture
 /// complete Register evidence into one new immutable directory.
 pub fn capture_register_run(
     manifest_path: &str,
     destination: &str,
     session: &mut dyn RegisterSession,
+) -> Result<CapturePaths, Exc> {
+    capture_register_run_with_progress(manifest_path, destination, session, None)
+}
+
+/// [`capture_register_run`] with an optional aggregate `(completed, total)`
+/// progress callback invoked every [`PROGRESS_EVERY`] titles.
+pub fn capture_register_run_with_progress(
+    manifest_path: &str,
+    destination: &str,
+    session: &mut dyn RegisterSession,
+    mut progress: Option<&mut dyn FnMut(usize, usize)>,
 ) -> Result<CapturePaths, Exc> {
     let observed_at = utc_timestamp(&session.observed_at(), "session observed_at")?;
     let manifest = PyPath::new(&abspath(manifest_path));
@@ -1909,10 +1923,17 @@ pub fn capture_register_run(
     let mut evidence: Vec<(String, Vec<u8>)> = Vec::new();
     let mut results = Vec::new();
     let mut observations = Vec::new();
-    for title in &titles {
+    let total = titles.len();
+    for (index, title) in titles.iter().enumerate() {
         let (result, item) = observe_title(title, session, &mut evidence)?;
         results.push(result);
         observations.push(item);
+        let completed = index + 1;
+        if completed % PROGRESS_EVERY == 0
+            && let Some(report) = progress.as_mut()
+        {
+            report(completed, total);
+        }
     }
     let expected_ids: Vec<Json> = titles
         .iter()
@@ -2040,7 +2061,16 @@ pub fn main_with(
     let arg = |name: &str| args.str(name).unwrap_or_default();
     let connect = || -> Box<dyn RegisterSession> { Box::new(HttpsSession::new(http::connect())) };
     let mut session = session(&connect);
-    match capture_register_run(&arg("manifest"), &arg("out"), session.as_mut()) {
+    let mut report = |completed: usize, total: usize| {
+        run.eprint(&format!("captured {completed}/{total} titles"));
+        run.eflush();
+    };
+    match capture_register_run_with_progress(
+        &arg("manifest"),
+        &arg("out"),
+        session.as_mut(),
+        Some(&mut report),
+    ) {
         Ok(paths) => {
             run.print(&format!("baseline: {}", paths.baseline));
             run.print(&format!("capture: {}", paths.capture));
@@ -2354,5 +2384,82 @@ mod tests {
             Json::Array(vec![sample_result(obj(vec![]))]),
         ));
         assert!(validate_staged_graph(&stage_path).is_err());
+    }
+
+    struct CountingSession;
+    impl RegisterSession for CountingSession {
+        fn observed_at(&self) -> Json {
+            Json::str("2026-08-29T17:00:00Z")
+        }
+        fn get(&mut self, url: &str) -> Result<RegisterExchange, Exc> {
+            let start = url.find("C2099A").expect("register_id in url");
+            let rid = &url[start..start + 11];
+            let body = format!(
+                r#"{{"value":[{{"id":"{rid}/2026-08-01/2026-08-01","titleId":"{rid}","start":"2026-08-01T00:00:00+10:00","compilationNumber":"1","registerId":"C2026C00001","isCurrent":true}}]}}"#
+            );
+            Ok(RegisterExchange {
+                checked_at: Json::str("2026-08-29T17:00:01Z"),
+                status: Json::Int(200.into()),
+                headers: Some(vec![(
+                    Json::str("Content-Type"),
+                    Json::str("application/json"),
+                )]),
+                body: Body::Bytes(body.into_bytes()),
+                attempts: Json::Int(1.into()),
+                error_category: Json::Null,
+            })
+        }
+    }
+
+    #[test]
+    fn cli_reports_aggregate_progress_every_hundred_titles_on_stderr_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest_path = dir.path().join("manifest.json");
+        let rows: Vec<Json> = (1..=205)
+            .map(|n| {
+                let rid = format!("C2099A{n:05}");
+                obj(vec![
+                    ("id", Json::str(&rid)),
+                    ("name", Json::str(&format!("Test Act {n}"))),
+                    ("collection", Json::str("Act")),
+                    ("versionStart", Json::str("2026-08-01")),
+                    ("compilationNumber", Json::str("1")),
+                    ("retrieved", Json::str("2026-08-29")),
+                    (
+                        "sourceUrl",
+                        Json::str(&format!(
+                            "https://www.legislation.gov.au/{rid}/2026-08-01/2026-08-01/text/original/epub"
+                        )),
+                    ),
+                ])
+            })
+            .collect();
+        std::fs::write(&manifest_path, json_bytes(&Json::Array(rows)).unwrap()).unwrap();
+        let out_dir = dir.path().join("capture");
+        let argv = vec![
+            manifest_path.to_str().unwrap().to_owned(),
+            "--out".to_owned(),
+            out_dir.to_str().unwrap().to_owned(),
+        ];
+        let mut run = Run::default();
+        let code = main_with(&argv, &mut run, &mut |_| Box::new(CountingSession)).unwrap();
+        assert_eq!(code, 0);
+        let stdout = std::str::from_utf8(&run.stdout).unwrap();
+        let stderr = std::str::from_utf8(&run.stderr).unwrap();
+        assert_eq!(stderr, "captured 100/205 titles\ncaptured 200/205 titles\n");
+        assert!(!stderr.contains("C2099A"));
+        assert_eq!(stdout.lines().count(), 3);
+        assert!(stdout.contains("baseline: "));
+        assert!(stdout.contains("capture: "));
+        assert!(stdout.contains("observation: "));
+
+        // Live stderr flush path clears the buffer cleanly.
+        let mut live_run = Run {
+            live: true,
+            ..Run::default()
+        };
+        live_run.eprint("");
+        live_run.eflush();
+        assert!(live_run.stderr.is_empty());
     }
 }

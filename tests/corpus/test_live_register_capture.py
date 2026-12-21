@@ -2178,6 +2178,65 @@ class LiveRegisterCaptureCliTests(unittest.TestCase):
             capture_module.main([])
         self.assertEqual(raised.exception.code, 2)
 
+    def test_cli_reports_aggregate_progress_every_hundred_titles_on_stderr_only(self) -> None:
+        """Long captures flush aggregate counts to stderr without altering golden stdout."""
+        rows = [
+            manifest_row(
+                id=f"C2099A{n:05d}",
+                name=f"Synthetic Act {n}",
+                versionStart="2026-08-01",
+                compilationNumber="1",
+                sourceUrl=(
+                    f"https://www.legislation.gov.au/C2099A{n:05d}/"
+                    "2026-08-01/2026-08-01/text/original/epub"
+                ),
+            )
+            for n in range(1, 206)
+        ]
+
+        class CountingSession:
+            observed_at = "2026-08-29T17:00:00Z"
+
+            def get(self, url: str) -> RegisterExchange:
+                start = url.index("C2099A")
+                rid = url[start : start + 11]
+                return successful_exchange(
+                    version_body(rid, "2026-08-01", "1", "C2026C00001"),
+                    "2026-08-29T17:00:01Z",
+                )
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            manifest.write_bytes(json_bytes(rows))
+            destination = root / "capture"
+            stdout = StringIO()
+            stderr = StringIO()
+            with (
+                mock.patch.object(
+                    capture_module,
+                    "_HttpsRegisterSession",
+                    return_value=CountingSession(),
+                ),
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+            ):
+                status = capture_module.main([str(manifest), "--out", str(destination)])
+            self.assertEqual(status, 0)
+            self.assertEqual(
+                stderr.getvalue(),
+                "captured 100/205 titles\ncaptured 200/205 titles\n",
+            )
+            self.assertNotIn("C2099A", stderr.getvalue())
+            self.assertEqual(
+                stdout.getvalue().splitlines(),
+                [
+                    f"baseline: {destination / 'monitor-baseline.json'}",
+                    f"capture: {destination / 'register-capture.json'}",
+                    f"observation: {destination / 'register-observation.json'}",
+                ],
+            )
+
 
 class LiveRegisterPublicationBoundaryTests(unittest.TestCase):
     def test_existing_publisher_rejects_live_v4_observation(self) -> None:

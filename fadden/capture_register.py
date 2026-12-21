@@ -27,7 +27,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, Sequence
@@ -1382,11 +1382,15 @@ def _write_new(path: Path, content: bytes) -> None:
         target.write(content)
 
 
+PROGRESS_EVERY = 100
+
+
 def capture_register_run(
     manifest_path: str | Path,
     destination: str | Path,
     *,
     session: RegisterSession | None = None,
+    progress: Callable[[int, int], None] | None = None,
 ) -> dict[str, Path]:
     """Capture complete Register evidence into one new immutable directory."""
     if session is None:
@@ -1403,10 +1407,14 @@ def capture_register_run(
     results: list[dict[str, Any]] = []
     observations: list[dict[str, Any]] = []
 
-    for title in baseline["titles"]:
+    titles = baseline["titles"]
+    total = len(titles)
+    for index, title in enumerate(titles, start=1):
         result, item = _observe_title(title, session, evidence)
         results.append(result)
         observations.append(item)
+        if progress is not None and index % PROGRESS_EVERY == 0:
+            progress(index, total)
 
     expected_ids = [title["register_id"] for title in baseline["titles"]]
     capture = {
@@ -1498,8 +1506,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="new immutable capture directory",
     )
     args = parser.parse_args(argv)
+    def _report_progress(completed: int, total: int) -> None:
+        print(f"captured {completed}/{total} titles", file=sys.stderr, flush=True)
+
     try:
-        paths = capture_register_run(args.manifest, args.out)
+        paths = capture_register_run(args.manifest, args.out, progress=_report_progress)
     except CaptureRegisterError as exc:
         parser.error(str(exc))
     for role in ("baseline", "capture", "observation"):

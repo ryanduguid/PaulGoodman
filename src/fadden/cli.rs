@@ -74,6 +74,12 @@ pub(super) fn write_stdout(bytes: &[u8]) {
     let _ = std::io::stdout().flush();
 }
 
+/// Write what a stage printed to the process's stderr, in text mode, now.
+pub(super) fn write_stderr(bytes: &[u8]) {
+    let _ = std::io::stderr().write_all(&text_mode(bytes));
+    let _ = std::io::stderr().flush();
+}
+
 fn dispatch_stage(stage: &str, rest: &[String], run: &mut Run) -> Option<Result<i32, Exit>> {
     Some(match stage {
         "stage3a-diagnostics" => stage3a_diagnostics::main(rest, run),
@@ -144,7 +150,7 @@ pub fn main(argv: &[String]) -> i32 {
         }
     };
     write_stdout(&run.stdout);
-    let _ = std::io::stderr().write_all(&text_mode(&run.stderr));
+    write_stderr(&run.stderr);
     code
 }
 

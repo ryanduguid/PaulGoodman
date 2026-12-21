@@ -753,6 +753,10 @@ class LiveEvidenceWorkflowPolicyTests(unittest.TestCase):
         self.assertIn("candidate_count=$candidateCount", step)
         self.assertIn("release_tag=$releaseTag", step)
         self.assertGreaterEqual(step.count("$env:GITHUB_OUTPUT"), 4)
+        self.assertIn("$captureTimer = [System.Diagnostics.Stopwatch]::StartNew()", step)
+        self.assertIn("$exportTimer = [System.Diagnostics.Stopwatch]::StartNew()", step)
+        self.assertIn("capture_register completed in", step)
+        self.assertIn("export_live_evidence_bundles completed in", step)
 
     def test_the_release_binary_is_built_and_present_before_capture_and_any_publication(self) -> None:
         workflow = self._workflow()
