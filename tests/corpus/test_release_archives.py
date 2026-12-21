@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY_REF = "ryanduguid/release-policy/.github/workflows/release-binary.yml@"
+PREFLIGHT_REF = "ryanduguid/release-policy/.github/workflows/release-binary-preflight.yml@"
 # Set in the simulated preflight run below so the simulation does not nest.
 PREFLIGHT_SIMULATION = "AU_TAX_RELEASE_PREFLIGHT_SIMULATION"
 
@@ -34,6 +35,20 @@ class ReleaseArchiveTests(unittest.TestCase):
         self.assertIn("binary: fadden tax-radar-au", workflow)
         self.assertNotIn("build_release_archives.py", workflow)
         self.assertNotIn("\n          git archive ", workflow)
+
+    def test_ci_preflight_repeats_the_release_inputs(self) -> None:
+        # The preflight checks only the manifest it is told about, so inputs
+        # that drift from release.yml's would pass a manifest the tag refuses.
+        workflows = ROOT / ".github" / "workflows"
+        release = (workflows / "release.yml").read_text(encoding="utf-8")
+        ci = (workflows / "ci.yml").read_text(encoding="utf-8")
+        preflight = ci.split("\n  release-preflight:\n", 1)[1].split("\n\n", 1)[0]
+        pin = preflight.split(PREFLIGHT_REF, 1)[1].split()[0]
+        self.assertRegex(pin, r"^[0-9a-f]{40}$")
+        inputs = r"^      (?:artifact-stem|binary|crate-registry|source-directory|tag-prefix): .*$"
+        expected = re.findall(inputs, release, re.MULTILINE)
+        self.assertTrue(expected)
+        self.assertEqual(re.findall(inputs, preflight, re.MULTILINE), expected)
 
     def test_binary_release_manifest_toolchain_and_docs_align_with_workflow(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
