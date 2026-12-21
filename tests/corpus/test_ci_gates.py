@@ -331,6 +331,13 @@ class ReleaseTargetsSelectionTests(unittest.TestCase):
         )
         self.assertEqual(empty.returncode, 1)
 
+    def test_rust_coverage_job_enforces_line_floor(self) -> None:
+        section = job_section(workflow_text("ci.yml"), "rust-coverage")
+        self.assertIn(
+            "cargo llvm-cov report --summary-only --fail-under-lines 98",
+            section,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
