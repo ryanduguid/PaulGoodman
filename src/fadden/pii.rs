@@ -30,11 +30,15 @@ macro_rules! phone_numbers {
             r"|\+61[\s-]?(?:\(0\)[\s-]?)?\d(?:[\s-]?\d){8}",
             r"|\+61[\s-]?\(0?\d\)[\s-]?\d(?:[\s-]?\d){7}",
             r"|1[38]00[\s-]?\d{3}[\s-]?\d{3}",
-            r"|13[\s-]?\d{2}[\s-]?\d{2}",
         )
     };
 }
-const PHONE: &str = concat!(r"(?<!\d)(?<!\d\.)(?:", phone_numbers!(), r")(?!\d)");
+const PHONE: &str = concat!(
+    r"(?<!\d)(?<!\d\.)(?:",
+    phone_numbers!(),
+    r"|(?<!\d-)13[\s-]?\d{2}[\s-]?\d{2}(?!-\d)",
+    r")(?!\d)"
+);
 const TFN: &str =
     "\\b(?:tax file number|TFN)\\b\\s*(?:[.:\u{2013}-]\\s*)?(\\d(?:[\\s-]?\\d){7,8})(?![\\s-]?\\d)";
 const TFN_BARE: &str = r"(?<![\d$])(?<![\d$][\s-])(\d{3}([\s-]?)\d{3}\2\d{3})(?![\s-]?\d)";
@@ -44,7 +48,7 @@ const TFN_BARE: &str = r"(?<![\d$])(?<![\d$][\s-])(\d{3}([\s-]?)\d{3}\2\d{3})(?!
 /// exact patterns off the regex crate's fast engines; these supersets run on
 /// them, and text none of them matches, nearly all of the corpus, skips the
 /// exact pattern. The matches found are unchanged.
-const PHONE_ANY: &str = concat!("(?:", phone_numbers!(), ")");
+const PHONE_ANY: &str = concat!("(?:", phone_numbers!(), r"|13[\s-]?\d{2}[\s-]?\d{2})");
 const TFN_ANY: &str = "tax file number|TFN";
 const TFN_BARE_ANY: &str = r"\d{3}[\s-]?\d{3}[\s-]?\d{3}";
 const STATUTORY: &str = concat!(
@@ -255,9 +259,29 @@ fn display_order(text: &str) -> Cow<'_, str> {
     Cow::Owned(shown)
 }
 
+/// Whether the text immediately before a bare nine-digit run labels it as an
+/// Australian Company Number (`ACN` or `A.C.N.`), not a tax file number.
+fn is_acn_prefix(before: &str) -> bool {
+    let trimmed =
+        before.trim_end_matches(|c: char| c.is_whitespace() || matches!(c, ':' | '-' | '\u{2013}'));
+    ["a.c.n.", "acn"].into_iter().any(|label| {
+        trimmed
+            .len()
+            .checked_sub(label.len())
+            .filter(|&split| trimmed.is_char_boundary(split))
+            .is_some_and(|split| {
+                trimmed[split..].eq_ignore_ascii_case(label)
+                    && trimmed[..split]
+                        .chars()
+                        .next_back()
+                        .is_none_or(|c| !c.is_alphanumeric())
+            })
+    })
+}
+
 /// `contact_fingerprints(text)` of the Python module: each contact match in
-/// pattern order. A bare nine-digit run counts only outside a labelled TFN and
-/// with a valid check digit.
+/// pattern order. A bare nine-digit run counts only outside a labelled TFN,
+/// not labelled as an ACN, and with a valid check digit.
 fn fingerprints_as_written(text: &str) -> Vec<(&'static str, String)> {
     let possible = |any: &str, flags| pyre::re(any, flags).is_match(text);
     let labelling = possible(TFN_ANY, pyre::I);
@@ -290,7 +314,8 @@ fn fingerprints_as_written(text: &str) -> Vec<(&'static str, String)> {
                 let inside = labelled
                     .iter()
                     .any(|&(s, e)| s <= value.start() && value.end() <= e);
-                if inside || !plausible_tfn(value.as_str()) {
+                if inside || is_acn_prefix(&text[..value.start()]) || !plausible_tfn(value.as_str())
+                {
                     continue;
                 }
             }

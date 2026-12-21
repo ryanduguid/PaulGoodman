@@ -81,6 +81,7 @@ fn phone_gate_sees_unspaced_international_and_short_code_forms() {
         "1300 123 456",
         "1800123456",
         "Ph.13 28 61",
+        "02 1234 5678-9",
     ] {
         assert!(kinds(text).contains(&"phone"), "{text}");
     }
@@ -94,6 +95,8 @@ fn phone_gate_sees_unspaced_international_and_short_code_forms() {
         "ABN 12 345 678 901",
         "factor 0.134567",
         "a rate of 1.130000",
+        "compound 1310-73-2 0.25% w/w",
+        "code 99-132468",
     ] {
         assert!(!kinds(text).contains(&"phone"), "{text}");
     }
@@ -127,8 +130,15 @@ fn tfn_gate_sees_abbreviated_labels_and_bare_nine_digit_runs() {
         "$123 456 782",
         "worth $100 000 000 in total",
         "ABN 12 345 678 901",
+        "Example Pty Ltd (ACN 123 456 782)",
+        "A.C.N. 123 456 782 PTY LTD",
+        "acn: 123456782",
+        "ACN\u{2013}123 456 782",
     ] {
         assert!(pii::contact_fingerprints(text).is_empty(), "{text}");
+    }
+    for text in ["BACN 123 456 782", "éé 123 456 782"] {
+        assert_eq!(pii::contact_fingerprints(text), labelled, "{text}");
     }
 }
 
