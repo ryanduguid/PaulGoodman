@@ -47,12 +47,13 @@ of pre-existing Windows failures around 8.3 short paths, junctions and reparse p
 do not describe a local Windows full-suite failure in those paths as a radar regression
 without proving it.
 
-The radar is the Rust `tax-radar-au` binary. The `rust` job runs its formatting, Clippy,
-tests and release build on Ubuntu and Windows, and uploads the Linux release binaries for
-the Ubuntu test legs and the cross-system contract test in
-`tests/corpus/test_monitor_contract.py`. The `rust-coverage` job repeats its 2 test runs
-under `cargo llvm-cov` on Ubuntu and uploads their line coverage to Codecov under the
-`rust` flag; the Python reports carry the `python` flag.
+The radar is the Rust `tax-radar-au` binary. The `rust` (Ubuntu) and `rust-windows`
+(Windows) jobs run its formatting, Clippy, tests and release build; `rust` uploads the
+Linux release binaries for the Ubuntu test legs and the cross-system contract test in
+`tests/corpus/test_monitor_contract.py` so Python tests do not wait for Windows. The
+`rust-coverage` job repeats its 2 test runs under `cargo llvm-cov` on Ubuntu and uploads
+their line coverage to Codecov under the `rust` flag; the Python reports carry the
+`python` flag.
 
 `tests/fadden_golden.rs` replays `tests/golden/`: fabricated cases each run through the
 Python stages the `fadden` binary replaced, on Windows and Linux, with what Python printed

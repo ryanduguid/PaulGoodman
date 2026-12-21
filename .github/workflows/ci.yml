@@ -373,14 +373,11 @@ jobs:
         run: python -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/tax_radar_au-*.whl && cd /tmp && /tmp/venv/bin/python -c "import fadden.capture_register"
 
   rust:
+    name: rust (ubuntu-latest)
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
     timeout-minutes: 30
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -398,7 +395,6 @@ jobs:
       # the tag. A no-op C compiler and archiver stand in for the cross toolchain
       # because nothing is linked or run. The release-targets job runs the tests.
       - name: type-check the other Unix release targets
-        if: matrix.os == 'ubuntu-latest'
         run: for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do rustup target add "$t" && env "CC_${t//-/_}=true" "AR_${t//-/_}=true" cargo check --locked --target "$t" --lib --bins --tests || exit 1; done
       - run: cargo test --locked
       # The Python-parity fixtures and the download, retry13 and quick tests that
@@ -416,11 +412,9 @@ jobs:
         shell: bash
         run: python tests/corpus/parity_gate.py target/debug/fadden
       # Linux always compiles the release profile so the Ubuntu test jobs reuse
-      # its binaries; Windows compiles the release profile on main.
-      - if: github.event_name != 'pull_request' || matrix.os == 'ubuntu-latest'
-        run: cargo build --locked --release
+      # its binaries without waiting for Windows.
+      - run: cargo build --locked --release
       - name: keep the Linux release binaries for the Python test jobs
-        if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rust-linux-release-binaries
@@ -442,15 +436,53 @@ jobs:
           cd "$demo"
           "$bin" compare --baseline "$samples/baseline/sample-sources.json" --observation "$samples/observations/sample-register-observation.json" --map "$samples/mappings/sample-source-skill-map.json" --out demo
           "$bin" validate-review --queue demo/impact-queue.json --decision "$samples/decisions/sample-technical-review.json" --out demo/validation.json
-      - if: matrix.os == 'ubuntu-latest'
-        uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-audit@0.23.0,cargo-deny@0.22.0
           fallback: none
-      - if: matrix.os == 'ubuntu-latest'
-        run: cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
-      - if: matrix.os == 'ubuntu-latest'
-        run: cargo deny --locked check licenses sources
+      - run: cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
+      - run: cargo deny --locked check licenses sources
+
+  # Runs in parallel with test so Python legs only wait for Linux binaries,
+  # whilst tests-gates and release.yml still require this Windows job.
+  rust-windows:
+    name: rust (windows-latest)
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets --all-features -- -D warnings
+      - run: cargo test --locked
+      - run: cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: cargo build --locked --features fake-http --bin fadden
+      - name: check the Python capture and export stages against the binary
+        shell: bash
+        run: python tests/corpus/parity_gate.py target/debug/fadden
+      # Windows compiles the release profile on main.
+      - if: github.event_name != 'pull_request'
+        run: cargo build --locked --release
+      - run: cargo build --locked
+      - name: run the binary on the samples from outside the checkout
+        shell: bash
+        run: |
+          bin="$PWD/target/debug/tax-radar-au"
+          samples="$PWD/samples"
+          demo="$(mktemp -d)"
+          cd "$demo"
+          "$bin" compare --baseline "$samples/baseline/sample-sources.json" --observation "$samples/observations/sample-register-observation.json" --map "$samples/mappings/sample-source-skill-map.json" --out demo
+          "$bin" validate-review --queue demo/impact-queue.json --decision "$samples/decisions/sample-technical-review.json" --out demo/validation.json
 
   # The release workflow tests each target natively on its own runner with
   # `cargo test --locked --target <target>`. Run the same command here, so a
@@ -581,7 +613,7 @@ jobs:
     # pull request with rust=false from a passing changes job), when a job in
     # this file is missing from needs, or when a pull request removes a job
     # without adding a "# removed-jobs: <job>" comment to this file.
-    needs: [changes, test, coverage-merged, package, lint, rust, release-targets, release-preflight, rust-coverage]
+    needs: [changes, test, coverage-merged, package, lint, rust, rust-windows, release-targets, release-preflight, rust-coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
