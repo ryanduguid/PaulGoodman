@@ -1891,6 +1891,9 @@ pub struct CapturePaths {
     pub observation: String,
 }
 
+/// Emit an aggregate progress count to stderr every 100 captured titles.
+pub const PROGRESS_EVERY: usize = 100;
+
 /// `capture_register_run(manifest, destination, session=...)`: capture
 /// complete Register evidence into one new immutable directory.
 pub fn capture_register_run(
@@ -1898,62 +1901,173 @@ pub fn capture_register_run(
     destination: &str,
     session: &mut dyn RegisterSession,
 ) -> Result<CapturePaths, Exc> {
-    let observed_at = utc_timestamp(&session.observed_at(), "session observed_at")?;
-    let manifest = PyPath::new(&abspath(manifest_path));
-    let output = PyPath::new(&abspath(destination));
-    let (baseline, titles) = project_baseline(&load_manifest(&manifest)?)?;
-    let create_output_parent = preflight_output(&output, &manifest.display())?;
+    capture_register_run_with_progress(manifest_path, destination, session, None)
+}
 
-    let baseline_content = json_bytes(&baseline)?;
-    let baseline_sha256 = sha256_id(&baseline_content);
-    let mut evidence: Vec<(String, Vec<u8>)> = Vec::new();
+struct ObservedCapture {
+    results: Vec<Json>,
+    observations: Vec<Json>,
+    evidence: Vec<(String, Vec<u8>)>,
+}
+
+struct CaptureDocuments {
+    baseline: Vec<u8>,
+    capture: Vec<u8>,
+    observation: Vec<u8>,
+    evidence: Vec<(String, Vec<u8>)>,
+}
+
+fn collect_observations(
+    titles: &[Json],
+    session: &mut dyn RegisterSession,
+    mut progress: Option<&mut dyn FnMut(usize, usize)>,
+) -> Result<ObservedCapture, Exc> {
+    let mut evidence = Vec::new();
     let mut results = Vec::new();
     let mut observations = Vec::new();
-    for title in &titles {
+    let total = titles.len();
+    for (index, title) in titles.iter().enumerate() {
         let (result, item) = observe_title(title, session, &mut evidence)?;
         results.push(result);
         observations.push(item);
+        let completed = index + 1;
+        if completed % PROGRESS_EVERY == 0
+            && let Some(report) = progress.as_mut()
+        {
+            report(completed, total);
+        }
     }
-    let expected_ids: Vec<Json> = titles
-        .iter()
-        .map(|t| get(t, "register_id").clone())
-        .collect();
-    let complete = results.len() == expected_ids.len();
-    let blocked = observations
-        .iter()
-        .any(|o| is(get(o, "state"), "LOOKUP_FAILED"));
+    Ok(ObservedCapture {
+        results,
+        observations,
+        evidence,
+    })
+}
+
+fn build_capture_json(
+    observed_at: Vec<u32>,
+    baseline_sha256: &str,
+    expected_ids: Vec<Json>,
+    complete: bool,
+    results: Vec<Json>,
+) -> Result<Vec<u8>, Exc> {
     let capture = obj(vec![
         ("schema_version", Json::str(CAPTURE_SCHEMA)),
         ("mode", Json::str("live")),
-        ("observed_at", text_json(observed_at.clone())),
+        ("observed_at", text_json(observed_at)),
         ("source_api", Json::str(SOURCE_API)),
-        ("baseline_sha256", Json::str(&baseline_sha256)),
-        ("expected_register_ids", Json::Array(expected_ids.clone())),
+        ("baseline_sha256", Json::str(baseline_sha256)),
+        ("expected_register_ids", Json::Array(expected_ids)),
         ("complete", Json::Bool(complete)),
         ("results", Json::Array(results)),
     ]);
-    let capture_content = json_bytes(&capture)?;
+    json_bytes(&capture)
+}
+
+fn build_observation_json(
+    observed_at: Vec<u32>,
+    baseline_sha256: &str,
+    capture_sha256: &str,
+    expected_ids: Vec<Json>,
+    complete: bool,
+    observations: Vec<Json>,
+) -> Result<Vec<u8>, Exc> {
+    let blocked = observations
+        .iter()
+        .any(|o| is(get(o, "state"), "LOOKUP_FAILED"));
+    let run_status = if complete && !blocked {
+        "VERIFIED"
+    } else {
+        "BLOCKED"
+    };
     let observation = obj(vec![
         ("schema_version", Json::str(OBSERVATION_SCHEMA)),
         ("mode", Json::str("live")),
         ("observed_at", text_json(observed_at)),
         ("scope_id", Json::str(OBSERVATION_SCOPE)),
-        ("baseline_sha256", Json::str(&baseline_sha256)),
-        ("capture_sha256", Json::str(&sha256_id(&capture_content))),
+        ("baseline_sha256", Json::str(baseline_sha256)),
+        ("capture_sha256", Json::str(capture_sha256)),
         ("expected_register_ids", Json::Array(expected_ids)),
         ("complete", Json::Bool(complete)),
-        (
-            "run_status",
-            Json::str(if complete && !blocked {
-                "VERIFIED"
-            } else {
-                "BLOCKED"
-            }),
-        ),
+        ("run_status", Json::str(run_status)),
         ("observations", Json::Array(observations)),
     ]);
-    let observation_content = json_bytes(&observation)?;
+    json_bytes(&observation)
+}
 
+fn build_capture_documents(
+    observed_at: Vec<u32>,
+    baseline: &Json,
+    titles: &[Json],
+    observed: ObservedCapture,
+) -> Result<CaptureDocuments, Exc> {
+    let ObservedCapture {
+        results,
+        observations,
+        evidence,
+    } = observed;
+    let baseline_content = json_bytes(baseline)?;
+    let baseline_sha256 = sha256_id(&baseline_content);
+    let expected_ids: Vec<Json> = titles
+        .iter()
+        .map(|t| get(t, "register_id").clone())
+        .collect();
+    let complete = results.len() == expected_ids.len();
+    let capture_content = build_capture_json(
+        observed_at.clone(),
+        &baseline_sha256,
+        expected_ids.clone(),
+        complete,
+        results,
+    )?;
+    let capture_sha256 = sha256_id(&capture_content);
+    let observation_content = build_observation_json(
+        observed_at,
+        &baseline_sha256,
+        &capture_sha256,
+        expected_ids,
+        complete,
+        observations,
+    )?;
+    Ok(CaptureDocuments {
+        baseline: baseline_content,
+        capture: capture_content,
+        observation: observation_content,
+        evidence,
+    })
+}
+
+fn write_staged_documents(
+    staging: &PyPath,
+    staging_text: &str,
+    docs: &CaptureDocuments,
+    created: &std::cell::Cell<bool>,
+) -> std::io::Result<()> {
+    mkdir_private(staging_text)?;
+    created.set(true);
+    mkdir_private(&staging.join("evidence").display())?;
+    write_new(
+        &staging.join("monitor-baseline.json").display(),
+        &docs.baseline,
+    )?;
+    for (relative, content) in &docs.evidence {
+        write_new(&pypath::join(staging_text, relative), content)?;
+    }
+    write_new(
+        &staging.join("register-capture.json").display(),
+        &docs.capture,
+    )?;
+    write_new(
+        &staging.join("register-observation.json").display(),
+        &docs.observation,
+    )
+}
+
+fn commit_capture_directory(
+    output: &PyPath,
+    create_output_parent: bool,
+    docs: &CaptureDocuments,
+) -> Result<(), Exc> {
     let parent = output.parent();
     let parent_text = parent.display();
     if create_output_parent && mkdir_private(&parent_text).is_err() {
@@ -1969,23 +2083,8 @@ pub fn capture_register_run(
     let staging_text = staging.display();
     let created = std::cell::Cell::new(false);
     let outcome = (|| -> Result<(), Exc> {
-        let written = (|| -> std::io::Result<()> {
-            mkdir_private(&staging_text)?;
-            created.set(true);
-            mkdir_private(&staging.join("evidence").display())?;
-            write_new(
-                &staging.join("monitor-baseline.json").display(),
-                &baseline_content,
-            )?;
-            for (relative, content) in &evidence {
-                write_new(&pypath::join(&staging_text, relative), content)?;
-            }
-            let capture_file = staging.join("register-capture.json").display();
-            write_new(&capture_file, &capture_content)?;
-            let obs_file = staging.join("register-observation.json").display();
-            write_new(&obs_file, &observation_content)
-        })();
-        written.map_err(|_| capture_error("capture output could not be written."))?;
+        write_staged_documents(&staging, &staging_text, docs, &created)
+            .map_err(|_| capture_error("capture output could not be written."))?;
         injected(Step::Validate(&staging_text));
         validate_staged_graph(&staging)?;
         injected(Step::Validated(&staging_text));
@@ -1999,7 +2098,25 @@ pub fn capture_register_run(
     if created.get() {
         remove_owned_staging(&staging, &parent, &prefix)?;
     }
-    outcome?;
+    outcome
+}
+
+/// [`capture_register_run`] with an optional aggregate `(completed, total)`
+/// progress callback invoked every [`PROGRESS_EVERY`] titles.
+pub fn capture_register_run_with_progress(
+    manifest_path: &str,
+    destination: &str,
+    session: &mut dyn RegisterSession,
+    progress: Option<&mut dyn FnMut(usize, usize)>,
+) -> Result<CapturePaths, Exc> {
+    let observed_at = utc_timestamp(&session.observed_at(), "session observed_at")?;
+    let manifest = PyPath::new(&abspath(manifest_path));
+    let output = PyPath::new(&abspath(destination));
+    let (baseline, titles) = project_baseline(&load_manifest(&manifest)?)?;
+    let create_output_parent = preflight_output(&output, &manifest.display())?;
+    let observed = collect_observations(&titles, session, progress)?;
+    let docs = build_capture_documents(observed_at, &baseline, &titles, observed)?;
+    commit_capture_directory(&output, create_output_parent, &docs)?;
     Ok(CapturePaths {
         baseline: output.join("monitor-baseline.json").display(),
         capture: output.join("register-capture.json").display(),
@@ -2040,7 +2157,16 @@ pub fn main_with(
     let arg = |name: &str| args.str(name).unwrap_or_default();
     let connect = || -> Box<dyn RegisterSession> { Box::new(HttpsSession::new(http::connect())) };
     let mut session = session(&connect);
-    match capture_register_run(&arg("manifest"), &arg("out"), session.as_mut()) {
+    let mut report = |completed: usize, total: usize| {
+        run.eprint(&format!("captured {completed}/{total} titles"));
+        run.eflush();
+    };
+    match capture_register_run_with_progress(
+        &arg("manifest"),
+        &arg("out"),
+        session.as_mut(),
+        Some(&mut report),
+    ) {
         Ok(paths) => {
             run.print(&format!("baseline: {}", paths.baseline));
             run.print(&format!("capture: {}", paths.capture));
@@ -2354,5 +2480,98 @@ mod tests {
             Json::Array(vec![sample_result(obj(vec![]))]),
         ));
         assert!(validate_staged_graph(&stage_path).is_err());
+    }
+
+    struct CountingSession;
+    impl RegisterSession for CountingSession {
+        fn observed_at(&self) -> Json {
+            Json::str("2026-08-29T17:00:00Z")
+        }
+        fn get(&mut self, url: &str) -> Result<RegisterExchange, Exc> {
+            let start = url.find("C2099A").expect("register_id in url");
+            let rid = &url[start..start + 11];
+            let body = format!(
+                r#"{{"value":[{{"id":"{rid}/2026-08-01/2026-08-01","titleId":"{rid}","start":"2026-08-01T00:00:00+10:00","compilationNumber":"1","registerId":"C2026C00001","isCurrent":true}}]}}"#
+            );
+            Ok(RegisterExchange {
+                checked_at: Json::str("2026-08-29T17:00:01Z"),
+                status: Json::Int(200.into()),
+                headers: Some(vec![(
+                    Json::str("Content-Type"),
+                    Json::str("application/json"),
+                )]),
+                body: Body::Bytes(body.into_bytes()),
+                attempts: Json::Int(1.into()),
+                error_category: Json::Null,
+            })
+        }
+    }
+
+    fn resolved_tempdir() -> tempfile::TempDir {
+        let base = std::env::temp_dir();
+        #[cfg(not(windows))]
+        let base = base.canonicalize().unwrap();
+        tempfile::Builder::new().tempdir_in(base).unwrap()
+    }
+
+    fn synthetic_manifest_rows(count: usize) -> Json {
+        let rows: Vec<Json> = (1..=count)
+            .map(|n| {
+                let rid = format!("C2099A{n:05}");
+                obj(vec![
+                    ("id", Json::str(&rid)),
+                    ("name", Json::str(&format!("Test Act {n}"))),
+                    ("collection", Json::str("Act")),
+                    ("versionStart", Json::str("2026-08-01")),
+                    ("compilationNumber", Json::str("1")),
+                    ("retrieved", Json::str("2026-08-29")),
+                    (
+                        "sourceUrl",
+                        Json::str(&format!(
+                            "https://www.legislation.gov.au/{rid}/2026-08-01/2026-08-01/text/original/epub"
+                        )),
+                    ),
+                ])
+            })
+            .collect();
+        Json::Array(rows)
+    }
+
+    #[test]
+    fn cli_reports_aggregate_progress_every_hundred_titles_on_stderr_only() {
+        let dir = resolved_tempdir();
+        let root = dir.path();
+        let manifest_path = root.join("manifest.json");
+        std::fs::write(
+            &manifest_path,
+            json_bytes(&synthetic_manifest_rows(205)).unwrap(),
+        )
+        .unwrap();
+        let out_dir = root.join("capture");
+        let argv = vec![
+            manifest_path.to_str().unwrap().to_owned(),
+            "--out".to_owned(),
+            out_dir.to_str().unwrap().to_owned(),
+        ];
+        let mut run = Run::default();
+        let code = main_with(&argv, &mut run, &mut |_| Box::new(CountingSession)).unwrap();
+        assert_eq!(code, 0);
+        let stdout = std::str::from_utf8(&run.stdout).unwrap();
+        let stderr = std::str::from_utf8(&run.stderr).unwrap();
+        assert_eq!(stderr, "captured 100/205 titles\ncaptured 200/205 titles\n");
+        assert!(!stderr.contains("C2099A"));
+        assert_eq!(stdout.lines().count(), 3);
+        assert!(stdout.contains("baseline: "));
+        assert!(stdout.contains("capture: "));
+        assert!(stdout.contains("observation: "));
+
+        // Live stderr flush path clears the buffer cleanly.
+        let mut live_run = Run {
+            live: true,
+            ..Run::default()
+        };
+        live_run.eprint("");
+        live_run.eflush();
+        assert!(live_run.stderr.is_empty());
     }
 }

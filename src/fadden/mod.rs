@@ -315,6 +315,14 @@ impl Run {
         }
     }
 
+    /// `print(..., file=sys.stderr, flush=True)`: in the binary, what the
+    /// stage has written reaches stderr now rather than at exit.
+    pub fn eflush(&mut self) {
+        if self.live {
+            cli::write_stderr(&std::mem::take(&mut self.stderr));
+        }
+    }
+
     /// `print(text)` to stdout; a surrogate stdout cannot encode stops the run.
     pub fn print_points(&mut self, points: &[u32]) -> Result<(), Exc> {
         let bytes = crate::pyvalue::encode_print(points).map_err(Exc::UnicodeEncode)?;

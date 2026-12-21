@@ -73,11 +73,17 @@ jobs:
           # As `python -m fadden` sets it for the same stages.
           $env:FADDEN_MODULE_DIR = Join-Path $env:GITHUB_WORKSPACE 'fadden'
 
+          $captureTimer = [System.Diagnostics.Stopwatch]::StartNew()
           & $fadden capture_register fadden/manifest_md.json --out $captureDir
           if ($LASTEXITCODE -ne 0) { throw 'Federal Register capture failed.' }
+          $captureTimer.Stop()
+          Write-Host ('capture_register completed in {0}s' -f [int][Math]::Round($captureTimer.Elapsed.TotalSeconds))
 
+          $exportTimer = [System.Diagnostics.Stopwatch]::StartNew()
           $summary = @(& $fadden export_live_evidence_bundles $captureDir --out $candidateDir)
           if ($LASTEXITCODE -ne 0) { throw 'Live evidence export failed.' }
+          $exportTimer.Stop()
+          Write-Host ('export_live_evidence_bundles completed in {0}s' -f [int][Math]::Round($exportTimer.Elapsed.TotalSeconds))
           if ($summary.Count -ne 2) { throw 'Live evidence export returned an invalid summary.' }
 
           $values = @{}
