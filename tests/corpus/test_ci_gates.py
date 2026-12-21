@@ -90,6 +90,18 @@ class ReleasePolicyGateTests(unittest.TestCase):
             section,
         )
 
+    def test_python_tests_wait_only_for_linux_rust_whilst_windows_stays_required(self) -> None:
+        ci = workflow_text("ci.yml")
+        test_job = job_section(ci, "test")
+        rust_linux = job_section(ci, "rust")
+        rust_windows = job_section(ci, "rust-windows")
+        self.assertIn("    needs: rust\n", test_job)
+        self.assertIn("    name: rust (ubuntu-latest)\n", rust_linux)
+        self.assertIn("    runs-on: ubuntu-latest\n", rust_linux)
+        self.assertNotIn("windows-latest", rust_linux)
+        self.assertIn("    name: rust (windows-latest)\n", rust_windows)
+        self.assertIn("    runs-on: windows-latest\n", rust_windows)
+
 
 class ReleaseTargetsSelectionTests(unittest.TestCase):
     @classmethod
