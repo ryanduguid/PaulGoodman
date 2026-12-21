@@ -39,23 +39,23 @@ AI agents reach a finished build through the [`aus-accounting-mcp`](https://gith
 
 ### Give an agent the law from the published snapshot
 
-Release [`corpus-2026-11-23`](https://github.com/ryanduguid/PaulGoodman/releases/tag/corpus-2026-11-23) carries one 45.2 MB archive with a `SHA256SUMS` file: 9 principal tax Acts at their current compilation on 18 November 2026 (9,439 section rows, 1,664 rate rows), the compilations of those Acts in force on each 1 July from 2020 to 2026 that the Register publishes, and 535 paragraph rows from 8 ATO rulings and determinations captured on 23 November 2026. Download, verify and unpack it outside any checkout. On Linux (on macOS, use `shasum -a 256 -c SHA256SUMS` for the third line):
+Release [`corpus-2026-12-22`](https://github.com/ryanduguid/PaulGoodman/releases/tag/corpus-2026-12-22) carries one 46.1 MB archive with a `SHA256SUMS` file: 9 principal tax Acts at their current compilation on 22 December 2026 (9,439 section rows, 1,664 rate rows), the compilations of those Acts in force on each 1 July from 2020 to 2026 that the Register publishes, and 1,513 paragraph rows from 16 ATO rulings, determinations and practical compliance guidelines captured on 22 December 2026. Download, verify and unpack it outside any checkout. On Linux (on macOS, use `shasum -a 256 -c SHA256SUMS` for the third line):
 
 ```bash
-curl -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-11-23/au-tax-legislation-corpus-dist-2026-11-23.tar.gz
-curl -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-11-23/SHA256SUMS
+curl -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/au-tax-legislation-corpus-dist-2026-12-22.tar.gz
+curl -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar -xzf au-tax-legislation-corpus-dist-2026-11-23.tar.gz
+tar -xzf au-tax-legislation-corpus-dist-2026-12-22.tar.gz
 ```
 
 In PowerShell on Windows, with the `curl.exe` and `tar.exe` that Windows 10 and 11 include:
 
 ```powershell
-curl.exe -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-11-23/au-tax-legislation-corpus-dist-2026-11-23.tar.gz
-curl.exe -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-11-23/SHA256SUMS
+curl.exe -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/au-tax-legislation-corpus-dist-2026-12-22.tar.gz
+curl.exe -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/SHA256SUMS
 $expected = (Get-Content SHA256SUMS).Split(' ')[0]
-if ((Get-FileHash au-tax-legislation-corpus-dist-2026-11-23.tar.gz -Algorithm SHA256).Hash -ne $expected) { throw 'checksum mismatch' }
-tar.exe -xzf au-tax-legislation-corpus-dist-2026-11-23.tar.gz
+if ((Get-FileHash au-tax-legislation-corpus-dist-2026-12-22.tar.gz -Algorithm SHA256).Hash -ne $expected) { throw 'checksum mismatch' }
+tar.exe -xzf au-tax-legislation-corpus-dist-2026-12-22.tar.gz
 ```
 
 Then add the [`aus-accounting-mcp`](https://github.com/ryanduguid/australian-accounting/tree/main/apps/aus-accounting-mcp) server, which needs Python 3.14+ and [uv](https://docs.astral.sh/uv/), with `AUS_ACCOUNTING_CORPUS_ROOT` set to the unpacked `dist` folder and `AUS_ACCOUNTING_RULINGS_ROOT` to its `rulings` folder. Run one of these from the folder that holds `dist` (in PowerShell, write `"$PWD\dist"` and `"$PWD\dist\rulings"`):
@@ -152,7 +152,7 @@ not quotation matches. `--exact` matches only the words as typed. See
 
 `python -m fadden quick --out <empty folder>` builds and indexes 9 principal Acts on your machine and prints the `AUS_ACCOUNTING_CORPUS_ROOT` setting for the MCP server, which then answers `search_tax_legislation` from that folder. One run on 6 November 2026 took 116 seconds on a Windows desktop PC, 90 of them the Crawl-delay ([evidence](docs/build-evidence.md#one-command-preset-build)). It fetches each Act from the Register, builds beside that folder, moves the result in only once all 9 Acts are indexed and publishes nothing. The command needs network access; [BUILD.md](BUILD.md#one-command-preset-build) lists the Acts.
 
-To answer for a past date or income year from the text of the time, add `--in-force-on YYYY-MM-DD` (repeatable): the build also holds each Act's compilation in force on that date under `compilations/<date>/`. An Act whose Register history does not reach the date is listed and left out; on 14 November 2026 the Income Tax Assessment Act 1997's reached back to 1 July 2020. The search index holds only the current compilations, so only a reader of `compilations/` answers from the earlier ones; the `corpus-2026-11-23` snapshot holds those of each 1 July from 2020 to 2026 that the Register publishes ([BUILD.md](BUILD.md#earlier-compilations)). To see what changed in a provision between 2 dates, `fadden diff ROOT REGISTER_ID SECTION FROM_DATE TO_DATE` names the compilation in force on each date and prints a line diff of the section between them; when both dates fall in one compilation it says so and lists the windows the corpus holds, and it refuses a date no held compilation covers. `fadden diff_title ROOT REGISTER_ID FROM_DATE TO_DATE` does the same for a whole title: it lists the sections added, removed and changed between the 2 dates, each with its heading and no text, and `fadden diff` on a section then shows the text. It matches sections on container and label, so a section that moved or whose container was retitled appears as removed and added, and a closing note names it.
+To answer for a past date or income year from the text of the time, add `--in-force-on YYYY-MM-DD` (repeatable): the build also holds each Act's compilation in force on that date under `compilations/<date>/`. An Act whose Register history does not reach the date is listed and left out; on 14 November 2026 the Income Tax Assessment Act 1997's reached back to 1 July 2020. The search index holds only the current compilations, so only a reader of `compilations/` answers from the earlier ones; the `corpus-2026-12-22` snapshot holds those of each 1 July from 2020 to 2026 that the Register publishes ([BUILD.md](BUILD.md#earlier-compilations)). To see what changed in a provision between 2 dates, `fadden diff ROOT REGISTER_ID SECTION FROM_DATE TO_DATE` names the compilation in force on each date and prints a line diff of the section between them; when both dates fall in one compilation it says so and lists the windows the corpus holds, and it refuses a date no held compilation covers. `fadden diff_title ROOT REGISTER_ID FROM_DATE TO_DATE` does the same for a whole title: it lists the sections added, removed and changed between the 2 dates, each with its heading and no text, and `fadden diff` on a section then shows the text. It matches sections on container and label, so a section that moved or whose container was retitled appears as removed and added, and a closing note names it.
 
 ### Querying as at a date
 
@@ -184,7 +184,7 @@ Titles against 2099-06-30: 0 captured, 1 before_compilation, 0 superseded, 0 aft
 
 The corpus builder (`python -m fadden`) produces retrieval material from Commonwealth legislation. Its `rulings` stage derives paragraph JSONL from named ATO rulings and related documents under the ATO's reuse notice ([docs/rulings.md](docs/rulings.md)), using an RSS target list (`rulings_targets`), the reviewed candidate list in `fadden/rulings_targets.json` (`fadden/rulings_manifest.json`) or a hand-written list. The change-review queue (`tax-radar-au`) consumes a reviewed observation contract and raises items for a person to assess. Documented network access is 7 builder stages that reach the Federal Register, `quick`, which runs some of them, `rulings` and `rulings_targets`, which reach the ATO Legal Database, and `state`, which fetches named Queensland and Tasmanian revenue legislation; the review queue itself makes no network request.
 
-**Package lifecycle:** source-only. The builder is not published to PyPI; code releases carry source archives and, after `v0.9.0`, [executables](#install-a-release-binary), not a builder wheel. Corpus snapshots are separate `corpus-` releases, such as [`corpus-2026-11-23`](#give-an-agent-the-law-from-the-published-snapshot). The queue has its own package identity; this source install does not download legislation.
+**Package lifecycle:** source-only. The builder is not published to PyPI; code releases carry source archives and, after `v0.9.0`, [executables](#install-a-release-binary), not a builder wheel. Corpus snapshots are separate `corpus-` releases, such as [`corpus-2026-12-22`](#give-an-agent-the-law-from-the-published-snapshot). The queue has its own package identity; this source install does not download legislation.
 
 ## Guides and reference
 
