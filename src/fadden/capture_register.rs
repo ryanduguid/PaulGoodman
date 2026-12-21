@@ -2507,18 +2507,18 @@ mod tests {
         }
     }
 
-    #[test]
-    fn cli_reports_aggregate_progress_every_hundred_titles_on_stderr_only() {
+    fn resolved_tempdir() -> tempfile::TempDir {
         let base = std::env::temp_dir();
         let base = if cfg!(windows) {
             base
         } else {
             base.canonicalize().unwrap()
         };
-        let dir = tempfile::Builder::new().tempdir_in(base).unwrap();
-        let root = dir.path();
-        let manifest_path = root.join("manifest.json");
-        let rows: Vec<Json> = (1..=205)
+        tempfile::Builder::new().tempdir_in(base).unwrap()
+    }
+
+    fn synthetic_manifest_rows(count: usize) -> Json {
+        let rows: Vec<Json> = (1..=count)
             .map(|n| {
                 let rid = format!("C2099A{n:05}");
                 obj(vec![
@@ -2537,7 +2537,19 @@ mod tests {
                 ])
             })
             .collect();
-        std::fs::write(&manifest_path, json_bytes(&Json::Array(rows)).unwrap()).unwrap();
+        Json::Array(rows)
+    }
+
+    #[test]
+    fn cli_reports_aggregate_progress_every_hundred_titles_on_stderr_only() {
+        let dir = resolved_tempdir();
+        let root = dir.path();
+        let manifest_path = root.join("manifest.json");
+        std::fs::write(
+            &manifest_path,
+            json_bytes(&synthetic_manifest_rows(205)).unwrap(),
+        )
+        .unwrap();
         let out_dir = root.join("capture");
         let argv = vec![
             manifest_path.to_str().unwrap().to_owned(),
