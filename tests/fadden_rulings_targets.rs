@@ -3,10 +3,16 @@
 
 //! `fadden rulings_targets`: a saved, fabricated feed in the shape of the ATO's
 //! 'All Rulings and Determinations' feed, and no network traffic.
+use std::collections::BTreeSet;
+use std::fs;
 use std::path::Path;
 
+use regex::Regex;
+use serde_json::Value;
 use tax_radar_au::fadden::http::{Failure, Http, Request, Response};
-use tax_radar_au::fadden::rulings::{self, MAX_TARGETS, TargetsError};
+use tax_radar_au::fadden::rulings::{
+    self, BASE_URL, COPYRIGHT_NOTICE_URL, MAX_TARGETS, TargetsError,
+};
 use tax_radar_au::fadden::rulings_targets::{self, Entry};
 use tax_radar_au::fadden::{Exc, Run};
 
@@ -340,4 +346,97 @@ fn a_feed_that_fails_redirects_or_is_not_xml_writes_nothing() {
         );
         assert!(!dir.path().join("TARGETS.json").exists());
     }
+}
+
+fn assert_manifest_entry<'a>(entry: &'a Value, draft_re: &Regex, iso_re: &Regex) -> &'a str {
+    let docid = entry["docid"].as_str().expect("entry docid string");
+    let id_part = docid.split('/').nth(1).unwrap_or_default();
+    assert!(!draft_re.is_match(id_part), "draft target refused: {docid}");
+    let family = entry["family"].as_str().expect("entry family string");
+    assert_eq!(rulings::family_of(docid), Some(family), "{docid}");
+    assert_eq!(
+        entry["source_url"]
+            .as_str()
+            .expect("entry source_url string"),
+        format!("{BASE_URL}{docid}"),
+        "{docid}"
+    );
+    assert_eq!(
+        entry["licence_basis_verified"], "document-notice",
+        "{docid}"
+    );
+    assert_eq!(
+        entry["withdrawal_status_verified"], "no_notice_of_withdrawal",
+        "{docid}"
+    );
+    let issued = entry["issued"].as_str().expect("entry issued string");
+    assert!(iso_re.is_match(issued), "issued must be ISO date: {docid}");
+    let title = entry["title"].as_str().expect("entry title string");
+    assert!(
+        rulings::title_fault(title).is_none(),
+        "title fault for {docid}: {:?}",
+        rulings::title_fault(title)
+    );
+    for field in [
+        "citation",
+        "title",
+        "effective_date_paragraph",
+        "effective_date",
+    ] {
+        let value = entry[field].as_str().expect("entry metadata string");
+        assert!(!value.trim().is_empty(), "{field} empty for {docid}");
+    }
+    family
+}
+
+#[test]
+fn reviewed_rulings_manifest_and_target_list_are_valid_and_aligned() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let targets_path = root.join("fadden/rulings_targets.json");
+    let targets = rulings::load_targets(targets_path.to_str().expect("utf-8 targets path"))
+        .unwrap_or_else(|_| panic!("load_targets refused {}", targets_path.display()));
+    assert!(!targets.is_empty());
+    assert!(targets.len() <= MAX_TARGETS);
+
+    let manifest_raw = fs::read_to_string(root.join("fadden/rulings_manifest.json"))
+        .expect("read fadden/rulings_manifest.json");
+    assert!(
+        rulings::pii_findings(&[manifest_raw.as_str()]).is_empty(),
+        "manifest must contain no personal data patterns"
+    );
+    let manifest: Value = serde_json::from_str(&manifest_raw).expect("parse manifest json");
+    assert_eq!(manifest["schema_version"], 1);
+    assert_eq!(manifest["reuse_notice_url"], COPYRIGHT_NOTICE_URL);
+    let iso_re = Regex::new(r"^\d{4}-\d{2}-\d{2}$").expect("compile iso regex");
+    let verified_on = manifest["verified_on"]
+        .as_str()
+        .expect("verified_on string");
+    assert!(
+        iso_re.is_match(verified_on),
+        "verified_on must be ISO YYYY-MM-DD: {verified_on}"
+    );
+    let items = manifest["targets"].as_array().expect("targets array");
+    let manifest_docids: Vec<String> = items
+        .iter()
+        .map(|entry| entry["docid"].as_str().expect("docid string").to_owned())
+        .collect();
+    assert_eq!(
+        manifest_docids, targets,
+        "fadden/rulings_targets.json must match fadden/rulings_manifest.json in order"
+    );
+
+    let draft_re = Regex::new(r"(?i)^[A-Z]+\d{4}D\d+$").expect("compile draft regex");
+    let families: BTreeSet<&str> = items
+        .iter()
+        .map(|entry| assert_manifest_entry(entry, &draft_re, &iso_re))
+        .collect();
+    assert_eq!(
+        families,
+        BTreeSet::from([
+            "Taxation Ruling",
+            "Taxation Determination",
+            "GST ruling or determination",
+            "Practical Compliance Guideline",
+        ])
+    );
 }

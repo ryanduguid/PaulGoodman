@@ -113,6 +113,29 @@ the feed itself is ATO material under the notice above. On 17 November 2026 at
 06:25 AEDT the feed (HTTP 200, `application/rss+xml`) held 8 items, from which the
 stage listed 7 targets and refused the `TDP` item. Review the list before a run.
 
+## Reviewed candidate target manifest
+
+`fadden/rulings_targets.json` holds a small reviewed target list of 16 final ATO
+documents (4 Taxation Rulings, 4 Taxation Determinations, 4 GST rulings and 4
+Practical Compliance Guidelines) ready to pass straight to
+`python -m fadden rulings fadden/rulings_targets.json --out <corpus>/rulings/<run>`
+for the next corpus snapshot. Its companion metadata file,
+`fadden/rulings_manifest.json`, records each target's citation, family, issue date,
+verified `Date of effect` paragraph, `licence_basis_verified` (`document-notice`)
+and `withdrawal_status_verified` (`no_notice_of_withdrawal`), checked against the
+live ATO Legal Database on `verified_on` (21 December 2026). As with `UNKNOWN` in
+`rulings.jsonl`, `no_notice_of_withdrawal` records only that no Notice of Withdrawal
+heading appeared on the captured page and does not establish live currency;
+`TD 2025/4` applies to the 2025-26 income year only.
+
+Pre-2015 GST rulings sampled during review carried only the legacy `dc.Rights` meta
+link (`site-notice-via-dc-rights`) without the printed reuse notice on the page, so
+`dist` would exclude them; the manifest therefore selects GST rulings that print
+the ATO reuse notice directly. Re-verify currency, effective dates and redistribution
+terms on the live ATO Legal Database before building or publishing a snapshot, and
+review the [third-party copyright limits](#publishing-a-run) below before releasing
+any run.
+
 ## Output
 
 | File | Contents |
