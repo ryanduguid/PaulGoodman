@@ -1,3 +1,11 @@
+# v0.16.0
+
+This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
+
+- ATO rulings candidate manifest: `fadden` adds a reviewed TR, TD, GSTR and PCG candidate target manifest (#445).
+- Consumer verification: updates the documented `aus-accounting-mcp` pin to `0.15.1` (#438) and `0.16.0` (#439) with corpus verification against `corpus-2026-11-23`.
+- Release preflight, CI and documentation: adds the pre-tag release manifest check (#444), starts Python tests once Linux Rust finishes without blocking on Windows (#446), updates the SonarCloud coverage workflow pin (#437, #442), corrects the Tax Radar test and licence badges (#443) and adds the Rustyard listing badge to `README.md` (#441).
+
 # v0.15.0
 
 This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
