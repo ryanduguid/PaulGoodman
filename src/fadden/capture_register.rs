@@ -2509,11 +2509,8 @@ mod tests {
 
     fn resolved_tempdir() -> tempfile::TempDir {
         let base = std::env::temp_dir();
-        let base = if cfg!(windows) {
-            base
-        } else {
-            base.canonicalize().unwrap()
-        };
+        #[cfg(not(windows))]
+        let base = base.canonicalize().unwrap();
         tempfile::Builder::new().tempdir_in(base).unwrap()
     }
 
