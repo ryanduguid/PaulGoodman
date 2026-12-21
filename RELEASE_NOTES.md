@@ -1,3 +1,11 @@
+# v0.16.1
+
+This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
+
+- Privacy gate false positives: scopes hyphen-digit lookarounds to the six-digit `13` short-code phone branch so CAS chemical registry numbers (such as `1310-73-2`) and hyphenated codes do not alert whilst landline ranges stay detected, and excludes bare nine-digit runs immediately preceded by an `ACN` or `A.C.N.` label from the bare TFN detector without allocating (#451).
+- Capture progress and timing: emits stderr progress every 100 titles during `capture` and reports export duration separately (#450).
+- Coverage and documentation: enforces a 98% Rust line-coverage floor in CI (#449) and points `README.md`, `llms.txt` and the comparison guide to the `corpus-2026-12-22` snapshot (#448).
+
 # v0.16.0
 
 This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
