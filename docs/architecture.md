@@ -41,3 +41,18 @@ real defect. The short version:
   untrimmed input but allows control characters, and the publication version
   rejects both. Lifting any of them silently rewrites one caller's contract.
   Diff a pair before assuming the repetition is accidental.
+
+## Planned: 1 index per snapshot
+
+This is a direction, not a feature of any release, and it has no date.
+
+Today the `fadden search` index holds only each title's current compilation. An
+MCP server that answers for a past date reads the `compilations/<date>/` folders
+instead ([scope](scope.md#earlier-compilations)). The same section text is
+repeated in every compilation that did not change it.
+
+The plan is 1 index per snapshot that stores each distinct section text once,
+with the range of dates for which the snapshot holds it. Both `fadden` and the
+MCP server would read that index, and a date outside every held range would still
+be refused. The `compilations/` folders stay in the snapshot until both read the
+index, because their layout is a published contract.
