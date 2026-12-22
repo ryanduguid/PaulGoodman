@@ -33,6 +33,8 @@
 
 PaulGoodman holds code, not the corpus: it builds retrieval material from in-force Commonwealth tax legislation on the [Federal Register of Legislation](https://www.legislation.gov.au/), with source and provenance records, for Australian tax researchers and tool builders. `tax-radar-au`, its queue, raises apparent Register changes for a person to assess.
 
+Names: the repository is `PaulGoodman`, `fadden` is the corpus builder and search command, `tax-radar-au` is the review queue command, and the Homebrew formula `tax-radar-au` installs both commands (`brew install ryanduguid/tap/tax-radar-au`).
+
 AI agents reach a finished build through the [`aus-accounting-mcp`](https://github.com/ryanduguid/australian-accounting/tree/main/apps/aus-accounting-mcp) server, with `AUS_ACCOUNTING_CORPUS_ROOT` set to that build. The quickest is the [published snapshot](#give-an-agent-the-law-from-the-published-snapshot), which needs no build.
 
 ## Install and try it
@@ -45,6 +47,7 @@ Release [`corpus-2026-12-22`](https://github.com/ryanduguid/PaulGoodman/releases
 curl -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/au-tax-legislation-corpus-dist-2026-12-22.tar.gz
 curl -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/SHA256SUMS
 sha256sum -c SHA256SUMS
+gh release verify-asset corpus-2026-12-22 au-tax-legislation-corpus-dist-2026-12-22.tar.gz -R ryanduguid/PaulGoodman
 tar -xzf au-tax-legislation-corpus-dist-2026-12-22.tar.gz
 ```
 
@@ -55,8 +58,12 @@ curl.exe -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-
 curl.exe -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/SHA256SUMS
 $expected = (Get-Content SHA256SUMS).Split(' ')[0]
 if ((Get-FileHash au-tax-legislation-corpus-dist-2026-12-22.tar.gz -Algorithm SHA256).Hash -ne $expected) { throw 'checksum mismatch' }
+gh release verify-asset corpus-2026-12-22 au-tax-legislation-corpus-dist-2026-12-22.tar.gz -R ryanduguid/PaulGoodman
+if ($LASTEXITCODE -ne 0) { throw 'not the release asset' }
 tar.exe -xzf au-tax-legislation-corpus-dist-2026-12-22.tar.gz
 ```
+
+Do not unpack the archive if a check fails. `gh release verify-asset` needs a signed-in [GitHub CLI](https://cli.github.com/). It proves that the file belongs to this release, not how the archive was built.
 
 Then add the [`aus-accounting-mcp`](https://github.com/ryanduguid/australian-accounting/tree/main/apps/aus-accounting-mcp) server, which needs Python 3.14+ and [uv](https://docs.astral.sh/uv/), with `AUS_ACCOUNTING_CORPUS_ROOT` set to the unpacked `dist` folder and `AUS_ACCOUNTING_RULINGS_ROOT` to its `rulings` folder. Run one of these from the folder that holds `dist` (in PowerShell, write `"$PWD\dist"` and `"$PWD\dist\rulings"`):
 
@@ -82,11 +89,13 @@ For Claude Desktop and other hosts that read a JSON file, add this entry with th
 }
 ```
 
-To check the folders before asking anything, run the server's `doctor` with the same settings: `AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" uvx --from 'aus-accounting-mcp==0.16.0' aus-accounting-mcp doctor` (in PowerShell, set `$env:AUS_ACCOUNTING_CORPUS_ROOT` and `$env:AUS_ACCOUNTING_RULINGS_ROOT` first). It reports `9439 section rows in 9 title indexes, 1664 rate rows` and `535 paragraph rows from 8 documents in 1 runs, 0 documents withheld`. `search_tax_legislation`, `read_tax_legislation_section`, `define_tax_term`, `search_tax_rates`, `search_ato_rulings` and `read_ato_ruling` then answer from those folders ([evidence](docs/build-evidence.md#published-snapshot-as-an-mcp-corpus)).
+To check the folders before asking anything, run the server's `doctor` with the same settings: `AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" uvx --from 'aus-accounting-mcp==0.16.0' aus-accounting-mcp doctor` (in PowerShell, set `$env:AUS_ACCOUNTING_CORPUS_ROOT` and `$env:AUS_ACCOUNTING_RULINGS_ROOT` first). It reports `9439 section rows in 9 title indexes, 1664 rate rows` and `1513 paragraph rows from 16 documents in 1 runs, 0 documents withheld`. `search_tax_legislation`, `read_tax_legislation_section`, `define_tax_term`, `search_tax_rates`, `search_ato_rulings` and `read_ato_ruling` then answer from those folders ([evidence](docs/build-evidence.md#published-snapshot-as-an-mcp-corpus)).
 
 Without the server, an agent that can run commands uses this repository's own `fadden` binary ([Install a release binary](#install-a-release-binary) or [Build from source](#build-from-source)): `fadden search build dist --out law.sqlite` indexes the snapshot's Acts once, then `fadden search query`, `define`, `refs` and `cite-check` answer from `law.sqlite`, each with `--json`. `cite-check` is the check for another assistant's answer: it reports whether each cited section is held and whether each quotation is in it.
 
-The snapshot is a finding aid derived from the Register's EPUB reading view and the ATO's Legal Database, not authorised text or tax advice. It holds no instruments or cases, only the rulings listed in the release notes, and a later amendment can outdate it; [`quick`](#search-real-law-from-an-empty-folder) builds the current compilations instead. Its legislation is licensed CC BY 4.0 by the Federal Register of Legislation, and its rulings rows are reproduced under the ATO's copyright notice, with the attribution and notices in the release notes and the archive.
+**Known limit in 0.16.1 (23 December 2026):** `cite-check` reads 'section 8-1 of the ITAA 1997' but not 's 8-1 of the ITAA 1997', and it exits 0 when it read no citation. Compare the citation count it reports with your draft, and check the citations it did not read yourself.
+
+The snapshot is a finding aid derived from the Register's EPUB reading view and the ATO's Legal Database, not authorised text or tax advice. It holds no instruments or cases, only the rulings listed in the release notes, and a later amendment can outdate it. For past dates it holds the compilations in force on each 1 July, not every compilation: from 1 July 2020 to 22 December 2026 it covers about 23% of days for the Income Tax Assessment Act 1997 and 17% for the Taxation Administration Act 1953, and no 30 June from 2021 to 2026 for either. For a balance-date question on those Acts, read the compilation in force on that date on the Register. [`quick`](#search-real-law-from-an-empty-folder) builds the current compilations instead. Its legislation is licensed CC BY 4.0 by the Federal Register of Legislation, and its rulings rows are reproduced under the ATO's copyright notice, with the attribution and notices in the release notes and the archive.
 
 ### Install a release binary
 
