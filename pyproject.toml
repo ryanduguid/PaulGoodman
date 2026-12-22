@@ -55,7 +55,11 @@ src = ["fadden", "tools", "tests"]
 # syntax errors (E9) and the full pyflakes set (F).
 # Keep Decimal("10.00") money literals; E501 stays off, so long emitted-format
 # string literals in the corpus stages are untouched.
-select = ["E4", "E7", "E9", "F", "I"]
+select = ["E4", "E7", "E9", "F", "I", "RUF006", "S110", "S112", "C901"]
+
+[tool.ruff.lint.mccabe]
+# Lower the ceiling as the most complex existing functions are simplified.
+max-complexity = 55
 
 [tool.coverage.run]
 # C tracing records exception-unwinding paths that sysmon misses in the failure tests.
