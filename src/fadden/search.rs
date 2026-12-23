@@ -115,7 +115,7 @@ const NOT_A_TERM: &str =
 const MAX_TERM_WORDS: usize = 30;
 
 const SECTION_RE: &str = r"\d+[A-Z]{0,4}(?:[-‐‑]\d+[A-Z]{0,4})?";
-const YEAR: &str = r"(?:18|19|20)\d{2}\b";
+pub(super) const YEAR: &str = r"(?:18|19|20)\d{2}\b";
 pub(super) const LABEL: &str = r"\d+[A-Z]{0,4}(?:[-‐‑](?:\d+[A-Z]{0,4}|[A-Z]{1,3}\b))?(?![\w‐‑-]|\.\d)(?:\([0-9A-Za-z]{1,6}\))*";
 pub(super) const LIST_SEPARATOR: &str = r"(?:,\s+(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)";
 const SUBDIVISION: &str = r"\d+[A-Z]{0,4}[-‐‑][A-Z]{1,3}\b";
@@ -124,7 +124,7 @@ const MARKDOWN_HEADING: &str = r"^#{1,6} (.+)$";
 /// Cited names that stand for a title's exact name, each checked against the
 /// Register on 4 November 2026. A cited name resolves only as a title's name or
 /// through this list, so any other abbreviation stays unresolved.
-pub(super) const ABBREVIATIONS: [(&str, &str); 5] = [
+const ABBREVIATIONS: [(&str, &str); 5] = [
     ("ITAA 1997", "Income Tax Assessment Act 1997"),
     ("ITAA 1936", "Income Tax Assessment Act 1936"),
     ("TAA 1953", "Taxation Administration Act 1953"),
@@ -135,7 +135,7 @@ pub(super) const ABBREVIATIONS: [(&str, &str); 5] = [
     ("FBTAA 1986", "Fringe Benefits Tax Assessment Act 1986"),
 ];
 
-pub(super) fn cited() -> String {
+fn cited() -> String {
     format!(
         r"(?:the\s+)?\*?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|(?=[A-Z])[^.;:,\n]{{0,150}}?\b(?:Act|Regulations?|Rules)\b(?:\s+{YEAR})?)"
     )
@@ -221,7 +221,8 @@ fn cited_title(
     }
 }
 
-const KEYWORD: &str = r"(?i:(?:sub)?(?:section|paragraph|subparagraph)|subdivision|division)";
+pub(super) const KEYWORD: &str =
+    r"(?i:(?:sub)?(?:section|paragraph|subparagraph)|subdivision|division)";
 /// A subsection or paragraph named after its section, as `(4)` in `6(1) and (4)`.
 const PART: &str = r"\([0-9A-Za-z]{1,6}\)(?:\([0-9A-Za-z]{1,6}\))*";
 
@@ -259,7 +260,7 @@ pub(super) fn list_rest_pattern() -> String {
 /// of the X Act applies`, `section 7 of the X Act` starts a clause of its own. A plural
 /// verb (`do not apply`) keeps the list whole. A modal verb, or a singular verb after
 /// `or`, does not show which, so the earlier items keep their own title then too.
-const CLAUSE_VERB: &str = r"\s+(?:(?:also|not|only|still)\s+)?(?:applies|does|is|has|was|provides|requires|prevails|operates|ceases|continues|extends|includes|excludes|affects|may|must|will|would|can|cannot|could|should|shall)\b";
+pub(super) const CLAUSE_VERB: &str = r"\s+(?:(?:also|not|only|still)\s+)?(?:applies|does|is|has|was|provides|requires|prevails|operates|ceases|continues|extends|includes|excludes|affects|may|must|will|would|can|cannot|could|should|shall)\b";
 
 fn level_pattern() -> String {
     format!(
@@ -386,12 +387,12 @@ pub fn definitions(text: &str) -> Vec<(String, String)> {
 }
 
 /// Whether a cited label's section number holds a hyphen, as `8-1(2)` does.
-fn hyphenated_label(label: &str) -> bool {
+pub(super) fn hyphenated_label(label: &str) -> bool {
     section_key(label.split('(').next().unwrap_or("")).contains('-')
 }
 
 /// The cited name in the first of `groups` that holds one, single-spaced.
-fn cited_in(found: &pyre::Caps<'_>, groups: [usize; 2]) -> Option<String> {
+pub(super) fn cited_in(found: &pyre::Caps<'_>, groups: [usize; 2]) -> Option<String> {
     groups
         .into_iter()
         .find_map(|g| found.get(g).map(|m| m.as_str()).filter(|s| !s.is_empty()))
@@ -2498,7 +2499,7 @@ const SHORT_KEYWORDS: [(&str, &str); 9] = [
     ("subdiv", "subdivision"),
 ];
 
-pub(super) const REFS_KW_BODY: &str = r"(?:(?P<long>(?:sub)?(?:section|paragraph|subparagraph|division)s?)\s+|(?P<short>ss|s|sec|subs|subsec|para|subpara|div|subdiv)(?:\.\s*|\s+))(?=\d)";
+const REFS_KW_BODY: &str = r"(?:(?P<long>(?:sub)?(?:section|paragraph|subparagraph|division)s?)\s+|(?P<short>ss|s|sec|subs|subsec|para|subpara|div|subdiv)(?:\.\s*|\s+))(?=\d)";
 
 fn full_keyword(keyword: &str) -> Option<&'static str> {
     let lower = keyword.to_ascii_lowercase();
@@ -3254,15 +3255,16 @@ fn sentence_quotations(
     Ok(Json::Array(reports.collect::<Result<_, _>>()?))
 }
 
-fn unread_report(unread: &cite_scan::UnreadItem, breaks: &Breaks, digest: &Json) -> Json {
+/// The report object for citation-like text that was not read, in a citation's fields.
+fn unread_report(line: usize, text: &str, reason: &str, digest: &Json) -> Json {
     let mut fields = vec![
-        ("line".into(), Json::Int(breaks.line(unread.end).into())),
-        ("citation".into(), Json::str(&unread.text)),
+        ("line".into(), Json::Int(line.into())),
+        ("citation".into(), Json::str(text)),
         ("kind".into(), Json::str("unread")),
         ("key".into(), Json::str("")),
         ("cited_act".into(), Json::Null),
         ("outcome".into(), Json::str("unread")),
-        ("reason".into(), Json::str(unread.reason)),
+        ("reason".into(), Json::str(reason)),
         ("register_id".into(), Json::Null),
         ("rows".into(), Json::Array(Vec::new())),
         ("text".into(), Json::Null),
@@ -3279,18 +3281,20 @@ fn unread_report(unread: &cite_scan::UnreadItem, breaks: &Breaks, digest: &Json)
 /// The report object for one citation: the outcome, then the rows and build behind it.
 fn citation_report(
     ctx: &CiteContext<'_>,
-    scanned: cite_scan::ScannedCitation,
+    item: FoundCitation,
+    in_range: bool,
+    act_trailing: bool,
 ) -> Result<Json, Exc> {
-    let (kind, key, act, citation, end) = scanned.item;
+    let (kind, key, act, citation, end) = item;
     let breaks = &ctx.quotes.breaks;
-    let (target, reason) = citation_target(ctx, end, act.as_deref(), scanned.act_trailing);
+    let (target, reason) = citation_target(ctx, end, act.as_deref(), act_trailing);
     let (rows, held) = match &target {
         Some(rid) => cited_rows(ctx.connection, rid, &kind, &key)?,
         None => (Vec::new(), None),
     };
     let from_title = |name: &str| held.as_ref().map_or(Json::Null, |t| field(t, name).clone());
     let outcome = citation_outcome(
-        scanned.in_range,
+        in_range,
         reason.is_some(),
         rows.len(),
         from_title("version_is_current").truthy(),
@@ -3346,16 +3350,23 @@ pub fn cite_check(
     let commonwealth_titles = index_source(connection)?.is_none();
     let names = title_names(connection)?;
     let digest = sources_digest(connection)?;
-    let scanned = cite_scan::scan(draft);
+    let scanned = cite_scan::scan(draft, |text| {
+        let abbreviations = ABBREVIATIONS.iter().map(|(short, _)| *short);
+        let known = names.keys().map(String::as_str).chain(abbreviations);
+        known
+            .filter(|name| {
+                text.strip_suffix(name)
+                    .is_some_and(|lead| !lead.ends_with(char::is_alphanumeric))
+            })
+            .max_by_key(|name| name.len())
+            .map(str::to_string)
+    });
     let all = quotes::quotations(draft);
     let breaks = Breaks::new(draft);
-    let spans = scanned.iter().filter(|_| !all.is_empty()).filter_map(|e| {
-        if let cite_scan::ScanItem::Citation(c) = e {
-            Some((c.end, breaks.sentence_around(c.end)))
-        } else {
-            None
-        }
-    });
+    let spans = scanned
+        .iter()
+        .filter(|c| !all.is_empty() && matches!(c.found, cite_scan::Found::Citation { .. }))
+        .map(|c| (c.end, breaks.sentence_around(c.end)));
     let draft_quotes = DraftQuotes {
         citations: spans.collect(),
         all,
@@ -3372,9 +3383,16 @@ pub fn cite_check(
     };
     scanned
         .into_iter()
-        .map(|entry| match entry {
-            cite_scan::ScanItem::Citation(c) => citation_report(&ctx, c),
-            cite_scan::ScanItem::Unread(u) => Ok(unread_report(&u, &draft_quotes.breaks, &digest)),
+        .map(|entry| match entry.found {
+            cite_scan::Found::Citation {
+                in_range,
+                act_trailing,
+                item,
+            } => citation_report(&ctx, item, in_range, act_trailing),
+            cite_scan::Found::Unread { text, reason } => {
+                let line = draft_quotes.breaks.line(entry.end);
+                Ok(unread_report(line, &text, reason, &digest))
+            }
         })
         .collect()
 }

@@ -708,13 +708,12 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   for byte what an earlier build wrote and `refs --json` has no `cited_by_rulings`
   field. So the schema version stays the same: a reader finds the ruling tables in the
   index or does without them.
-- `cite-check` reads a UTF-8 draft for long-form citations, short-form and
-  Act-first statutory citations (`s`, `ss`, `s.`, `sec`, `sec.`, `subs`,
-  `subsec`, `para`, `subpara`, `div`, `subdiv`, resolved through the same
-  normaliser as `refs`) and reports every citation with its line, one outcome
-  and the rows it reached. Citation-like text it cannot check against section
-  rows (such as regulations, ATO rulings and determinations, or unrecognised
-  Act abbreviations) is reported with outcome `unread`. `--json`
+- `cite-check` reads a UTF-8 draft for citations with the patterns `refs` uses, in
+  the long form (`section 8-1 of the ITAA 1997`), the short form (`s`, `ss`, `sec`,
+  `subs`, `subsec`, `para`, `subpara`, `div` and `subdiv`, with or without a full stop
+  or plural `s`, and `s8-1` with no space) and the form that names the Act first
+  (`ITAA 1997 s 8-1`). It reports every citation with its line, one outcome and the
+  rows it reached. `--json`
   prints one object per citation with the title's compilation, its
   `sections.jsonl` digest and the digest of `sources.json`, which pin the result
   to this build, and `retrieved`, the day the build obtained the title's EPUB.
@@ -735,9 +734,8 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   - `3`: no citation was read and no unread citation-like text was found.
   - `4`: one or more items were reported as `unread`, with no exit `1` failure.
 
-  `--as-at DATE` adds each cited title's status on that date
-  and leaves outcomes alone, so a
-  citation of a title marked `superseded` stays `superseded` even on a date inside
+  `--as-at DATE` adds each cited title's status on that date and leaves outcomes
+  alone, so a citation of a title marked `superseded` stays `superseded` even on a date inside
   that compilation.
 
   | Outcome | Meaning |
@@ -746,10 +744,10 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   | `assumed` | No Act is named, and the title `--title` gives holds the provision. It never means the author meant that title |
   | `container_level` | A Division or Subdivision of a named current title, which is not a pinpoint |
   | `ambiguous` | No title is named and `--title` was not given, 2 titles share the cited name, several rows share the number, or `--title` was given and the citation's sentence may name another source |
-  | `multi_section` | A range such as `sections 8-1 to 8-10`, of which only the first item is read |
+  | `multi_section` | A range such as `sections 8-1 to 8-10` or `ss 8-1–8-10`, of which only the first item is read |
   | `not_held` | The name is not a title or listed abbreviation in the index, or the title has no such row. For a section of a held title, `nearest` lists the sections it holds either side of the number |
   | `superseded` | The rows exist, but `sources.json` marks the title's captured compilation as not current |
-  | `unread` | Citation-like text (such as a regulation, ATO ruling or determination, or an unrecognised Act abbreviation) that `cite-check` could not check against section rows |
+  | `unread` | Text that looks like a citation and was not checked against section rows: a regulation, an ATO ruling or guidance document, a provision of an Act given by initials the index does not list (`s 109 ITAA36`), a number in a form it does not read (`s 4.2 of the ITAA 1997`), or a list of which it read only part because its numbers are written differently (`ss 8AAB and 284-75`). `reason` says which |
 
   `nearest` is `null` for every other citation. It orders labels by each part's number,
   then its letters, so `8-5` comes before `8-10`, and it shows only what the title
@@ -757,8 +755,8 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 
   `resolved` means the draft names the title and the build holds a provision with that number. It does not
   show that the provision says what the draft claims or applied at any date.
-  Short-form citations followed by a non-statutory noun phrase (such as `s 8 of the lease`)
-  and non-citation prose (such as ship names, plurals and dates) are ignored.
+  A short form that names something other than a statute, such as `s 8 of the lease`,
+  is not a citation and is not listed. Nor are Parts, Chapters, Schedules and cases.
 
   A quotation is text in quotation marks (straight or curly, double or single) in
   a citation's sentence. Each citation lists its own under `quotations`, and each

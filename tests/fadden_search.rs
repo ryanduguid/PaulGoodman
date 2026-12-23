@@ -2449,7 +2449,6 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
         "See section 2-1, viz. Sample Levy Ordinance 2000.",
         "See section 2-1, etc. Sample Levy Ordinance 2000.",
         "See section 2-1 at reg. Sample Levy Ordinance 2000.",
-        "ITAA 1936 section 2-1.",
         "Corporations Act 2001 section 2-1.",
         "See section 5 of the Other Sample Act 2099 and section 2-1.",
         "See section 2-1 of the ITAA 1997 and section 3-1.",
@@ -2479,6 +2478,7 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
         "See section 2-1 of the *Income Tax Assessment Act 1997* Regulations.",
         "See section 2-1 of the Income Tax Assessment Act 1997 bill.",
         "See section 2-1 of the Sample Levy Act 2099 ruling.",
+        "ITAA 1936 section 2-1.",
     ];
     let named = [
         "See section 2-1 of the Sample Levy Act 2099.",
@@ -5041,7 +5041,11 @@ fn cite_check_reads_short_forms_act_first_unread_and_exit_codes() {
         &[],
     );
     assert_eq!(code, 1);
-    let (code, _, _) = run("mix_4.md", "See s 8-1 of the ITAA 1997 and TR 9999/1.", &[]);
+    let (code, _, _) = run(
+        "mix_4.md",
+        "See s 8-1 of the ITAA 1997. TR 9999/1 agrees.",
+        &[],
+    );
     assert_eq!(code, 4);
 
     // Non-matching prose (lease, ship name, plurals, dates, U.S.) exits 3.
@@ -5062,4 +5066,211 @@ fn cite_check_reads_short_forms_act_first_unread_and_exit_codes() {
     let item: Value = serde_json::from_str(out.trim()).unwrap();
     assert_eq!(item["key"], "8-1");
     assert_eq!(item["outcome"], "resolved");
+}
+
+/// The exit code of a check, each item's outcome and key, and the text output.
+type Checked = (i32, Vec<(String, String)>, String);
+
+fn check_draft(c: &Case, draft: &str, extra: &[&str]) -> Checked {
+    let dir = c.out.parent().unwrap();
+    std::fs::write(dir.join("draft.md"), draft).unwrap();
+    let mut argv = vec!["cite-check", "index.sqlite", "draft.md"];
+    argv.extend(extra);
+    let (text_code, text, _) = cli(&argv, dir);
+    argv.push("--json");
+    let (code, out, _) = cli(&argv, dir);
+    assert_eq!(code, text_code, "{draft}");
+    let items = out
+        .lines()
+        .map(|line| {
+            let item: Value = serde_json::from_str(line).unwrap();
+            let field = |name: &str| item[name].as_str().unwrap().to_string();
+            assert!(text.contains(&field("citation")), "{draft}: {text}");
+            (field("outcome"), field("key"))
+        })
+        .collect();
+    (code, items, text)
+}
+
+/// An index of 2 titles under real names, with fabricated text.
+fn short_form_corpus(c: &Case) {
+    let held = |rid: &str, sections: &[&str]| -> Vec<Value> {
+        let rows = sections.iter().zip(1..);
+        rows.map(|(s, n)| row(rid, n, Some(s), "Fabricated text.", s, None))
+            .collect()
+    };
+    let taa = "C2099A00009";
+    let itaa_rows = held(ITAA, &["8-1", "8-5", "100A", "999"]);
+    let taa_rows = held(taa, &["8AAB", "8-1", "284-75"]);
+    let titles = BTreeMap::from([
+        (ITAA, ("Income Tax Assessment Act 1997", itaa_rows)),
+        (taa, ("Taxation Administration Act 1953", taa_rows)),
+    ]);
+    write_corpus(&c.root, &titles, &[]);
+    build(c);
+}
+
+#[test]
+fn cite_check_reads_each_citation_form_with_a_held_and_an_invented_section() {
+    let c = case();
+    short_form_corpus(&c);
+    let forms = [
+        "Under s {} of the ITAA 1997 a loss is deductible.",
+        "Under s{} of the ITAA 1997 a loss is deductible.",
+        "Under s. {} of the ITAA 1997 a loss is deductible.",
+        "S {} of the ITAA 1997 applies.",
+        "Under sec {} of the ITAA 1997 a loss is deductible.",
+        "Under Sec. {} of the ITAA 1997 a loss is deductible.",
+        "See subs {}(1) of the ITAA 1997.",
+        "See subsec. {}(1) of the ITAA 1997.",
+        "See para {}(1)(a) of the ITAA 1997.",
+        "See paras {}(1)(a) and (b) of the ITAA 1997.",
+        "See subpara {}(1)(a)(i) of the ITAA 1997.",
+        "See section {} of the ITAA 1997.",
+        "See s {}(1)(a) of the Income Tax Assessment Act 1997 (Cth).",
+        "See s {} ITAA 1997.",
+        "See s {} (ITAA 1997).",
+        "See ITAA 1997 s {}.",
+        "See ITAA 1997, s {}, for losses.",
+        "See ITAA 1997 section {}.",
+        "In June we met. ITAA 1997 s {} in June 2026 was new.",
+        "Income Tax Assessment Act 1997 (Cth) s {} allows it.",
+        "The *Income Tax Assessment Act 1997* (Cth) s {} allows it.",
+        "See Income Tax\nAssessment Act 1997 s {}.",
+        "In 2026 s {} of the ITAA 1997 applied.",
+        "Unlike the TAA 1953, s {} of the ITAA 1997 applies.",
+        "See s {} in Schedule 1 to the TAA 1953.",
+        "See s {} of Sch 1 to the TAA 1953.",
+        "See TAA 1953 Sch 1 s {}.",
+    ];
+    for form in forms {
+        for (section, outcome, code) in [("8-1", "resolved", 0), ("999-99", "not_held", 1)] {
+            let (got, items, text) = check_draft(&c, &form.replace("{}", section), &[]);
+            let want = vec![(outcome.to_string(), section.to_string())];
+            assert_eq!((got, items), (code, want), "{form}: {text}");
+        }
+    }
+    let bare = "Under s 8-1 a loss is deductible.";
+    assert_eq!(check_draft(&c, bare, &["--title", ITAA]).0, 0);
+    assert_eq!(check_draft(&c, bare, &[]).0, 1);
+}
+
+#[test]
+fn cite_check_reads_lists_and_ranges_and_lists_what_it_leaves_out() {
+    let c = case();
+    short_form_corpus(&c);
+    let both = &[("resolved", "8-1"), ("resolved", "8-5")][..];
+    let range = &[("multi_section", "8-1")][..];
+    let ambiguous = &[("ambiguous", "8-1")][..];
+    let cut_short = &[("resolved", "8AAB"), ("unread", "")][..];
+    for (draft, code, want) in [
+        ("See ss 8-1 and 8-5 of the ITAA 1997.", 0, both),
+        ("Ss 8-1 and 8-5 of the ITAA 1997 apply.", 0, both),
+        ("See ss 8-1(1) and (2) and 8-5 of the ITAA 1997.", 0, both),
+        ("See ss 8-1 & 8-5 of the ITAA 1997.", 0, both),
+        ("See s 8-1 and s 8-5 of the ITAA 1997.", 0, both),
+        ("See ITAA 1997 ss 8-1, 8-5.", 0, both),
+        ("See ss 8-1 to 8-5 of the ITAA 1997.", 1, range),
+        ("See ss 8-1–8-5 of the ITAA 1997.", 1, range),
+        ("See s 8-1 to s 8-5 of the ITAA 1997.", 1, range),
+        ("See ITAA 1997 ss 8-1 to 8-5.", 1, range),
+        ("See ss 8AAB and 284-75 of the TAA 1953.", 4, cut_short),
+        // The list may not be one: the last item can be the subject of `applies`.
+        (
+            "It turns on s 8-1 and s 8-5 of the ITAA 1997 applies.",
+            1,
+            &[("ambiguous", "8-1"), ("resolved", "8-5")],
+        ),
+        // An Act another citation names, or one a blank line away, is not this one's.
+        (
+            "Section 8-5 of the ITAA 1997, s 8-1 applies.",
+            1,
+            &[("resolved", "8-5"), ("ambiguous", "8-1")],
+        ),
+        ("The ITAA 1997\n\ns 8-1 applies.", 1, ambiguous),
+        // A longer name that ends in a held title's is another Act's.
+        (
+            "See the New Income Tax Assessment Act 1997 s 8-1.",
+            1,
+            &[("not_held", "8-1")],
+        ),
+        ("Corporations Act 2001 s 999.", 1, &[("not_held", "999")]),
+        ("Div 7A of the ITAA 1997.", 1, &[("not_held", "7A")]),
+    ] {
+        let (got, items, text) = check_draft(&c, draft, &[]);
+        let items: Vec<_> = items.iter().map(|(o, k)| (&**o, &**k)).collect();
+        assert_eq!((got, &items[..]), (code, want), "{draft}: {text}");
+    }
+    let (code, mut items, _) = check_draft(&c, "Sections 8AAB and 284-75 of the TAA 1953.", &[]);
+    items.sort();
+    assert_eq!((code, items.len()), (4, 2));
+    assert_eq!(items[1].0, "unread");
+}
+
+#[test]
+fn cite_check_lists_citations_it_cannot_read_and_exits_4() {
+    let c = case();
+    short_form_corpus(&c);
+    for (draft, unread) in [
+        ("Under s. 109ZZZ ITAA36 it is taxed.", "s. 109ZZZ ITAA36"),
+        ("See ITAA36 s 8-1.", "ITAA36 s 8-1"),
+        ("Under s 8-1 of the TAA it is due.", "s 8-1 of the TAA"),
+        ("See s 4.2 of the ITAA 1997.", "s 4.2 of the ITAA 1997"),
+        (
+            "See section 4.2 of the ITAA 1997.",
+            "section 4.2 of the ITAA 1997",
+        ),
+        ("See Div 8-1.", "Div 8-1"),
+        (
+            "Regulation 999.13 of the SIS Regulations 1994",
+            "Regulation 999.13 of the SIS Regulations 1994",
+        ),
+        ("SIS Regulations 1994 reg 13.22 applies.", "reg 13.22"),
+        ("As TR 9999/1 says, it is.", "TR 9999/1"),
+        ("See TR 2024/D1.", "TR 2024/D1"),
+        ("See PCG 2022/2.", "PCG 2022/2"),
+        ("See IT 2650.", "IT 2650"),
+    ] {
+        // `--title` never lends its title to a citation of another Act.
+        for extra in [&[][..], &["--title", ITAA][..]] {
+            let (code, items, text) = check_draft(&c, draft, extra);
+            assert_eq!(items, [("unread".into(), String::new())], "{draft}: {text}");
+            assert_eq!(code, 4, "{draft}");
+            assert!(
+                text.contains(&format!("line 1: unread: {unread}: ")),
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn cite_check_passes_over_prose_and_keeps_exit_0_for_a_draft_that_resolves() {
+    let c = case();
+    short_form_corpus(&c);
+    let prose = [
+        "The loss was small and no law was cited.",
+        "Under s 8 of the lease the tenant pays.",
+        "See s 8A of the shareholders' agreement and para 4 of the deed.",
+        "The SS Titanic and the SS 396 sailed.",
+        "The cat's 2 lives, class S 4 shares and the 1990s 3 percent rule.",
+        "On 4 December 2026 we met; the Tax Regulations 2021 were amended.",
+        "It cost U.S. 100 for items 5 and 6.",
+        "It ran from 2 to 5 and gained 6–7 staff.",
+    ];
+    for draft in prose {
+        let (code, items, text) = check_draft(&c, draft, &["--title", ITAA]);
+        assert_eq!((code, items.len()), (3, 0), "{draft}: {text}");
+        assert!(text.contains("0 citations: no citations read."), "{text}");
+        // The same prose beside a citation that resolves leaves exit 0 alone.
+        let resolves = format!("Section 8-1 of the ITAA 1997 applies.\n\n{draft}");
+        assert_eq!(check_draft(&c, &resolves, &[]).0, 0, "{draft}");
+    }
+    for draft in [
+        "We applied section 8-1 of the ITAA 1997 to all 5 clients.",
+        "We applied s 8-1 of the ITAA 1997 to all 5 clients.",
+        "Sections 8-1 and 8-5 of the ITAA 1997, and section 8-1 of the TAA 1953, apply.",
+    ] {
+        assert_eq!(check_draft(&c, draft, &[]).0, 0, "{draft}");
+    }
 }
