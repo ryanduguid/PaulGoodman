@@ -83,15 +83,14 @@ fn every_draft_of_the_table_gets_its_verdicts() {
 }
 
 /// The broad pattern, written apart from the scanner's: a provision word or an ATO ruling
-/// prefix, then a digit. `r` needs a decimal number, and a prefix such as `CR` a year and a
+/// prefix, then a digit. `r` needs a decimal number, and a prefix such as `TD` a year and a
 /// slash, as BUILD.md says. The regex crate has no look-behind, so `candidates` checks what
 /// stands before it.
 static CANDIDATE: LazyLock<Regex> = LazyLock::new(|| {
-    let words = "(?:sub-?)*(?:sections?|sects?|sctns?|secs?|ss?|paragraphs?|paras?|divisions?|divs?|clauses?|cls?|items?|regulations?|regs?)|§§?";
-    let rulings = r"(?:PS ?LA|GSTR|GSTD|SMSFR|SMSFD|PCG|LCR|LCG|WETR|TR|TD)";
+    let words = "(?:sub-?)*(?:sections?|sects?|sctns?|secs?|ss?|paragraphs?|paras?|divisions?|divs?|clauses?|cls?|cll|items?|regulations?|regs?)|§§?";
+    let rulings = r"(?:PS ?LA|GSTR|GSTD|GSTB|LCTD|FTD|SMSFR|SMSFD|PCG|LCG|WETR|TR)";
     let gap = r#"\.?(?:\s*(?i:nos?|numbers?)\b\.?)?\s*[(\["“'‘]?"#;
-    let narrow =
-        r"(?i:MT|CR|PR|ER|TA|ID)\s?(?P<year>(?:19|20)\d\d/\d)|(?i:rr?)\.?\s(?P<rule>\d+\.\d)";
+    let narrow = r"(?i:MT|CR|PR|ER|TA|ID|TD|LCR|SGD)\s?(?P<year>(?:19|20)\d\d/\d)|IT (?:No\.? )?(?P<it>\d{3})|(?i:rr?)\.?\s(?P<rule>\d+\.\d)";
     let pattern = format!(r"(?:(?i:{words}){gap}|{rulings}\s?)(?P<number>\d)|{narrow}");
     Regex::new(&pattern).unwrap()
 });
@@ -99,9 +98,10 @@ static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\d[0-9A-Za-z¹]*(?:[-.‐‑/][0-9A-Za-z¹]+)*(?P<parts>(?:\([0-9A-Za-z]{1,6}\))*)")
         .unwrap()
 });
-/// A joiner and the start of a number, after any bracketed parts joined to the last one.
+/// A joiner and the start of a number, after any bracketed parts joined to the last one, a
+/// title and notes in brackets.
 static JOINED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:(?:,|;| and| to|–|-) ?\([0-9A-Za-z]{1,6}\))*(?: \([a-z ]+\))?(?:\s*(?:,|;|&|\+)\s*(?:(?:and/or|and|or|&)\s+)?|\s+(?:and/or|and|or|to)\s+|\s*[–—]\s*)\d")
+    Regex::new(r"^(?:(?:,|;| and| to|–|-) ?\([0-9A-Za-z]{1,6}\))*(?: (?:of )?(?:the )?(?:ITAA|TAA) \d{4})?(?: [(\[][^()\[\]\n]*[)\]]){0,2}(?:\s*(?:,|;|&|\+)\s*(?:(?:and/or|and|or|&)\s+)?|\s+(?:and/or|and|or|to)\s+|\s*[–—]\s*)\d")
         .unwrap()
 });
 
@@ -115,11 +115,12 @@ fn candidates(draft: &str) -> Vec<&str> {
         let after_letter = before.next().is_some_and(char::is_alphanumeric);
         let in_word = last.is_some_and(char::is_alphanumeric)
             || (matches!(last, Some('\'' | '’')) && after_letter)
-            || draft[..start].ends_with("U.");
+            || draft[..start].ends_with("U.")
+            || draft[..start].ends_with("P.");
         if in_word || candidate[0].matches('\n').count() > 1 {
             continue;
         }
-        let number = ["number", "year", "rule"].iter();
+        let number = ["number", "year", "it", "rule"].iter();
         let number = number.flat_map(|name| candidate.name(name)).next();
         let mut at = number.unwrap().start();
         loop {
@@ -216,7 +217,7 @@ const WORDS: [&str; 16] = [
     "s '",
 ];
 const NUMBERS: [&str; 4] = ["901", "902-9(1)", "903.4", "904GZZZZH"];
-const JOINERS: [&str; 10] = [
+const JOINERS: [&str; 15] = [
     "",
     ", 95",
     "; 95-1",
@@ -227,6 +228,11 @@ const JOINERS: [&str; 10] = [
     "–95",
     ", & 95",
     " (a loss) and 95",
+    " (Losses), 95",
+    " [now s 96] and 95",
+    " of the ITAA 1936, 95 and 95A",
+    " of the ITAA 1936 (Cth); 95",
+    ", 2019-20 and 95",
 ];
 const ENDS: [&str; 6] = [
     " applies.",
@@ -356,6 +362,11 @@ fn a_title_given_stands_in_only_for_a_citation_that_names_no_source() {
         ),
         ("See para 5 above.", 4, "unread para 5"),
         (
+            "As paragraph 5(a) above says, it is due.",
+            4,
+            "unread paragraph 5(a)",
+        ),
+        (
             "Under s 8 of the lease it is due.",
             3,
             "skipped s 8 of the lease",
@@ -412,6 +423,7 @@ fn a_long_draft_is_read_in_time_that_grows_with_its_length() {
     let list: Vec<String> = (1_001..2_001).map(|n| n.to_string()).collect();
     let list = format!("ITAA 1997 ss {}.", list.join(", "));
     let shared = format!("{}s 8-1 of the ITAA 1997", "s 8-1 and ".repeat(50));
+    let noted = format!("ITAA 1997 ss {}8-5.", "8-1 (see s 8), ".repeat(500));
     for (draft, count, code) in [
         ("s 8 and ".repeat(10_000), 10_000, 1),
         ("s 8 é and ".repeat(10_000), 10_000, 1),
@@ -421,6 +433,7 @@ fn a_long_draft_is_read_in_time_that_grows_with_its_length() {
         (digits, 1, 1),
         (list, 1_000, 1),
         (shared, 51, 1),
+        (noted, 1_001, 1),
     ] {
         let start = Instant::now();
         let (got, entries) = index.entries(&draft);

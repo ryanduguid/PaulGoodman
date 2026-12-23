@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Which source a draft gives a group of provisions, if it is clear.
+use super::group::{Class, Group};
 use super::{Scanner, Span, boundary_before, single_spaced, start_of_last};
 use crate::fadden::search::cited_in;
 use crate::pyre::Re;
@@ -25,21 +26,31 @@ pub(super) enum Source {
     /// An Act's initials that no title is listed under.
     Initials(Span),
     Ruling(Span),
-    Document(usize),
+    /// A document that is not legislation, or that may be if not `sure`.
+    Document {
+        end: usize,
+        sure: bool,
+    },
 }
 
 impl<F: Fn(&str) -> Option<String>> Scanner<'_, F> {
-    /// The source named after a group that ends at `end`. `before` is the one named before
-    /// it, with a comma between them if `comma`: a comma may then stand here too.
-    pub(super) fn source_after(&self, end: usize, before: &Source, comma: bool) -> Source {
+    /// The source named after `group`. `before` is the one named before it, with a comma
+    /// between them if `comma`: a comma may then stand here too.
+    pub(super) fn source_after(&self, group: &Group, before: &Source, comma: bool) -> Source {
+        let end = group.end;
         // In `ITAA 1997 s 8 ITAA 1936 s 10` each Act is that of the provision after it.
         let first = matches!(before, Source::Before { comma: false, .. });
         let own = |to: usize| !(first && self.at(&self.re.next_provision, to).is_some());
         if let Some(found) = self.at(&self.re.ruling_after, end) {
             return Source::Ruling(found.span("ruling").expect("ruling"));
         }
-        if let Some(end) = self.end_at(&self.re.document_after, end) {
-            return Source::Document(end);
+        let document = self.end_at(&self.re.document_after, end);
+        if let Some(to) = document.or_else(|| self.end_at(&self.re.document_named, end)) {
+            // In `the assignment under s 9 of the lease` the lease may be what is assigned.
+            let lead = &self.draft[start_of_last(&self.draft[..group.start], 60)..group.start];
+            let plain = group.class == Class::Clause || self.re.noun_lead.search(lead).is_none();
+            let sure = document.is_some() && plain;
+            return Source::Document { end: to, sure };
         }
         if let Some(found) = self.at(&self.re.title_after, end) {
             let act = cited_in(&found.caps, [1, 2]);
@@ -132,10 +143,12 @@ impl<F: Fn(&str) -> Option<String>> Scanner<'_, F> {
         let lead = if window > 0 { format!("x{lead}") } else { lead };
         let contrast = self.re.contrast.search(&lead).is_some();
         let closes = self.re.closing_lead.search(&lead).is_some();
-        if !comma {
-            return !(contrast && closes && self.at(&self.re.clause_verb, end).is_some());
-        }
         let ends = self.at(&self.re.clause_end, end).is_some();
+        if !comma {
+            // `Unlike the X Act s 8 taxes it` may start a clause with s 8.
+            let completes = closes || self.re.contrast_lead.search(&lead).is_some();
+            return !(contrast && completes) || ends;
+        }
         !contrast && (self.re.opening_lead.search(&lead).is_some() || (closes && ends))
     }
 }
@@ -151,7 +164,7 @@ pub(super) fn choose<'s>(
     match (before, after) {
         (_, Source::Unnamed) => before,
         (Source::Before { comma: false, .. }, _) if !last => before,
-        (Source::Before { comma: false, .. }, Source::Document(_)) => &Source::Doubtful,
+        (Source::Before { comma: false, .. }, Source::Document { .. }) => &Source::Doubtful,
         (Source::Before { .. }, Source::After { .. }) if !last || listed => &Source::Doubtful,
         _ => after,
     }

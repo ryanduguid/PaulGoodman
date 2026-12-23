@@ -2941,9 +2941,10 @@ fn title_names(connection: &Connection) -> Result<BTreeMap<String, String>, Exc>
     Ok(names)
 }
 
-/// The title a citation reaches and, when it cannot reach one, why that is `ambiguous`.
-/// A bare citation reaches `own` only if nothing in its sentence may name a source. A
-/// named title must end where the name does. A name that is not held has no reason.
+/// What else ends a title's name in a draft, past any `(Cth)`, besides what `ends_name`
+/// accepts in a title's own text.
+const NAME_END: &str = r#"(?:[*]*\s*\([^()\n]*\))*[*]*(?:\s*[?!|/\[]|["”’']|\s*\n\s*\n|\s+[–—-]\s|[–—]|\s+(?:and|or|&)\s+["“'‘(\[]*\d)"#;
+
 struct CiteContext<'a> {
     connection: &'a Connection,
     draft: &'a str,
@@ -2969,6 +2970,9 @@ impl CiteContext<'_> {
     }
 }
 
+/// The title a citation reaches and, when it cannot reach one, why that is `ambiguous`.
+/// A bare citation reaches `own` only if nothing in its sentence may name a source. A
+/// named title must end where the name does. A name that is not held has no reason.
 fn citation_target(
     ctx: &CiteContext<'_>,
     end: usize,
@@ -2978,11 +2982,13 @@ fn citation_target(
     let lookup = |name: &str| ctx.names.get(name).cloned();
     if act.is_some() {
         let after = &ctx.draft[end..cite_scan::window_end(ctx.draft, end)];
-        if act_trailing && !ends_name(after, 0, lookup) {
+        let ends =
+            ends_name(after, 0, lookup) || pyre::re(NAME_END, 0).match_at(after, 0).is_some();
+        if act_trailing && !ends {
             return (None, None);
         }
     } else if ctx.own.is_none() {
-        return (None, Some("no title is named"));
+        return (None, Some("the text does not clearly give it an Act"));
     } else if ctx.sentence_names_a_source(end) {
         return (None, Some("its sentence may name another source"));
     }

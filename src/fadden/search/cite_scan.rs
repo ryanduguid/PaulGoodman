@@ -8,19 +8,25 @@
 //! each number ends in one [`Found`]: a citation, text that could not be read, or text
 //! skipped because the words beside it show that it is something else. A rule here may
 //! move a number from one to another. None may drop it.
+mod group;
+mod list;
 mod source;
 
 use std::sync::Arc;
 
+use super::FoundCitation;
 use super::cite_patterns::Patterns;
-use super::{FoundCitation, SUBDIVISION, hyphenated_label, section_key};
 use crate::pyre::{self, Caps, Re};
+use group::{Class, Group, Number};
+use list::Chain;
 use source::{Source, choose};
 
 const UNKNOWN_ACT: &str = "Act abbreviation is not recognised";
 const UNKNOWN_FORM: &str = "citation form could not be read";
 const CUT_SHORT: &str = "a number in this list could not be read";
-const NO_WORD: &str = "a number after a title, with no word such as `section` before it";
+const NO_WORD: &str = "a number joined to a citation, with no word such as `section` before it";
+const MAY_COUNT: &str = "a number that may be a section or may count the words after it";
+const MAY_BE_DOCUMENT: &str = "may be of a document that is not legislation";
 const PARAGRAPH: &str = "a paragraph number alone may be of a document about the Act";
 const PART: &str = "a subsection or paragraph with no section number";
 const CLAUSE: &str = "clause and item citations are not checked against section rows";
@@ -64,51 +70,6 @@ pub(super) enum Found {
     Skipped(&'static str),
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Class {
-    Section,
-    Paragraph,
-    Division,
-    Clause,
-    Regulation,
-    Ruling,
-}
-
-struct Number {
-    at: Span,
-    /// Where its label ends, if it is one a section or Division can have.
-    label_end: Option<usize>,
-    in_range: bool,
-}
-
-/// A provision word and the numbers that follow it, as `ss 8-1, 8-5 and 8-10`.
-struct Group {
-    start: usize,
-    end: usize,
-    class: Class,
-    /// `s`, `sections` or the like, with no full stop.
-    word: String,
-    /// Whether only `and` or `or` stands between it and the group before it.
-    joined: bool,
-    numbers: Vec<Number>,
-}
-
-/// Groups that joiners such as `and` link, and what ended them if it is no citation.
-struct Chain {
-    groups: Vec<Group>,
-    skipped: Option<(Span, &'static str)>,
-}
-
-/// What follows a joiner.
-enum Next {
-    Group(Group),
-    Number(Number),
-    /// A `(2)` that belongs to the number before it, up to where this ends.
-    Part(usize),
-    Skipped(usize, &'static str),
-    Nothing,
-}
-
 /// A match and where the text it was found in starts.
 struct Hit<'a> {
     caps: Caps<'a>,
@@ -122,6 +83,9 @@ struct Scanner<'a, F> {
     names: F,
     /// Where the last citation, with its title, ends.
     taken: usize,
+    /// Text passed over between the numbers of a list, such as a note in brackets. It may
+    /// hold a citation of its own.
+    notes: Vec<Span>,
     out: Vec<Scanned>,
 }
 
@@ -172,76 +136,12 @@ impl Hit<'_> {
     fn text(&self, name: &str) -> &str {
         self.caps.name(name).map_or("", |found| found.as_str())
     }
-}
 
-impl Class {
-    fn of(word: &str) -> Class {
-        let word = word.to_lowercase();
-        let word = word.strip_prefix("sub").unwrap_or(&word);
-        match word.trim_start_matches('-').chars().next() {
-            Some('p') => Class::Paragraph,
-            Some('d') => Class::Division,
-            Some('c' | 'i') => Class::Clause,
-            Some('r') => Class::Regulation,
-            _ => Class::Section,
-        }
-    }
-}
-
-impl Group {
-    /// Whether the provision word is plural, as `ss` and `sections` are.
-    fn is_plural(&self) -> bool {
-        let word = self.word.to_lowercase();
-        word == "§§" || (word.ends_with('s') && !matches!(&*word, "s" | "subs" | "sub-s"))
-    }
-
-    fn push(&mut self, number: Number) {
-        self.end = number.at.1;
-        self.numbers.push(number);
-    }
-
-    /// Carry the last number on to `end`.
-    fn extend(&mut self, end: usize, in_range: bool) {
-        self.end = end;
-        let last = self.numbers.last_mut().expect("a group has a number");
-        last.at.1 = end;
-        last.in_range |= in_range;
-    }
-
-    /// The kind and key of `number`, if this group's provision can have it.
-    fn provision(&self, draft: &str, number: &Number) -> Option<(String, String)> {
-        let label = &draft[number.at.0..number.label_end?];
-        let key = section_key(label.split('(').next().unwrap_or(label));
-        let lettered = pyre::fullmatch(SUBDIVISION, 0, &key);
-        let whole = !label.contains('(');
-        let sub = self.word.to_lowercase().starts_with("sub");
-        let (kind, fits) = match self.class {
-            Class::Division if sub => ("subdivision", lettered && whole),
-            Class::Division => ("division", whole && !key.contains('-')),
-            _ => ("section", !lettered),
-        };
-        fits.then(|| (kind.to_string(), key))
-    }
-
-    /// Whether `other` numbers its sections as this group does.
-    fn numbered_like(&self, other: &Group, draft: &str) -> bool {
-        let first = |g: &Group| hyphenated_label(&draft[g.numbers[0].at.0..g.numbers[0].at.1]);
-        self.class == other.class && first(self) == first(other)
-    }
-
-    /// Why the whole group is unread, if it is.
-    fn unread(&self, draft: &str, source: &Source) -> Option<&'static str> {
-        let text = &draft[self.start..self.end];
-        let named_after = matches!(source, Source::After { act: Some(_), .. });
-        match self.class {
-            _ if matches!(source, Source::Initials(_)) => Some(UNKNOWN_ACT),
-            Class::Ruling => Some(RULING),
-            Class::Regulation => Some(REGULATION),
-            Class::Clause => Some(CLAUSE),
-            _ if draft[self.numbers[0].at.0..].starts_with('(') => Some(PART),
-            Class::Paragraph if !named_after && !text.contains('(') => Some(PARAGRAPH),
-            _ => None,
-        }
+    /// Whether this joiner is or ends with a word such as `and`, which comes before the last
+    /// number of a list.
+    fn ends_list(&self) -> bool {
+        let joiner = self.text("joiner").trim();
+        self.span("range").is_none() && !joiner.ends_with([',', ';', '('])
     }
 }
 
@@ -271,26 +171,56 @@ impl<'a, F: Fn(&str) -> Option<String>> Scanner<'a, F> {
 
     fn run(mut self) -> Vec<Scanned> {
         let patterns = self.re.clone();
-        let mut from = 0;
+        // Where the scan goes on, and the same inside the notes before it.
+        let (mut from, mut inner) = (0, 0);
         for found in patterns.start.captures_iter(self.draft) {
             let hit = Hit {
                 caps: found,
                 base: 0,
             };
-            let start = hit.caps.get(0).expect("group 0").start();
-            if start < from {
+            let names = ["ruling", "word", "rule"];
+            let at = names.iter().find_map(|name| hit.span(name)).expect("word");
+            if at.0 >= from {
+                from = self.read(hit, at);
                 continue;
             }
-            let group = match hit.span("ruling") {
-                Some(at) => self.ruling(start, at),
-                None => self.group(hit, start),
+            self.notes.retain(|note| note.1 > at.0);
+            let note = self.notes.iter().find(|note| note.0 <= at.0);
+            let Some(&(start, end)) = note.filter(|_| at.0 >= inner) else {
+                continue;
             };
-            let mut next = Some(self.chain(group));
-            while let Some(chain) = next {
-                (from, next) = self.resolve(chain);
+            let (draft, taken) = (self.draft, self.taken);
+            self.taken = start.max(inner);
+            if hit.end() < end {
+                self.draft = &draft[..end];
+            }
+            inner = self.read(hit, at);
+            self.draft = draft;
+            self.taken = self.taken.max(taken);
+            from = from.max(inner);
+        }
+        self.out.sort_by_key(|entry| entry.start);
+        self.out
+    }
+
+    /// Read what `hit` found, whose word or ruling is `at`, and the numbers joined to it.
+    /// Returns where they end.
+    fn read(&mut self, hit: Hit<'a>, at: Span) -> usize {
+        let group = match hit.span("ruling") {
+            Some(ruling) => self.ruling(at.0, ruling),
+            None => self.group(hit, at),
+        };
+        if let Some((span, reason)) = self.no_citation(&group) {
+            self.push(span, Found::Skipped(reason));
+            return self.strays(span.1, 0);
+        }
+        let mut chain = self.chain(group);
+        loop {
+            match self.resolve(chain) {
+                (_, Some(next)) => chain = next,
+                (end, None) => return end,
             }
         }
-        self.out
     }
 
     fn ruling(&self, start: usize, at: Span) -> Group {
@@ -300,6 +230,7 @@ impl<'a, F: Fn(&str) -> Option<String>> Scanner<'a, F> {
             class: Class::Ruling,
             word: String::new(),
             joined: false,
+            whole: true,
             numbers: vec![Number {
                 at,
                 label_end: None,
@@ -317,24 +248,33 @@ impl<'a, F: Fn(&str) -> Option<String>> Scanner<'a, F> {
     }
 
     /// The group whose word and gap `head` found, with its first number.
-    fn group(&self, mut head: Hit<'a>, start: usize) -> Group {
+    fn group(&self, mut head: Hit<'a>, word: Span) -> Group {
         // `subsection (2) of section 8-1` cites section 8-1.
         while self.is_part(&head)
             && let Some(whole) = self.at(&self.re.part_of, head.end() - 1)
         {
             head = whole;
         }
-        let word = head.text("word").to_string();
-        let class = Class::of(&word);
+        let start = word.0;
+        let word = match head.span("rule") {
+            Some(_) => head.text("rule"),
+            None => head.text("word"),
+        };
+        let class = Class::of(word);
         let at = head.end() - usize::from(self.is_part(&head));
         let plain = |c: char| c.is_whitespace() || matches!(c, '*' | '.');
-        let number = self.number(at, class, head.text("gap").chars().all(plain));
+        // `the relevant section. 97` may start a sentence with its number.
+        let stop = format!("{word}{}", head.text("gap"));
+        let plain = stop[word.len()..].chars().all(plain)
+            && self.re.others.long_stop.match_at(&stop, 0).is_none();
+        let number = self.number(at, class, plain);
         Group {
             start,
             end: number.at.1,
             class,
-            word,
+            word: word.to_string(),
             joined: false,
+            whole: !Group::is_plural(word),
             numbers: vec![number],
         }
     }
@@ -354,127 +294,17 @@ impl<'a, F: Fn(&str) -> Option<String>> Scanner<'a, F> {
         }
     }
 
-    /// `group` and every number joined to it.
-    fn chain(&self, group: Group) -> Chain {
-        let mut groups = vec![group];
-        loop {
-            let last = groups.last_mut().expect("a chain has a group");
-            if let Some(end) = self.end_at(&self.re.following, last.end) {
-                last.extend(end, true);
-                continue;
-            }
-            if let Some(end) = self.end_at(&self.re.spaced_part, last.end) {
-                last.extend(end, false);
-                continue;
-            }
-            let joiner = self.at(&self.re.joiner, last.end);
-            let Some(joiner) = joiner.filter(|j| j.text("joiner").matches('\n').count() < 2) else {
-                break;
-            };
-            let range = joiner.span("range").is_some();
-            match self.next(&joiner, last) {
-                Next::Group(group) if range => last.extend(group.end, true),
-                Next::Number(number) if range => last.extend(number.at.1, true),
-                Next::Group(group) => groups.push(group),
-                Next::Number(number) => last.push(number),
-                Next::Part(end) => last.extend(end, false),
-                Next::Skipped(end, reason) => {
-                    let skipped = Some(((joiner.end(), end), reason));
-                    return Chain { groups, skipped };
-                }
-                Next::Nothing => break,
-            }
-        }
-        Chain {
-            groups,
-            skipped: None,
-        }
-    }
-
-    /// What stands after `joiner`, which follows `group`.
-    fn next(&self, joiner: &Hit<'_>, group: &Group) -> Next {
-        let at = joiner.end();
-        if let Some(head) = self.at(&self.re.head, at) {
-            if self.is_part(&head) && self.at(&self.re.part_of, head.end() - 1).is_none() {
-                let parts = self.end_at(&self.re.token, head.end() - 1);
-                return Next::Part(parts.expect("a part starts here"));
-            }
-            let mut next = self.group(head, at);
-            next.joined = joiner.span("and").is_some();
-            return Next::Group(next);
-        }
-        if let Some((end, reason)) = self.other_number(joiner, group) {
-            return Next::Skipped(end, reason);
-        }
-        if let Some(end) = self.end_at(&self.re.part, at) {
-            return Next::Part(end);
-        }
-        match self.at(&self.re.opened, at) {
-            Some(open) => {
-                let plain = open.text("open").is_empty();
-                Next::Number(self.number(open.end(), group.class, plain))
-            }
-            None => Next::Nothing,
-        }
-    }
-
-    /// Where the number after `joiner` ends and what it is, if the text beside it shows
-    /// that it is no provision's: `s 8, 10 May 2026` and `s 8 and 5 clients`.
-    fn other_number(&self, joiner: &Hit<'_>, group: &Group) -> Option<(usize, &'static str)> {
-        let at = joiner.end();
-        if let Some(end) = self.end_at(&self.re.date, at) {
-            return Some((end, DATE));
-        }
-        if joiner.span("dash").is_some()
-            && let Some(end) = self.end_at(&self.re.year, at)
-        {
-            return Some((end, DATE));
-        }
-        if !group.is_plural()
-            && let Some(end) = self.end_at(&self.re.count, at)
-        {
-            return Some((end, COUNT));
-        }
-        let listed = joiner.text("joiner").contains('\n') && !joiner.text("stop").is_empty();
-        let end = self.end_at(&self.re.list_number, at).filter(|_| listed)?;
-        self.follows_list_number(group.start, &self.draft[at..end])
-            .then_some((end, LIST_NUMBER))
-    }
-
-    /// Whether the line that `at` is on starts with the number before `marker`, as `1.`
-    /// comes before `2.`.
-    fn follows_list_number(&self, at: usize, marker: &str) -> bool {
-        let line = self.draft[..at]
-            .rfind('\n')
-            .map_or(0, |newline| newline + 1);
-        let number = |text: &str| -> Option<u32> {
-            let digits = text.trim_start().split(['.', ')']).next()?;
-            digits.parse().ok()
-        };
-        let first = number(&self.draft[line..at]);
-        first.is_some_and(|n| Some(n + 1) == number(marker))
-    }
-
     /// Report each group of `chain`. Returns where the scan goes on, and the chain of a
     /// ruling that the last group is a paragraph of.
     fn resolve(&mut self, chain: Chain) -> (usize, Option<Chain>) {
-        let Chain { groups, skipped } = chain;
-        let (start, end) = (groups[0].start, groups[groups.len() - 1].end);
-        if let Some((mut end, reason)) = self.no_citation(&groups[0]) {
-            self.push((start, end), Found::Skipped(reason));
-            // The scan finds any later group again by its own word.
-            if groups.len() == 1
-                && let Some((span, reason)) = skipped
-            {
-                self.push(span, Found::Skipped(reason));
-                end = span.1;
-            }
-            return (end, None);
-        }
+        let Chain { groups, notes } = chain;
+        self.notes.extend(notes);
+        let last = &groups[groups.len() - 1];
+        let (start, end) = (groups[0].start, last.end);
         let (mut before, comma) = self.source_before(start, end);
-        let after = match groups[groups.len() - 1].class {
+        let after = match last.class {
             Class::Ruling => Source::Unnamed,
-            _ => self.source_after(end, &before, comma),
+            _ => self.source_after(last, &before, comma),
         };
         let shared = self.first_sharing(&groups, &after);
         if comma && shared > 0 && matches!(after, Source::After { .. }) {
@@ -495,44 +325,43 @@ impl<'a, F: Fn(&str) -> Option<String>> Scanner<'a, F> {
             self.report(group, source);
         }
         self.taken = match after {
-            Source::After { end, .. } | Source::Document(end) | Source::Initials((_, end)) => end,
+            Source::After { end, .. }
+            | Source::Document { end, .. }
+            | Source::Initials((_, end)) => end,
             _ => end,
         };
-        let from = skipped.map_or(self.taken, |((_, end), _)| end);
-        if let Some((span, reason)) = skipped {
-            self.push(span, Found::Skipped(reason));
-        }
-        (self.strays(from), None)
-    }
-
-    /// Report the numbers that a list goes on with after a title. Returns where they end.
-    fn strays(&mut self, mut from: usize) -> usize {
-        while let Some(stray) = self.at(&self.re.stray, from) {
-            from = stray.end();
-            let number = stray.span("number").expect("number");
-            self.push(number, Found::Unread(NO_WORD));
-        }
-        from
-    }
-
-    /// Where `group` ends and what it is, if its only number is no provision's.
-    fn no_citation(&self, group: &Group) -> Option<(usize, &'static str)> {
-        let [number] = &group.numbers[..] else {
-            return None;
+        let named = match after {
+            Source::Doubtful | Source::Unnamed => self.end_at(&self.re.any_source, end),
+            _ => None,
         };
-        if let Some(end) = self.end_at(&self.re.own_count, group.start) {
-            return Some((end, COUNT));
+        self.notes.extend(named.map(|to| (end, to)));
+        let from = named.unwrap_or(self.taken);
+        let lacks = if from > end { 0 } else { last.lacks() };
+        (self.strays(from, lacks), None)
+    }
+
+    /// Where the text of `group` is and what it is, if its first number is no provision's.
+    fn no_citation(&self, group: &Group) -> Option<(Span, &'static str)> {
+        let number = group.numbers[0].at;
+        if let Some(end) = self.end_at(&self.re.others.own_count, group.start) {
+            return Some(((group.start, end), COUNT));
+        }
+        if let Some(end) = self.numbers_a_list(number.0) {
+            return Some(((number.0, end), LIST_NUMBER));
         }
         let lead = &self.draft[start_of_last(&self.draft[..group.start], 40)..group.start];
-        if self.re.title_lead.search(lead).is_some()
-            && let Some(end) = self.end_at(&self.re.title_year, group.start)
+        if self.re.others.title_lead.search(lead).is_some()
+            && let Some(end) = self.end_at(&self.re.others.title_year, group.start)
         {
-            return Some((end, TITLE_YEAR));
+            return Some(((group.start, end), TITLE_YEAR));
         }
-        // `agenda item 3`
-        let unchecked = matches!(group.class, Class::Clause | Class::Paragraph);
-        (unchecked && self.re.document_lead.search(lead).is_some())
-            .then_some((number.at.1, DOCUMENT))
+        let agenda = group.class == Class::Clause && self.re.others.agenda.search(lead).is_some();
+        let own = agenda
+            && matches!(
+                self.source_after(group, &Source::Unnamed, false),
+                Source::Unnamed
+            );
+        own.then_some(((group.start, number.1), DOCUMENT))
     }
 
     /// The first of `groups` that the source `after` the last of them is also the source
@@ -541,7 +370,8 @@ impl<'a, F: Fn(&str) -> Option<String>> Scanner<'a, F> {
     fn first_sharing(&self, groups: &[Group], after: &Source) -> usize {
         let last = groups.len() - 1;
         let end = match after {
-            Source::After { end, .. } | Source::Document(end) | Source::Ruling((_, end)) => *end,
+            Source::After { end, .. } | Source::Ruling((_, end)) => *end,
+            // A document is evidence of the number beside it only.
             _ => return last,
         };
         if self.at(&self.re.clause_verb, end).is_some() {
@@ -557,12 +387,12 @@ impl<'a, F: Fn(&str) -> Option<String>> Scanner<'a, F> {
     fn report(&mut self, group: &Group, source: &Source) {
         let (mut start, mut end) = (group.start, group.end);
         match source {
-            Source::After { end: to, .. } | Source::Document(to) => end = *to,
+            Source::After { end: to, .. } | Source::Document { end: to, .. } => end = *to,
             Source::Before { from, .. } if group.class != Class::Regulation => start = *from,
             Source::Initials((from, to)) => (start, end) = (start.min(*from), end.max(*to)),
             _ => {}
         }
-        if matches!(source, Source::Document(_)) {
+        if matches!(source, Source::Document { sure: true, .. }) {
             return self.push((start, end), Found::Skipped(DOCUMENT));
         }
         if let Some(reason) = group.unread(self.draft, source) {
@@ -600,6 +430,7 @@ pub(super) fn scan(draft: &str, names: impl Fn(&str) -> Option<String>) -> Vec<S
         re: Patterns::get(),
         names,
         taken: 0,
+        notes: Vec::new(),
         out: Vec::new(),
     };
     scanner.run()

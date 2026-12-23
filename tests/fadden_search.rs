@@ -2507,7 +2507,10 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
     assert_eq!(report[0]["reason"], "its sentence may name another source");
     let report = values(search::cite_check(&connection, "See section 2-1.", None).unwrap());
     assert_eq!(report[0]["outcome"], "ambiguous");
-    assert_eq!(report[0]["reason"], "no title is named");
+    assert_eq!(
+        report[0]["reason"],
+        "the text does not clearly give it an Act"
+    );
     let draft = "See section 1 of the Sample Levy Act 2099.";
     let report = values(search::cite_check(&connection, draft, None).unwrap());
     assert_eq!(report[0]["outcome"], "ambiguous");
