@@ -709,17 +709,19 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   field. So the schema version stays the same: a reader finds the ruling tables in the
   index or does without them.
 - `cite-check` reads a UTF-8 draft for citations with the patterns `refs` uses, in
-  the long form (`section 8-1 of the ITAA 1997`), the short form (`s`, `ss`, `sec`,
-  `subs`, `subsec`, `para`, `subpara`, `div` and `subdiv`, with or without a full stop
+  the long form (`section 8-1 of the ITAA 1997`), the short form (`s`, `ss`, `§`, `sec`,
+  `sect`, `subs`, `subsec`, `para`, `subpara`, `div` and `subdiv`, with or without a full stop
   or plural `s`, and `s8-1` with no space) and the form that names the Act first
-  (`ITAA 1997 s 8-1`). It reports every citation with its line, one outcome and the
-  rows it reached. `--json`
-  prints one object per citation with the title's compilation, its
-  `sections.jsonl` digest and the digest of `sources.json`, which pin the result
-  to this build, and `retrieved`, the day the build obtained the title's EPUB.
-  `superseded` and the currency behind `resolved` come from `version_is_current`,
-  which a separate stage set from its own Register query, so `retrieved` does not
-  date them and a later amendment can outdate them. It makes no request. A citation naming no Act is checked
+  (`ITAA 1997 s 8-1`). An Act named first is the source only if nothing says otherwise:
+  `ITAA 1997 s 8 of that Act`, `Unlike the ITAA 1997, s 8` and `Under the ITAA 1997, s 5,
+  and s 8 of the Corporations Act 2001` leave the Act of the first section `ambiguous`.
+  It reports every citation with its line, one outcome and the rows it reached. `--json`
+  prints one object per citation with the title's compilation, its `sections.jsonl`
+  digest and the digest of `sources.json`, which pin the result to this build, and
+  `retrieved`, the day the build obtained the title's EPUB. `superseded` and the
+  currency behind `resolved` come from `version_is_current`, which a separate stage set
+  from its own Register query, so `retrieved` does not date them and a later amendment
+  can outdate them. It makes no request. A citation naming no Act is checked
   against the title `--title` gives. Exit codes (precedence `1`, `4`, `3`, `0`;
   `2` is raised during argument parsing):
 
@@ -744,10 +746,10 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   | `assumed` | No Act is named, and the title `--title` gives holds the provision. It never means the author meant that title |
   | `container_level` | A Division or Subdivision of a named current title, which is not a pinpoint |
   | `ambiguous` | No title is named and `--title` was not given, 2 titles share the cited name, several rows share the number, or `--title` was given and the citation's sentence may name another source |
-  | `multi_section` | A range such as `sections 8-1 to 8-10` or `ss 8-1–8-10`, of which only the first item is read |
+  | `multi_section` | A range such as `sections 8-1 to 8-10`, `ss 8-1 – 8-10` or `ss 8-1 ff`, or 2 numbers joined by a slash or a minus sign, of which only the first item is read |
   | `not_held` | The name is not a title or listed abbreviation in the index, or the title has no such row. For a section of a held title, `nearest` lists the sections it holds either side of the number |
   | `superseded` | The rows exist, but `sources.json` marks the title's captured compilation as not current |
-  | `unread` | Text that looks like a citation and was not checked against section rows: a regulation, an ATO ruling or guidance document, a provision of an Act given by initials the index does not list (`s 109 ITAA36`), a number in a form it does not read (`s 4.2 of the ITAA 1997`), or a list of which it read only part because its numbers are written differently (`ss 8AAB and 284-75`). `reason` says which |
+  | `unread` | Text that looks like a citation and was not checked against section rows: a regulation, an ATO ruling or guidance document, a paragraph of a ruling (`para 8 of TR 2022/1`), a provision of an Act given by initials the index does not list (`s 109 ITAA36`), a paragraph number alone after an Act, which may be of a document about it (`Guide to the ITAA 1997, para 8`), a number in a form it does not read (`s 4.2 of the ITAA 1997` or `s 999a`), or a list of which it read only part because its numbers are written differently (`ss 8AAB and 284-75`). `reason` says which |
 
   `nearest` is `null` for every other citation. It orders labels by each part's number,
   then its letters, so `8-5` comes before `8-10`, and it shows only what the title
@@ -755,8 +757,13 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 
   `resolved` means the draft names the title and the build holds a provision with that number. It does not
   show that the provision says what the draft claims or applied at any date.
-  A short form that names something other than a statute, such as `s 8 of the lease`,
-  is not a citation and is not listed. Nor are Parts, Chapters, Schedules and cases.
+  A short form that names something other than a statute, such as `s 8 of the lease`, is
+  not a citation and is not listed. Nor are Parts, Chapters, Schedules and cases, nor,
+  where no Act is named beside them, a short-form paragraph with no bracketed part
+  (`para 5`), a short-form Division given only as digits (`Div 40`), a decimal number
+  (`s 4.2`), a capital `S` or `SS` before digits alone unless it starts a sentence about
+  that section (`S 8 applies`), or a section in brackets after what a lease or like
+  document says. Check those yourself.
 
   A quotation is text in quotation marks (straight or curly, double or single) in
   a citation's sentence. Each citation lists its own under `quotations`, and each
@@ -833,7 +840,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   misses, such as `of Éire`, is what the `assumed` label is for.
 - `quote INDEX ROW_ID QUOTATION` grades one quotation against one row by the rules
   `cite-check` uses, for a quotation whose citation `cite-check` does not read, such as
-  `s 8-1`, or whose row you chose yourself. Give the quoted words without their
+  `8-1` with no `s`, or whose row you chose yourself. Give the quoted words without their
   quotation marks. It reports the grade, `matched_words`, `quote_words`, `other_rows`
   and `distinct` as `cite-check` does, with the row's compilation, current status,
   retrieval date, `sections.jsonl` digest and the digest of `sources.json`, and exits 1
@@ -998,15 +1005,15 @@ cargo run --manifest-path tools/drdebits_build/Cargo.toml --locked --release -- 
 
 The interface between the 2 is the file `authorities` writes: one key, `authorities`,
 listing `s <label> of the <Act>` for each section and each ruling id, as
-[above](#exporting-an-authorities-list). `cite-check` reads `section 8-1 of the Income
-Tax Assessment Act 1997` and `subsection 8-1(1) of` that Act, not `s 8-1`, and grades
-the quotation beside it. At DrDebits f745aa1 the 2 tools read different
-citation forms: that gate reads `s 8-1` or `section 8-1` of an Act named in full and
-ruling ids such as `TR 2022/1`, matches each with the list exactly, and does not read
-`subsection 8-1(1)`. So there `s 8-1(1)` goes to review even when `s 8-1` is listed, and
-a draft citing only `subsection 8-1(1)` passes the gate unchecked. A later gate may read
-more forms; its own pass note says which. A citation in a form only one tool reads is
-checked by that tool alone. `search quote` grades a
+[above](#exporting-an-authorities-list). `cite-check` reads `section 8-1` or `s 8-1` of
+the Income Tax Assessment Act 1997 and `subsection 8-1(1)` or `s 8-1(1)` of that Act,
+grades the quotation beside it and lists a ruling id as `unread`. At DrDebits f745aa1
+the 2 tools read different citation forms: that gate reads `s 8-1` or `section 8-1` of
+an Act named in full and ruling ids such as `TR 2022/1`, matches each with the list
+exactly, and does not read `subsection 8-1(1)`. So there `s 8-1(1)` goes to review even
+when `s 8-1` is listed, and a draft citing only `subsection 8-1(1)` passes the gate
+unchecked. A later gate may read more forms; its own pass note says which. A citation in
+a form only one tool reads is checked by that tool alone. `search quote` grades a
 quotation whose citation `cite-check` does not read. `tests/fadden_consumer_case.rs`
 runs the commands above, apart from the gate, on the fabricated search demo.
 

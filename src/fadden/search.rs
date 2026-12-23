@@ -3350,7 +3350,8 @@ pub fn cite_check(
     let commonwealth_titles = index_source(connection)?.is_none();
     let names = title_names(connection)?;
     let digest = sources_digest(connection)?;
-    let scanned = cite_scan::scan(draft, |text| {
+    let read = cite_scan::readable(draft);
+    let scanned = cite_scan::scan(&read, |text| {
         let abbreviations = ABBREVIATIONS.iter().map(|(short, _)| *short);
         let known = names.keys().map(String::as_str).chain(abbreviations);
         known
@@ -3374,7 +3375,7 @@ pub fn cite_check(
     };
     let ctx = CiteContext {
         connection,
-        draft,
+        draft: &read,
         own: own.as_deref(),
         names: &names,
         commonwealth_titles,
@@ -3383,15 +3384,21 @@ pub fn cite_check(
     };
     scanned
         .into_iter()
-        .map(|entry| match entry.found {
-            cite_scan::Found::Citation {
-                in_range,
-                act_trailing,
-                item,
-            } => citation_report(&ctx, item, in_range, act_trailing),
-            cite_scan::Found::Unread { text, reason } => {
-                let line = draft_quotes.breaks.line(entry.end);
-                Ok(unread_report(line, &text, reason, &digest))
+        .map(|entry| {
+            let citation = cite_scan::single_spaced(&draft[entry.start..entry.end]);
+            match entry.found {
+                cite_scan::Found::Citation {
+                    in_range,
+                    act_trailing,
+                    mut item,
+                } => {
+                    item.3 = citation;
+                    citation_report(&ctx, item, in_range, act_trailing)
+                }
+                cite_scan::Found::Unread { reason } => {
+                    let line = draft_quotes.breaks.line(entry.end);
+                    Ok(unread_report(line, &citation, reason, &digest))
+                }
             }
         })
         .collect()

@@ -2,8 +2,8 @@
 
 This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
 
-- Citation forms: `fadden search cite-check` now reads short forms (`s 8-1`, `s. 8-1`, `s8-1`, `ss 8-1 and 8-5`, `sec`, `subs`, `subsec`, `para`, `subpara`, `div` and `subdiv`, with pinpoints such as `s 100A(1)(a)`) and citations that name the Act first (`ITAA 1997 s 8-1`), and reports a range written with a dash as `multi_section`.
-- Unread text: `cite-check` lists text that looks like a citation and was not checked, such as a regulation, an ATO ruling or an Act given by initials the index does not list, with the outcome `unread` in text and `--json`.
+- Citation forms: `fadden search cite-check` now reads short forms (`s 8-1`, `s. 8-1`, `s8-1`, `ss 8-1 and 8-5`, `§ 8-1`, `sec`, `subs`, `subsec`, `para`, `subpara`, `div` and `subdiv`, with pinpoints such as `s 100A(1)(a)`) and citations that name the Act first (`ITAA 1997 s 8-1`), and reports a range written with a dash, a slash, `through` or `ff` as `multi_section`. An Act named first is not taken as the source of a provision that the text gives to another Act or document.
+- Unread text: `cite-check` lists text that looks like a citation and was not checked, such as a regulation, an ATO ruling, a paragraph of a ruling or an Act given by initials the index does not list, with the outcome `unread` in text and `--json`.
 - Exit codes: `cite-check` now exits `3` for a draft in which it finds no citation, which exited `0` before, and `4` if anything is `unread` and nothing fails. A draft whose citations all resolve still exits `0`, but one that also holds a form it did not read before is now judged on that too. Codes `1` and `2` keep their meanings. A script that runs `cite-check` on drafts with no citations should accept `3`.
 
 # v0.16.1
