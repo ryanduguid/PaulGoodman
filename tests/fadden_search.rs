@@ -5150,6 +5150,9 @@ fn cite_check_reads_each_citation_form_with_a_held_and_an_invented_section() {
             assert_eq!((got, items), (code, want), "{form}: {text}");
         }
     }
+    // The text looked back over can start inside a character.
+    let accented = format!("{} and ITAA 1997 s 8-1.", "\u{e9}".repeat(200));
+    assert_eq!(check_draft(&c, &accented, &[]).0, 0);
     let bare = "Under s 8-1 a loss is deductible.";
     assert_eq!(check_draft(&c, bare, &["--title", ITAA]).0, 0);
     assert_eq!(check_draft(&c, bare, &[]).0, 1);
