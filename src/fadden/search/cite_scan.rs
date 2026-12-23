@@ -3,50 +3,47 @@
 
 //! Draft scanner for `search cite-check`.
 //!
-//! Reads what `citations` reads, then the short forms (`s 8-1`, `ss 8-1 and 8-5`) and
-//! the forms that name the Act first (`ITAA 1997 s 8-1`), each normalised by
-//! `canonical_citation`. Text that looks like a citation and is none of these is
-//! `unread`, so that it is reported rather than passed over.
-use super::{
-    CLAUSE_VERB, FoundCitation, KEYWORD, LABEL, LIST_SEPARATOR, SOURCE_WORDS, YEAR,
-    canonical_citation, citations_with_spans, cited_in, hyphenated_label, in_title,
-    list_rest_pattern,
-};
-use crate::pyre;
+//! `Patterns::start` finds everything with the shape of a citation: a provision word before
+//! a number, or an ATO ruling's prefix. Each is read with every number joined to it, and
+//! each number ends in one [`Found`]: a citation, text that could not be read, or text
+//! skipped because the words beside it show that it is something else. A rule here may
+//! move a number from one to another. None may drop it.
+mod source;
 
-/// A provision word cut short, before a number. `S` and `SS` also start names and sizes:
-/// `Scanner::is_no_citation` tells them apart.
-const SHORT: &str = r"(?<![A-Za-z0-9'’.])(?P<kw>(?i:subparas?|subdivs?|subsecs?|subss?|paras?|sects?|secs?|divs?)(?:\.\s*|\s+)|[Ss][Ss]?(?:\.\s*|\s*)|§§?\s*)(?=\d)";
-/// Nouns that a number before them counts, so that it is no section's.
-const COUNTED: &str = r"\s*%|\s+(?:per\s?cent|clients?|customers?|people|persons?|staff|employees|taxpayers|companies|trusts|entities|partners|members|directors|parties|years?|months?|weeks?|days?|hours?|minutes?|items?|shares|units|dollars|cents|times|cases|invoices|payments|returns|assets|pages|copies|others|points|steps)\b";
-/// Documents other than legislation that have numbered sections.
-const DOCUMENTS: &str = "(?:sub)?leases?|contracts?|agreements?|deeds?|polic(?:y|ies)|handbooks?|manuals?|guides?|memorand(?:um|a)|reports?|submissions?|judgments?";
-/// A run of capitalised words that ends as a source's name does.
-const NAME: &str = r"[A-Z][\w'’]*(?:\s+(?:of|and|the|for|to|on|[A-Z(][\w'’()-]*))*?\s+(?:Act|Regulations?|Rules)\b(?:\s+(?:18|19|20)\d{2}\b)?";
-/// An Act's initials: `ITAA36`, `TAA`, `SISA` or `ITAA 1936`.
-const INITIALS: &str = r"(?:[A-Z]{2,}\d{2,4}|[A-Z]{2,}\s+(?:18|19|20)\d{2}|[A-Z]{2,}A)\b";
-/// Between an Act named first and its provision.
-const AFTER_ACT: &str = r"[*_]*(?:\s*\(Cth\)[*_]*)?(?:,?\s+Sch(?:edule|\.)?\s+\d+[A-Z]?)?,?\s+";
-/// What may stand before an Act that a comma parts from its provision (`Under the ITAA
-/// 1997, s 8-1`). After other words (`Unlike the ITAA 1997, s 8`) the provision may be
-/// another source's.
-const LEADS_IN: &str = r#"(?:(?:\A|[.!?;:>*—–|-]|\n[ \t]*\n)\s*|["“‘'(\[]|(?<![a-z])\n[ \t]*|(?:\b(?i:see|under|per|cf|and|or|also|both|by|apply|applies|applying|(?:pursuant|according|refers?)\s+to|(?:purposes?|terms|requirements|meaning)\s+of|accordance\s+with)|(?<![Aa]s )\b[Ii]n)\s+)(?:[Tt]he\s+)?\Z"#;
-/// Words that make an Act before a comma something other than the provision's source.
-const CONTRASTS: &str = r"\b(?i:unlike|contrary|contrast|compared|despite|notwithstanding|amend(?:ed|s|ing)|repealed|replaced|inserted|commentary|handbook|manual|guide|memorandum)\b[^.;:!?]*\Z";
-/// Lower-case words that say `s 8 of the ...` is still about a statute.
-const PROVISIONS: &str =
-    "(?:sub)?(?:section|paragraph|division)|part|chapter|item|(?:sub)?clause|provisions?";
+use std::sync::Arc;
+
+use super::cite_patterns::Patterns;
+use super::{FoundCitation, SUBDIVISION, hyphenated_label, section_key};
+use crate::pyre::{self, Caps, Re};
+use source::{Source, choose};
 
 const UNKNOWN_ACT: &str = "Act abbreviation is not recognised";
 const UNKNOWN_FORM: &str = "citation form could not be read";
 const CUT_SHORT: &str = "a number in this list could not be read";
+const NO_WORD: &str = "a number after a title, with no word such as `section` before it";
 const PARAGRAPH: &str = "a paragraph number alone may be of a document about the Act";
-const MONTH: &str =
-    r"(?:January|February|March|April|May|June|July|August|September|October|November|December)\b";
+const PART: &str = "a subsection or paragraph with no section number";
+const CLAUSE: &str = "clause and item citations are not checked against section rows";
+const REGULATION: &str = "regulation citation is not checked against section rows";
+const RULING: &str = "ATO ruling or guidance citation is not checked against section rows";
+
+const DOCUMENT: &str = "of a document that is not legislation";
+const DATE: &str = "a date";
+const COUNT: &str = "a count or an amount of time";
+const LIST_NUMBER: &str = "numbers an item of the draft's own list";
+const TITLE_YEAR: &str = "the year in a regulation's name";
+
+/// How far a pattern looks past where it starts, in bytes, before it is given the whole
+/// draft. It keeps the time a scan takes in line with the draft's length.
+const WINDOW: usize = 2_000;
+/// How far back a list is searched for provisions that share the title at its end.
+const MAX_SHARED: usize = 20;
+/// The longest list, in bytes, that each of its citations quotes whole.
+const MAX_QUOTED: usize = 1_000;
 
 type Span = (usize, usize);
 
-/// A citation read from a draft, or citation-like text that was not.
+/// Citation-like text from a draft.
 pub(super) struct Scanned {
     pub(super) start: usize,
     pub(super) end: usize,
@@ -56,45 +53,75 @@ pub(super) struct Scanned {
 pub(super) enum Found {
     Citation {
         in_range: bool,
-        /// Whether the title was named after the provision, so that `end` ends its name.
+        /// Whether the title was named after the provision, so that the item's end is its
+        /// name's.
         act_trailing: bool,
         item: FoundCitation,
     },
-    Unread {
-        reason: &'static str,
-    },
+    /// It could not be checked.
+    Unread(&'static str),
+    /// It is no citation of legislation.
+    Skipped(&'static str),
 }
 
-/// A title named after a short form's numbers or at the end of its list.
-struct TitleAfter {
-    /// Whether nothing stands between the numbers and the title.
-    direct: bool,
-    rest: String,
-    rest_end: usize,
-    end: usize,
-    act: Option<String>,
+#[derive(Clone, Copy, PartialEq)]
+enum Class {
+    Section,
+    Paragraph,
+    Division,
+    Clause,
+    Regulation,
+    Ruling,
 }
 
-/// Where a short form starts, how far its own numbers and title run, and that title.
-#[derive(Clone)]
-struct ShortTitle {
-    from: usize,
-    read_to: usize,
+struct Number {
+    at: Span,
+    /// Where its label ends, if it is one a section or Division can have.
+    label_end: Option<usize>,
+    in_range: bool,
+}
+
+/// A provision word and the numbers that follow it, as `ss 8-1, 8-5 and 8-10`.
+struct Group {
+    start: usize,
     end: usize,
-    rest: String,
-    act: Option<String>,
-    act_trailing: bool,
-    /// Whether an Act named before the numbers may not be theirs.
-    act_in_doubt: bool,
+    class: Class,
+    /// `s`, `sections` or the like, with no full stop.
+    word: String,
+    /// Whether only `and` or `or` stands between it and the group before it.
+    joined: bool,
+    numbers: Vec<Number>,
+}
+
+/// Groups that joiners such as `and` link, and what ended them if it is no citation.
+struct Chain {
+    groups: Vec<Group>,
+    skipped: Option<(Span, &'static str)>,
+}
+
+/// What follows a joiner.
+enum Next {
+    Group(Group),
+    Number(Number),
+    /// A `(2)` that belongs to the number before it, up to where this ends.
+    Part(usize),
+    Skipped(usize, &'static str),
+    Nothing,
+}
+
+/// A match and where the text it was found in starts.
+struct Hit<'a> {
+    caps: Caps<'a>,
+    base: usize,
 }
 
 struct Scanner<'a, F> {
     draft: &'a str,
-    /// `draft` with `*` for each `_` that marks emphasis.
-    marked: &'a str,
+    re: Arc<Patterns>,
     /// The longest held title or listed abbreviation that a text ends with.
     names: F,
-    consumed: Vec<Span>,
+    /// Where the last citation, with its title, ends.
+    taken: usize,
     out: Vec<Scanned>,
 }
 
@@ -102,57 +129,13 @@ pub(super) fn single_spaced(text: &str) -> String {
     crate::py::split_whitespace(text).join(" ")
 }
 
-/// `draft` with each `_` that `pattern` finds as a `*`, which no pattern here reads as
-/// part of a word or number. Every byte keeps its place.
-fn with_asterisks(draft: &str, pattern: &str) -> String {
-    pyre::re(pattern, 0).sub_with(draft, |found| {
+/// `draft` with `*` for each `_` that marks emphasis, as in `_s 8-1_`. No pattern reads a
+/// `*` as part of a word or number, and every byte keeps its place.
+pub(super) fn marked(draft: &str) -> String {
+    let emphasis = r"(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9_])";
+    pyre::re(emphasis, 0).sub_with(draft, |found| {
         found.get(0).expect("group 0").as_str().replace('_', "*")
     })
-}
-
-/// `draft` with asterisks for the underscores that would hide a provision's number (`_s
-/// 8-1_`) or stand around a citation (`_s 8-1 of the ITAA 1997_`).
-pub(super) fn readable(draft: &str) -> String {
-    let provision = format!(r"(?:(?<![A-Za-z0-9]){KEYWORD}s?\s+|{SHORT})\d");
-    let around = format!(r"(?<![A-Za-z0-9_])_+(?=[^\s_])[^_\n]*?{provision}[^_\n]*(?<!\s)_+");
-    let number = provision.replace("?P<kw>", "?:") + r"[^\s_]*_+";
-    with_asterisks(draft, &format!("(?:{around}|{number})(?![A-Za-z0-9_])"))
-}
-
-/// Whether `tail`, the text after `s 8`, names something other than a statute, as `of
-/// the lease` and `of Lease A` do.
-fn names_no_statute(tail: &str) -> bool {
-    let the = r"(?:the|an?|this|that|my|your|our|their|its|his|her)\s+";
-    let of = format!(r"^\s+of\s+{the}");
-    let source = format!(r"{of}(?:[a-z-]+\s+){{0,2}}?(?:{SOURCE_WORDS}|{PROVISIONS})\b");
-    let document = format!(
-        r"^\s+of\s+(?:{the})?(?:[\w'’-]+\s+){{0,2}}?(?i:{DOCUMENTS})\b(?![^.;:\n]{{0,80}}\b(?i:{SOURCE_WORDS})\b)"
-    );
-    pyre::re(&document, 0).match_at(tail, 0).is_some()
-        || (pyre::re(&format!("{of}[a-z]"), 0)
-            .match_at(tail, 0)
-            .is_some()
-            && pyre::re(&source, 0).match_at(tail, 0).is_none())
-}
-
-/// A provision word, long or short, of a later item in a list or range.
-fn any_keyword() -> String {
-    format!(
-        r"(?:{KEYWORD}s?\s+|(?:subpara|subdiv|subsec|subs|para|sect|sec|div|ss|s)s?\.?\s*|§§?\s*)"
-    )
-}
-
-/// Whether a provision word, such as `ss` or `sections`, is plural.
-fn is_plural(keyword: &str) -> bool {
-    let word = keyword.trim_end().trim_end_matches('.').to_lowercase();
-    word == "§§" || (word.ends_with('s') && !matches!(&*word, "s" | "subs"))
-}
-
-/// Whether `provision` is a paragraph with no bracketed part, as `para 8` is. An Act's
-/// paragraphs are `para 8-1(1)(a)`; a document about the Act has a `para 8`.
-fn is_plain_paragraph(provision: &str) -> bool {
-    let paragraph = pyre::re("(?i:sub)?(?i:para)", 0);
-    paragraph.match_at(provision, 0).is_some() && !provision.contains('(')
 }
 
 /// Where the last `count` characters of `text` that are not whitespace begin.
@@ -164,496 +147,460 @@ fn start_of_last(text: &str, count: usize) -> usize {
         .map_or(0, |(at, _)| at)
 }
 
+fn boundary_before(text: &str, mut at: usize) -> usize {
+    while !text.is_char_boundary(at) {
+        at -= 1;
+    }
+    at
+}
+
+/// How far past `at` a pattern first looks in `text`.
+pub(super) fn window_end(text: &str, at: usize) -> usize {
+    boundary_before(text, text.len().min(at + WINDOW))
+}
+
+impl Hit<'_> {
+    fn end(&self) -> usize {
+        self.base + self.caps.get(0).expect("group 0").end()
+    }
+
+    fn span(&self, name: &str) -> Option<Span> {
+        let found = self.caps.name(name)?;
+        Some((self.base + found.start(), self.base + found.end()))
+    }
+
+    fn text(&self, name: &str) -> &str {
+        self.caps.name(name).map_or("", |found| found.as_str())
+    }
+}
+
+impl Class {
+    fn of(word: &str) -> Class {
+        let word = word.to_lowercase();
+        let word = word.strip_prefix("sub").unwrap_or(&word);
+        match word.trim_start_matches('-').chars().next() {
+            Some('p') => Class::Paragraph,
+            Some('d') => Class::Division,
+            Some('c' | 'i') => Class::Clause,
+            Some('r') => Class::Regulation,
+            _ => Class::Section,
+        }
+    }
+}
+
+impl Group {
+    /// Whether the provision word is plural, as `ss` and `sections` are.
+    fn is_plural(&self) -> bool {
+        let word = self.word.to_lowercase();
+        word == "§§" || (word.ends_with('s') && !matches!(&*word, "s" | "subs" | "sub-s"))
+    }
+
+    fn push(&mut self, number: Number) {
+        self.end = number.at.1;
+        self.numbers.push(number);
+    }
+
+    /// Carry the last number on to `end`.
+    fn extend(&mut self, end: usize, in_range: bool) {
+        self.end = end;
+        let last = self.numbers.last_mut().expect("a group has a number");
+        last.at.1 = end;
+        last.in_range |= in_range;
+    }
+
+    /// The kind and key of `number`, if this group's provision can have it.
+    fn provision(&self, draft: &str, number: &Number) -> Option<(String, String)> {
+        let label = &draft[number.at.0..number.label_end?];
+        let key = section_key(label.split('(').next().unwrap_or(label));
+        let lettered = pyre::fullmatch(SUBDIVISION, 0, &key);
+        let whole = !label.contains('(');
+        let sub = self.word.to_lowercase().starts_with("sub");
+        let (kind, fits) = match self.class {
+            Class::Division if sub => ("subdivision", lettered && whole),
+            Class::Division => ("division", whole && !key.contains('-')),
+            _ => ("section", !lettered),
+        };
+        fits.then(|| (kind.to_string(), key))
+    }
+
+    /// Whether `other` numbers its sections as this group does.
+    fn numbered_like(&self, other: &Group, draft: &str) -> bool {
+        let first = |g: &Group| hyphenated_label(&draft[g.numbers[0].at.0..g.numbers[0].at.1]);
+        self.class == other.class && first(self) == first(other)
+    }
+
+    /// Why the whole group is unread, if it is.
+    fn unread(&self, draft: &str, source: &Source) -> Option<&'static str> {
+        let text = &draft[self.start..self.end];
+        let named_after = matches!(source, Source::After { act: Some(_), .. });
+        match self.class {
+            _ if matches!(source, Source::Initials(_)) => Some(UNKNOWN_ACT),
+            Class::Ruling => Some(RULING),
+            Class::Regulation => Some(REGULATION),
+            Class::Clause => Some(CLAUSE),
+            _ if draft[self.numbers[0].at.0..].starts_with('(') => Some(PART),
+            Class::Paragraph if !named_after && !text.contains('(') => Some(PARAGRAPH),
+            _ => None,
+        }
+    }
+}
+
 impl<'a, F: Fn(&str) -> Option<String>> Scanner<'a, F> {
-    fn is_consumed(&self, (start, end): Span) -> bool {
-        self.consumed.iter().any(|&(a, b)| start < b && a < end)
-    }
-
-    fn unread(&mut self, (start, end): Span, reason: &'static str) {
-        self.consumed.push((start, end));
-        self.out.push(Scanned {
-            start,
-            end,
-            found: Found::Unread { reason },
-        });
-    }
-
-    /// The text before a provision at `at` up to the end of an Act's name, if only what
-    /// `AFTER_ACT` allows lies between and no blank line does.
-    fn before(&self, at: usize) -> Option<&'a str> {
-        let mut from = at.saturating_sub(300);
-        while !self.draft.is_char_boundary(from) {
-            from += 1;
-        }
-        let gap = pyre::re(&format!("{AFTER_ACT}$"), 0).search(&self.draft[from..at])?;
-        let gap = gap.get(0).expect("group 0");
-        (gap.as_str().matches('\n').count() < 2).then(|| &self.draft[..from + gap.start()])
-    }
-
-    /// The held title or listed abbreviation named straight before a provision at `at`,
-    /// and where it starts. A capitalised word before it, other than one that starts a
-    /// sentence, makes it the end of another title's name.
-    fn known_act_before(&self, at: usize) -> Option<(usize, String)> {
-        let before = self.before(at)?;
-        let act = (self.names)(&single_spaced(&before[start_of_last(before, 200)..]))?;
-        let start = start_of_last(before, act.chars().filter(|c| !c.is_whitespace()).count());
-        let lead = &before[start_of_last(&before[..start], 100)..start];
-        let longer = pyre::re(r"[A-Z][\w'’)]*\s+$", 0).search(lead).is_some()
-            && pyre::re(r#"(?:\A|[.!?;:\n(>*_"“‘-])\s*[A-Z]\w*\s+$"#, 0)
-                .search(lead)
-                .is_none();
-        (!longer && !self.is_consumed((start, before.len()))).then_some((start, act))
-    }
-
-    /// Whether the text at `end`, after a provision's numbers, names another source for it:
-    /// `of` anything, a source or document it is `in` or `under`, or a name beside it that
-    /// has no provision of its own after it. `comma` lets a comma stand before that name.
-    fn has_source_after(&self, end: usize, comma: bool) -> bool {
-        let name = format!(
-            r"(?:{NAME}|{INITIALS}|(?!{MONTH}|(?:In|On|At|By|For|From|Since|During)\b)[A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|(?:[A-Z][\w'’]*\s+){{0,4}}?(?=[A-Z])(?i:{SOURCE_WORDS}|{DOCUMENTS})\b)(?!/)"
-        );
-        let the = r"(?:(?:the|an?|this|that|those|these|my|your|our|their|its|his|her)\s+)?";
-        let source = format!(
-            r"[\s,(*]+(?:in|under|within|from|pursuant\s+to)\s+{the}[*_]*(?:{name}|(?:(?!(?:the|an?)\b)[\w'’-]+\s+){{0,3}}?(?i:{SOURCE_WORDS}|{DOCUMENTS})\b)"
-        );
-        let comma = if comma { ",?" } else { "" };
-        let keyword = any_keyword();
-        let beside = format!(
-            r"(?!\s*\n\s*\n)[*_]*{comma}(?:\s+\(?|\s*[\[–—(]\s*|\s+-\s+)[*_]*(?:the\s+)?[*_]*{name}(?!(?:\s+{YEAR})?{AFTER_ACT}{keyword}\d)"
-        );
-        let of = r"[\s,(*]*\bof\b(?!\s+course\b)";
-        [of, &source, &beside]
-            .iter()
-            .any(|pattern| pyre::re(pattern, 0).match_at(self.marked, end).is_some())
-    }
-
-    /// Whether the held Act named from `from` and straight before the provision at `start`
-    /// is that provision's source. The provision's numbers, with any range, end at `end`.
-    fn is_source(&self, from: usize, start: usize, end: usize) -> bool {
-        let named = self.before(start).map_or(start, str::len);
-        let comma = self.draft[named..start].contains(',');
-        if is_plain_paragraph(&self.draft[start..end]) || self.has_source_after(end, comma) {
-            return false;
-        }
-        if !comma {
-            return true;
-        }
-        // `Under the X Act, s 5, and s 8 of the Y Act` may give the Y Act both.
-        let part = r"\([0-9A-Za-z]{1,6}\)";
-        let list = format!(
-            "(?:{LIST_SEPARATOR}{}?(?:{LABEL}|{part}))+{}",
-            any_keyword(),
-            in_title()
-        );
-        let lead = &self.marked[start_of_last(&self.marked[..from], 100)..from];
-        // A `*` that starts a list item stays.
-        let lead = pyre::re(r"\*(?!\s)|(?<=\S)\*", 0).sub("", lead);
-        pyre::re(&list, 0).match_at(self.draft, end).is_none()
-            && pyre::re(LEADS_IN, 0).search(&lead).is_some()
-            && pyre::re(CONTRASTS, 0).search(&lead).is_none()
-    }
-
-    /// Where a range that starts with the numbers from `start` to `at` ends. A dash, a
-    /// slash or a minus sign may also stand for a hyphen, so a number after one is never
-    /// passed over.
-    fn range_after(&self, start: usize, at: usize) -> Option<usize> {
-        let keyword = any_keyword();
-        let range = format!(
-            r"(?:(?:\s+(?:to|through|thru|until|till)\s+|\s*[‒–—―−/]\s*(?!{YEAR})|\s+-\s*(?!{YEAR})|\s*(?:~|…|\.\.+)\s*|:(?=\d)|\s+\.(?=\d)){keyword}?{LABEL}|\s*(?:ff\b|et\s+seq\b|onwards\b)|\s+and\s+following\b(?!\s+(?:the|this|that|an?)\b))"
-        );
-        let found = pyre::re(&range, 0).match_at(self.draft, at)?;
-        let end = found.get(0).expect("group 0").end();
-        (!self.is_count(start, end)).then_some(end)
-    }
-
-    /// Whether the number that ends at `end`, in a list or range from `start`, starts a
-    /// date or counts something (`s 8, 10 May` and `s 8 and 5 clients`).
-    fn is_count(&self, start: usize, end: usize) -> bool {
-        let mut words = self.draft[start..end].split(|c: char| c.is_ascii_digit());
-        let plural = words.next().is_some_and(is_plural);
-        let follows = |pattern: &str| pyre::re(pattern, 0).match_at(self.draft, end).is_some();
-        follows(&format!(r"\s+{MONTH}")) || (!plural && follows(COUNTED))
-    }
-
-    /// Where the list from `start` to `end` ends without a last number that is no
-    /// section's.
-    fn without_count(&self, start: usize, end: usize) -> Option<usize> {
-        let last = pyre::re(&format!(r"{LIST_SEPARATOR}\d+\Z"), 0);
-        let found = last.search(&self.draft[start..end])?;
-        self.is_count(start, end)
-            .then(|| start + found.get(0).expect("group 0").start())
-    }
-
-    /// The last `pattern` before the provision at `at`, with what `AFTER_ACT` allows between.
-    fn named_before(&self, at: usize, pattern: &str) -> Option<(usize, String)> {
-        let before = self.before(at)?;
-        let from = start_of_last(before, 200);
-        let lead = r"\b(?:(?:See|Under|In|Unlike)\s+)?(?:[Tt]he\s+)?";
-        let found = pyre::re(&format!("{lead}(?P<act>{pattern})$"), 0).search(&before[from..])?;
-        let act = found.name("act").expect("act");
-        let start = from + act.start();
-        (!self.is_consumed((start, before.len()))).then(|| (start, single_spaced(act.as_str())))
-    }
-
-    /// An Act named before the provision at `at` that is not held.
-    fn other_act_before(&self, at: usize) -> Option<(usize, String)> {
-        self.named_before(at, &format!(r"{NAME}(?:\s+\([A-Za-z]+\))?"))
-    }
-
-    fn initials_before(&self, at: usize) -> Option<usize> {
-        self.named_before(at, INITIALS).map(|(start, _)| start)
-    }
-
-    fn long_forms(&mut self) {
-        let to = pyre::re(&format!(r"\s+to\s+{LABEL}"), 0);
-        let rulings = self.consumed.clone();
-        for (start, mut item) in citations_with_spans(self.draft) {
-            // A paragraph of a ruling.
-            if rulings.iter().any(|&(a, b)| (a..b).contains(&start)) {
-                continue;
-            }
-            // `**section 8-1** of the ITAA 1997`
-            if item.2.is_none()
-                && self.draft[item.4..].starts_with('*')
-                && let Some(title) = self.title_after(item.4, "").filter(|title| title.direct)
-            {
-                (item.2, item.4) = (title.act, title.end);
-            }
-            let end = item.4;
-            let mut in_range = to.match_at(self.draft, end).is_some();
-            let mut act_trailing = true;
-            // `this Act` and a Schedule are titles too, though they give no name.
-            let titled = pyre::re(r"\s(?:of|in)\s", 0).search(&self.draft[start..end]);
-            if item.2.is_none() && titled.is_none() {
-                let range = self.range_after(start, end);
-                in_range |= range.is_some();
-                if self.without_count(start, end).is_none()
-                    && let Some((from, act)) = self.known_act_before(start)
-                    && self.is_source(from, start, range.unwrap_or(end))
-                {
-                    item.2 = Some(act);
-                    act_trailing = false;
-                }
-            }
-            self.consumed.push((start, end));
-            self.out.push(Scanned {
-                start,
-                end,
-                found: Found::Citation {
-                    in_range,
-                    act_trailing,
-                    item,
-                },
-            });
-        }
-    }
-
-    /// A list that mixes numbers written differently (`sections 8AAB and 284-75 of the
-    /// TAA 1953`) is read only as far as the first that differs.
-    fn long_lists_cut_short(&mut self) {
-        let pattern = format!(
-            r"\b{KEYWORD}s?\s+(?P<labels>{LABEL}(?:{LIST_SEPARATOR}{LABEL})+){}",
-            in_title()
-        );
-        for found in pyre::re(&pattern, 0).captures_iter(self.draft) {
-            let start = found.get(0).expect("group 0").start();
-            let labels = found.name("labels").expect("labels");
-            let read = self.out.iter().filter(|c| c.start == start).count();
-            if label_count(labels.as_str()) > read {
-                self.unread((start, labels.end()), CUT_SHORT);
-            }
-        }
-    }
-
-    fn short_forms(&mut self) {
-        let list = format!(r"(?:{LIST_SEPARATOR}|\s*&\s*)");
-        let pattern = pyre::re(&format!("{SHORT}(?P<labels>{LABEL}(?:{list}{LABEL})*)"), 0);
-        for found in pattern.captures_iter(self.draft) {
-            let whole = found.get(0).expect("group 0");
-            let end = self
-                .without_count(whole.start(), whole.end())
-                .unwrap_or(whole.end());
-            if !self.is_consumed((whole.start(), end)) {
-                let labels = &self.draft[found.name("labels").expect("labels").start()..end];
-                let keyword = found.name("kw").expect("kw").as_str();
-                self.short_form((whole.start(), end), keyword, labels);
-            }
-        }
-    }
-
-    /// The rest of a list after `at` and the title named at its end, as
-    /// `citations_with_spans` reads them after a long form.
-    fn title_after(&self, at: usize, labels: &str) -> Option<TitleAfter> {
-        let pattern = list_rest_pattern()
-            .replace(&format!(r"{KEYWORD}s?\s+"), &any_keyword())
-            .replace("Schedule", r"Sch(?:edule|\.)?");
-        let marked = &self.draft[at..];
-        let at = at + marked.len() - marked.trim_start_matches('*').len();
-        let found = pyre::re(&pattern, 0).match_at(self.draft, at)?;
-        let end = found.get(0).expect("group 0").end();
-        let rest = found.name("rest").expect("rest");
-        let more = found.name("more").expect("more").as_str();
-        let act = cited_in(&found, [3, 4]);
-        // `in June 2025` dates the sentence and names no title.
-        if act
-            .as_deref()
-            .is_some_and(|name| pyre::re(MONTH, 0).match_at(name, 0).is_some())
-        {
-            return None;
-        }
-        // Nor does `in this case`.
-        let this =
-            format!(r"\bthis\s+(?!(?:{SOURCE_WORDS}|{PROVISIONS}|(?i:{DOCUMENTS}))\b)[a-z]+\Z");
-        if act.is_none() && pyre::re(&this, 0).search(&self.draft[at..end]).is_some() {
-            return None;
-        }
-        let first = hyphenated_label(labels);
-        let same = pyre::re(LABEL, 0)
-            .find_iter(more)
-            .all(|label| hyphenated_label(label) == first);
-        let joined = same && pyre::re(CLAUSE_VERB, 0).match_at(self.draft, end).is_none();
-        (more.is_empty() || joined).then(|| TitleAfter {
-            direct: rest.as_str().is_empty() && more.is_empty(),
-            rest: rest.as_str().to_string(),
-            rest_end: if more.is_empty() { end } else { rest.end() },
-            end,
-            act,
+    /// `pattern` matched at `at`. Only a match that reaches the end of the window is
+    /// tried again on the whole draft.
+    fn at(&self, pattern: &Re, at: usize) -> Option<Hit<'a>> {
+        let base = boundary_before(self.draft, at.saturating_sub(32));
+        let stop = window_end(self.draft, at);
+        let hit = |stop: usize| {
+            let caps = pattern.match_at(&self.draft[base..stop], at - base)?;
+            Some(Hit { caps, base })
+        };
+        hit(stop).and_then(|found| match found.end() {
+            end if end == stop && stop < self.draft.len() => hit(self.draft.len()),
+            _ => Some(found),
         })
     }
 
-    /// The title of a short form at `start` whose numbers end at `read_to`.
-    fn short_title(&self, start: usize, read_to: usize, labels: &str) -> ShortTitle {
-        let bare = ShortTitle {
-            from: start,
-            read_to,
-            end: read_to,
-            rest: String::new(),
-            act: None,
-            act_trailing: true,
-            act_in_doubt: false,
-        };
-        let before = self.known_act_before(start);
-        let after = self.title_after(read_to, labels);
-        let first = |(from, act)| ShortTitle {
-            from,
-            act: Some(act),
-            act_trailing: false,
-            ..bare.clone()
-        };
-        // Only a title straight after the numbers outranks one straight before them.
-        if !after.as_ref().is_some_and(|title| title.direct)
-            && let Some((from, act)) = &before
-            && self.is_source(*from, start, read_to)
-        {
-            return first((*from, act.clone()));
-        }
-        if let Some(title) = after {
-            return ShortTitle {
-                read_to: title.rest_end,
-                end: title.end,
-                rest: title.rest,
-                act: title.act,
-                ..bare
-            };
-        }
-        let beside = format!(r"[*_]*[ \t]+\(?(?:the\s+)?[*_]*(?P<act>{NAME}|[A-Z]*TAA\s+{YEAR})");
-        if let Some(found) = pyre::re(&beside, 0).match_at(self.draft, read_to) {
-            let name = found.name("act").expect("act");
-            return ShortTitle {
-                read_to: name.end(),
-                end: name.end(),
-                act: Some(single_spaced(name.as_str())),
-                ..bare
-            };
-        }
-        if before.is_some() {
-            return ShortTitle {
-                act_in_doubt: true,
-                ..bare
-            };
-        }
-        self.other_act_before(start).map_or(bare.clone(), first)
+    fn end_at(&self, pattern: &Re, at: usize) -> Option<usize> {
+        self.at(pattern, at).map(|found| found.end())
     }
 
-    /// Whether the short form from `start` to `end`, which names no Act, is ordinary text:
-    /// `paras 5-7 below`, `Div 1 footballers`, `5 s 3 times`, `the SS 396`, `class S 4 shares`
-    /// or `The lease says otherwise (s 8)`.
-    fn is_no_citation(&self, (start, end): Span, keyword: &str, labels: &str) -> bool {
-        let follows = |pattern: &str| pyre::re(pattern, 0).match_at(self.draft, end).is_some();
-        if is_plain_paragraph(&self.draft[start..end]) {
-            return true;
-        }
-        if labels.contains(|c: char| c == '(' || c.is_ascii_uppercase())
-            || labels.contains(['-', '‐', '‑'])
-        {
-            return false;
-        }
-        let before = &self.draft[start_of_last(&self.draft[..start], 100)..start];
-        let precedes = |pattern: &str| pyre::re(pattern, 0).search(before).is_some();
-        if matches!(keyword, "S" | "SS") {
-            let source = format!(
-                r"\s+(?:of|in|under)\s+(?:the\s+|this\s+|that\s+)?(?:[\w'’()-]+\s+){{0,6}}?(?=[A-Z])(?i:{SOURCE_WORDS})\b"
-            );
-            let subject =
-                keyword == "S" && precedes(r"(?:\A|[.!?:;]\s|\n)\s*\Z") && follows(CLAUSE_VERB);
-            return !subject && !follows(&source);
-        }
-        let lower = keyword.to_lowercase();
-        let seconds = precedes(r"(?<!\d)\d{1,3}\s+\Z")
-            && !precedes(
-                r"(?i:\b(?:sch(?:edule)?|p(?:ar)?t|ch(?:apter)?|(?:sub)?div(?:ision)?)\.?)\s+\d+\s+\Z",
-            );
-        let document = format!(
-            r"\b(?i:{DOCUMENTS})(?:\s+(?:also\s+)?(?:says?|provides?|states?|requires?|allows?|permits?|gives?)\b(?:(?!\b(?:under|by|Act)\b)[^.;:!?\n()])*)?\s*\(\Z"
-        );
-        lower.contains("div") || seconds || (precedes(&document) && follows(r"\s*\)"))
+    fn push(&mut self, (start, end): Span, found: Found) {
+        self.out.push(Scanned { start, end, found });
     }
 
-    fn short_form(&mut self, (start, labels_end): Span, keyword: &str, labels: &str) {
-        let draft = self.draft;
-        let range = self.range_after(start, labels_end);
-        let read_to = range.unwrap_or(labels_end);
-        let keyword = keyword.trim_end().trim_end_matches('.');
-        if names_no_statute(&draft[read_to..]) {
-            return;
-        }
-        let title = self.short_title(start, read_to, labels);
-        if title.act.is_none() && title.end == read_to {
-            let after = format!(r"[*_]*\s+(?:(?:of|in)\s+)?(?:the\s+)?\(?{INITIALS}");
-            if let Some(found) = pyre::re(&after, 0).match_at(draft, read_to) {
-                let end = found.get(0).expect("group 0").end();
-                return self.unread((start, end), UNKNOWN_ACT);
-            }
-            if !title.act_in_doubt
-                && let Some(from) = self.initials_before(start)
-            {
-                return self.unread((from, read_to), UNKNOWN_ACT);
-            }
-            if !title.act_in_doubt && self.is_no_citation((start, read_to), keyword, labels) {
-                self.consumed.push((start, read_to));
-                return;
-            }
-        }
-        if is_plain_paragraph(&draft[start..read_to]) && (title.act_in_doubt || !title.act_trailing)
-        {
-            return self.unread((start, read_to), PARAGRAPH);
-        }
-        self.consumed.push((title.from, title.read_to));
-        // `canonical_citation` knows each keyword's singular, and `subs` and `ss`.
-        let keyword = keyword.to_lowercase();
-        let keyword = match keyword.strip_suffix('s') {
-            _ if keyword.starts_with("sect") || keyword.starts_with('§') => "s",
-            Some(singular) if singular.len() > 1 && singular != "sub" => singular,
-            _ => &keyword,
-        };
-        // Any title makes the whole list readable; the one cited replaces it below.
-        let numbers = format!("{}{}", labels.replace('&', " and "), title.rest);
-        let read = canonical_citation(&format!("{keyword} {numbers} of ITAA 1997"))
-            .map_or_else(Vec::new, |text| citations_with_spans(&text));
-        let cut_short = label_count(&numbers) > read.len();
-        for (_, (kind, key, ..)) in read {
-            self.out.push(Scanned {
-                start: title.from,
-                end: title.end,
-                found: Found::Citation {
-                    in_range: range.is_some(),
-                    act_trailing: title.act_trailing,
-                    item: (kind, key, title.act.clone(), String::new(), title.end),
-                },
-            });
-        }
-        if cut_short {
-            self.unread((title.from, title.read_to), CUT_SHORT);
-        }
-    }
-
-    /// A provision word and a number no other pattern reads (`s 4.2`, `ss 8-1-8-5` or `s
-    /// 999a`), if an Act is named beside it or it ends as only a section's number does.
-    fn unknown_forms(&mut self) {
-        let pattern =
-            format!(r"(?:\b{KEYWORD}s?\s+|{SHORT})\d(?:[\w.‐‑−/-]*\w)?(?:\([^()\s]{{1,6}}\))*");
-        let title = format!(r"[*_]*\s+(?:of|in)\s+(?:the\s+)?[*_]*(?:{NAME}|{INITIALS})");
-        for found in pyre::re(&pattern, 0).captures_iter(self.draft) {
-            let whole = found.get(0).expect("group 0");
-            let (start, end) = (whole.start(), whole.end());
-            if self.is_consumed((start, end)) || names_no_statute(&self.draft[end..]) {
+    fn run(mut self) -> Vec<Scanned> {
+        let patterns = self.re.clone();
+        let mut from = 0;
+        for found in patterns.start.captures_iter(self.draft) {
+            let hit = Hit {
+                caps: found,
+                base: 0,
+            };
+            let start = hit.caps.get(0).expect("group 0").start();
+            if start < from {
                 continue;
             }
-            let before = self
-                .known_act_before(start)
-                .or_else(|| self.other_act_before(start))
-                .map(|(from, _)| from)
-                .or_else(|| self.initials_before(start));
-            let after = pyre::re(&title, 0).match_at(self.draft, end);
-            let hyphen = "[-‐‑]";
-            let section = format!(
-                r"(?:ss?|(?i:sect?s?|(?:sub)?sections?|subs|subsecs?|§§?))\.?\s+\d+[A-Z]*(?:(?:{hyphen}\d+[A-Z]*)?[a-z]|(?:{hyphen}\d+[A-Z]*){{2,}})(?:\([^()\s]{{1,6}}\))*"
-            );
-            if let Some(after) = after {
-                self.unread((start, after.get(0).expect("group 0").end()), UNKNOWN_FORM);
-            } else if let Some(from) = before {
-                self.unread((from, end), UNKNOWN_FORM);
-            } else if pyre::fullmatch(&section, 0, whole.as_str()) {
-                self.unread((start, end), UNKNOWN_FORM);
+            let group = match hit.span("ruling") {
+                Some(at) => self.ruling(start, at),
+                None => self.group(hit, start),
+            };
+            let mut next = Some(self.chain(group));
+            while let Some(chain) = next {
+                (from, next) = self.resolve(chain);
             }
+        }
+        self.out
+    }
+
+    fn ruling(&self, start: usize, at: Span) -> Group {
+        Group {
+            start,
+            end: at.1,
+            class: Class::Ruling,
+            word: String::new(),
+            joined: false,
+            numbers: vec![Number {
+                at,
+                label_end: None,
+                in_range: false,
+            }],
         }
     }
 
-    fn unread_matches(&mut self, pattern: &str, reason: &'static str) {
-        for found in pyre::re(pattern, 0).captures_iter(self.draft) {
-            let whole = found.get(0).expect("group 0");
-            let span = (whole.start(), whole.end());
-            if !self.is_consumed(span) && !names_no_statute(&self.draft[span.1..]) {
-                self.unread(span, reason);
+    /// Whether `head` introduces a bracketed part, as `subsection (2)` does.
+    fn is_part(&self, head: &Hit<'_>) -> bool {
+        let word = head.text("word");
+        let sub = word.to_lowercase().starts_with("sub") || Class::of(word) == Class::Paragraph;
+        let bracketed = sub && head.text("gap").ends_with('(');
+        bracketed && self.end_at(&self.re.part, head.end() - 1).is_some()
+    }
+
+    /// The group whose word and gap `head` found, with its first number.
+    fn group(&self, mut head: Hit<'a>, start: usize) -> Group {
+        // `subsection (2) of section 8-1` cites section 8-1.
+        while self.is_part(&head)
+            && let Some(whole) = self.at(&self.re.part_of, head.end() - 1)
+        {
+            head = whole;
+        }
+        let word = head.text("word").to_string();
+        let class = Class::of(&word);
+        let at = head.end() - usize::from(self.is_part(&head));
+        let plain = |c: char| c.is_whitespace() || matches!(c, '*' | '.');
+        let number = self.number(at, class, head.text("gap").chars().all(plain));
+        Group {
+            start,
+            end: number.at.1,
+            class,
+            word,
+            joined: false,
+            numbers: vec![number],
+        }
+    }
+
+    fn number(&self, at: usize, class: Class, plain: bool) -> Number {
+        let checked = matches!(class, Class::Section | Class::Paragraph | Class::Division);
+        let label_end = self.end_at(&self.re.label, at).filter(|_| plain && checked);
+        let end = label_end.or_else(|| self.end_at(&self.re.token, at));
+        let mut end = end.expect("a number starts here");
+        if !plain && !self.draft[at..].starts_with('(') {
+            end = self.end_at(&self.re.closed, end).unwrap_or(end);
+        }
+        Number {
+            at: (at, end),
+            label_end,
+            in_range: false,
+        }
+    }
+
+    /// `group` and every number joined to it.
+    fn chain(&self, group: Group) -> Chain {
+        let mut groups = vec![group];
+        loop {
+            let last = groups.last_mut().expect("a chain has a group");
+            if let Some(end) = self.end_at(&self.re.following, last.end) {
+                last.extend(end, true);
+                continue;
             }
+            if let Some(end) = self.end_at(&self.re.spaced_part, last.end) {
+                last.extend(end, false);
+                continue;
+            }
+            let joiner = self.at(&self.re.joiner, last.end);
+            let Some(joiner) = joiner.filter(|j| j.text("joiner").matches('\n').count() < 2) else {
+                break;
+            };
+            let range = joiner.span("range").is_some();
+            match self.next(&joiner, last) {
+                Next::Group(group) if range => last.extend(group.end, true),
+                Next::Number(number) if range => last.extend(number.at.1, true),
+                Next::Group(group) => groups.push(group),
+                Next::Number(number) => last.push(number),
+                Next::Part(end) => last.extend(end, false),
+                Next::Skipped(end, reason) => {
+                    let skipped = Some(((joiner.end(), end), reason));
+                    return Chain { groups, skipped };
+                }
+                Next::Nothing => break,
+            }
+        }
+        Chain {
+            groups,
+            skipped: None,
+        }
+    }
+
+    /// What stands after `joiner`, which follows `group`.
+    fn next(&self, joiner: &Hit<'_>, group: &Group) -> Next {
+        let at = joiner.end();
+        if let Some(head) = self.at(&self.re.head, at) {
+            if self.is_part(&head) && self.at(&self.re.part_of, head.end() - 1).is_none() {
+                let parts = self.end_at(&self.re.token, head.end() - 1);
+                return Next::Part(parts.expect("a part starts here"));
+            }
+            let mut next = self.group(head, at);
+            next.joined = joiner.span("and").is_some();
+            return Next::Group(next);
+        }
+        if let Some((end, reason)) = self.other_number(joiner, group) {
+            return Next::Skipped(end, reason);
+        }
+        if let Some(end) = self.end_at(&self.re.part, at) {
+            return Next::Part(end);
+        }
+        match self.at(&self.re.opened, at) {
+            Some(open) => {
+                let plain = open.text("open").is_empty();
+                Next::Number(self.number(open.end(), group.class, plain))
+            }
+            None => Next::Nothing,
+        }
+    }
+
+    /// Where the number after `joiner` ends and what it is, if the text beside it shows
+    /// that it is no provision's: `s 8, 10 May 2026` and `s 8 and 5 clients`.
+    fn other_number(&self, joiner: &Hit<'_>, group: &Group) -> Option<(usize, &'static str)> {
+        let at = joiner.end();
+        if let Some(end) = self.end_at(&self.re.date, at) {
+            return Some((end, DATE));
+        }
+        if joiner.span("dash").is_some()
+            && let Some(end) = self.end_at(&self.re.year, at)
+        {
+            return Some((end, DATE));
+        }
+        if !group.is_plural()
+            && let Some(end) = self.end_at(&self.re.count, at)
+        {
+            return Some((end, COUNT));
+        }
+        let listed = joiner.text("joiner").contains('\n') && !joiner.text("stop").is_empty();
+        let end = self.end_at(&self.re.list_number, at).filter(|_| listed)?;
+        self.follows_list_number(group.start, &self.draft[at..end])
+            .then_some((end, LIST_NUMBER))
+    }
+
+    /// Whether the line that `at` is on starts with the number before `marker`, as `1.`
+    /// comes before `2.`.
+    fn follows_list_number(&self, at: usize, marker: &str) -> bool {
+        let line = self.draft[..at]
+            .rfind('\n')
+            .map_or(0, |newline| newline + 1);
+        let number = |text: &str| -> Option<u32> {
+            let digits = text.trim_start().split(['.', ')']).next()?;
+            digits.parse().ok()
+        };
+        let first = number(&self.draft[line..at]);
+        first.is_some_and(|n| Some(n + 1) == number(marker))
+    }
+
+    /// Report each group of `chain`. Returns where the scan goes on, and the chain of a
+    /// ruling that the last group is a paragraph of.
+    fn resolve(&mut self, chain: Chain) -> (usize, Option<Chain>) {
+        let Chain { groups, skipped } = chain;
+        let (start, end) = (groups[0].start, groups[groups.len() - 1].end);
+        if let Some((mut end, reason)) = self.no_citation(&groups[0]) {
+            self.push((start, end), Found::Skipped(reason));
+            // The scan finds any later group again by its own word.
+            if groups.len() == 1
+                && let Some((span, reason)) = skipped
+            {
+                self.push(span, Found::Skipped(reason));
+                end = span.1;
+            }
+            return (end, None);
+        }
+        let (mut before, comma) = self.source_before(start, end);
+        let after = match groups[groups.len() - 1].class {
+            Class::Ruling => Source::Unnamed,
+            _ => self.source_after(end, &before, comma),
+        };
+        let shared = self.first_sharing(&groups, &after);
+        if comma && shared > 0 && matches!(after, Source::After { .. }) {
+            // `Under the X Act, s 5, and s 8 of the Y Act` may give the Y Act both.
+            before = Source::Doubtful;
+        }
+        for (i, group) in groups.iter().enumerate() {
+            if i == shared
+                && let Source::Ruling(at) = after
+            {
+                let ruling = self.ruling(group.start, at);
+                return (at.1, Some(self.chain(ruling)));
+            }
+            let first = if i == 0 { &before } else { &Source::Unnamed };
+            let after = if i < shared { &Source::Unnamed } else { &after };
+            let last = i + 1 == groups.len();
+            let source = choose(first, after, last, group.numbers.len() > 1);
+            self.report(group, source);
+        }
+        self.taken = match after {
+            Source::After { end, .. } | Source::Document(end) | Source::Initials((_, end)) => end,
+            _ => end,
+        };
+        let from = skipped.map_or(self.taken, |((_, end), _)| end);
+        if let Some((span, reason)) = skipped {
+            self.push(span, Found::Skipped(reason));
+        }
+        (self.strays(from), None)
+    }
+
+    /// Report the numbers that a list goes on with after a title. Returns where they end.
+    fn strays(&mut self, mut from: usize) -> usize {
+        while let Some(stray) = self.at(&self.re.stray, from) {
+            from = stray.end();
+            let number = stray.span("number").expect("number");
+            self.push(number, Found::Unread(NO_WORD));
+        }
+        from
+    }
+
+    /// Where `group` ends and what it is, if its only number is no provision's.
+    fn no_citation(&self, group: &Group) -> Option<(usize, &'static str)> {
+        let [number] = &group.numbers[..] else {
+            return None;
+        };
+        if let Some(end) = self.end_at(&self.re.own_count, group.start) {
+            return Some((end, COUNT));
+        }
+        let lead = &self.draft[start_of_last(&self.draft[..group.start], 40)..group.start];
+        if self.re.title_lead.search(lead).is_some()
+            && let Some(end) = self.end_at(&self.re.title_year, group.start)
+        {
+            return Some((end, TITLE_YEAR));
+        }
+        // `agenda item 3`
+        let unchecked = matches!(group.class, Class::Clause | Class::Paragraph);
+        (unchecked && self.re.document_lead.search(lead).is_some())
+            .then_some((number.at.1, DOCUMENT))
+    }
+
+    /// The first of `groups` that the source `after` the last of them is also the source
+    /// of. Only `and` or `or` may join them. In `It applies to s 6 and s 7 of the X Act
+    /// applies`, s 7 starts a clause of its own.
+    fn first_sharing(&self, groups: &[Group], after: &Source) -> usize {
+        let last = groups.len() - 1;
+        let end = match after {
+            Source::After { end, .. } | Source::Document(end) | Source::Ruling((_, end)) => *end,
+            _ => return last,
+        };
+        if self.at(&self.re.clause_verb, end).is_some() {
+            return last;
+        }
+        let shares = |i: &usize| {
+            groups[i + 1].joined && groups[*i].numbered_like(&groups[i + 1], self.draft)
+        };
+        let earlier = (last.saturating_sub(MAX_SHARED)..last).rev();
+        last - earlier.take_while(shares).count()
+    }
+
+    fn report(&mut self, group: &Group, source: &Source) {
+        let (mut start, mut end) = (group.start, group.end);
+        match source {
+            Source::After { end: to, .. } | Source::Document(to) => end = *to,
+            Source::Before { from, .. } if group.class != Class::Regulation => start = *from,
+            Source::Initials((from, to)) => (start, end) = (start.min(*from), end.max(*to)),
+            _ => {}
+        }
+        if matches!(source, Source::Document(_)) {
+            return self.push((start, end), Found::Skipped(DOCUMENT));
+        }
+        if let Some(reason) = group.unread(self.draft, source) {
+            return self.push((start, end), Found::Unread(reason));
+        }
+        let alone = group.numbers.len() == 1;
+        let act = match source {
+            Source::After { act, .. } => act.clone(),
+            Source::Before { act, .. } => Some(act.clone()),
+            _ => None,
+        };
+        for number in &group.numbers {
+            let quoted = alone || end - start <= MAX_QUOTED;
+            let Some((kind, key)) = group.provision(self.draft, number) else {
+                let reason = if alone { UNKNOWN_FORM } else { CUT_SHORT };
+                let span = if alone { (start, end) } else { number.at };
+                self.push(span, Found::Unread(reason));
+                continue;
+            };
+            let found = Found::Citation {
+                in_range: number.in_range,
+                act_trailing: !matches!(source, Source::Before { .. }),
+                item: (kind, key, act.clone(), String::new(), end),
+            };
+            self.push(if quoted { (start, end) } else { number.at }, found);
         }
     }
 }
 
-/// How many numbers a list holds, leaving out a `(4)` that continues the one before it.
-fn label_count(labels: &str) -> usize {
-    pyre::re(LIST_SEPARATOR, 0)
-        .split(labels)
-        .into_iter()
-        .filter(|label| !label.is_empty() && !label.starts_with('('))
-        .count()
-}
-
-/// Every citation `cite-check` finds in `draft`, in its order, and the citation-like text
-/// it could not read. `names` gives the longest title or abbreviation a text ends with.
+/// Everything in `draft`, as `marked` gives it, with the shape of a citation, in its order.
+/// `names` gives the longest title or abbreviation a text ends with.
 pub(super) fn scan(draft: &str, names: impl Fn(&str) -> Option<String>) -> Vec<Scanned> {
-    let marked = with_asterisks(draft, r"(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9_])");
-    let mut scanner = Scanner {
+    let scanner = Scanner {
         draft,
-        marked: &marked,
+        re: Patterns::get(),
         names,
-        consumed: Vec::new(),
+        taken: 0,
         out: Vec::new(),
     };
-    // A year after `IT` is a ruling's number unless a noun follows (`IT 2000 staff`).
-    let year = r"(?:19|20)\d{2}";
-    let ruling = format!(
-        r"(?<![A-Za-z0-9'’.])(?:(?:(?:PS\s+LA|PS\s+GA|GSTR|GSTD|SMSFRB?|SMSFD|PCG|LCR|SGR|SGD|FTR|TR|TD)\s+\d{{2,4}}|(?:MT|CR|PR|ER|TA|ID|IT)\s+(?:9\d|{year}))/D?\d+[A-Z0-9]*|IT\s+(?:(?!{year}\s+[a-z])|(?=\d{{4}}(?:{CLAUSE_VERB}|\s+(?:and|or|of|in|at|on|to|for|as|which|that|says|states|deals|the|this|it|we|you|an?|if|when|where|but|so)\b)))\d{{3,4}})\b"
-    );
-    let paragraph = r"\d+[A-Z]?(?:\([0-9A-Za-z]{1,6}\))*";
-    scanner.unread_matches(
-        &format!(
-            r"(?:(?:\b{KEYWORD}s?\s+|{SHORT}){paragraph}(?:(?:{LIST_SEPARATOR}|\s+to\s+|\s*[-–—]\s*){paragraph})*\s+(?:of|in)\s+(?:the\s+)?(?:(?:[A-Z][a-z]+\s+){{0,3}}(?:Ruling|Determination|Guideline)\s+)?)?{ruling}"
-        ),
-        "ATO ruling or guidance citation is not checked against section rows",
-    );
-    scanner.long_forms();
-    scanner.long_lists_cut_short();
-    scanner.short_forms();
-    scanner.unknown_forms();
-    let number = r"\d+[A-Z]?(?:[.-]\d+[A-Z]?)*(?:\([0-9A-Za-z]{1,6}\))*";
-    scanner.unread_matches(
-        &format!(
-            r"(?<![A-Za-z0-9'’.])[Rr]eg(?:ulation)?s?\.?\s+(?!{YEAR}){number}(?:{LIST_SEPARATOR}{number})*(?:\s+(?:of|in)\s+(?:the\s+)?{NAME})?"
-        ),
-        "regulation citation is not checked against section rows",
-    );
-    let mut out = scanner.out;
-    out.sort_by_key(|c| (c.start, c.end));
-    out
+    scanner.run()
 }

@@ -708,17 +708,45 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   for byte what an earlier build wrote and `refs --json` has no `cited_by_rulings`
   field. So the schema version stays the same: a reader finds the ruling tables in the
   index or does without them.
-- `cite-check` reads a UTF-8 draft for citations with the patterns `refs` uses, in
-  the long form (`section 8-1 of the ITAA 1997`), the short form (`s`, `ss`, `§`, `sec`,
-  `sect`, `subs`, `subsec`, `para`, `subpara`, `div` and `subdiv`, with or without a full stop
-  or plural `s`, and `s8-1` with no space) and the form that names the Act first
-  (`ITAA 1997 s 8-1`). An Act named first is the source only if nothing says otherwise:
-  `ITAA 1997 s 8 of that Act`, `Unlike the ITAA 1997, s 8` and `Under the ITAA 1997, s 5,
-  and s 8 of the Corporations Act 2001` leave the Act of the first section `ambiguous`.
+- `cite-check` reads a UTF-8 draft and accounts for everything in it that looks like a
+  citation. Each number after a provision word, and each number joined to it in a list or
+  range, is a citation with an outcome, `unread` (it could not be checked) or `skipped`
+  (the words beside it show that it is something else).
+
+  The provision words are `section`, `paragraph`, `division`, `clause`, `item` and
+  `regulation`, their short forms `s`, `ss`, `§`, `sec`, `sect`, `sctn`, `para`, `div`,
+  `cl` and `reg`, each of these with `sub` before it, and their plurals, in any letter
+  case. A full stop, a space, a line break, `no`, `number`, an opening bracket or a
+  quotation mark may stand before the number. 2 kinds of word are read more narrowly,
+  as they are common in prose:
+
+  - A bare `r` or `rr` counts only before a decimal number (`r 13.22`), before a number
+    `of` named regulations or rules, or after a regulation's year (`SIS Regulations 1994
+    r 12`).
+  - An ATO ruling counts by its prefix, with or without a space before the number. `TR`,
+    `TD`, `PCG`, `LCR` and other prefixes with no common meaning need no slash. `MT`,
+    `CR`, `PR`, `ER`, `TA` and `ID` need a year and a slash (`CR 2023/12`), and so does a
+    prefix in lower case. `IT` also counts before 3 or 4 digits (`IT 2650`).
+
+  An `s` straight after a letter or digit and an apostrophe (`the Act's 2 parts`), and
+  the `S` of `U.S. 100`, are not provision words. Parts, Chapters, Schedules and cases
+  are not read, and nor is a number that no provision word introduces or list joins to
+  one. Check those yourself.
+
+  A section is checked against an Act only if the text gives it that Act: after the
+  number (`s 8-1 of the ITAA 1997`), straight before it (`ITAA 1997 s 8-1`), or before a
+  comma in a plain lead-in (`Under the ITAA 1997, s 8-1 applies`). A negative or a
+  contrast before the Act (`Unless taxed under the ITAA 1936, s 8 applies`), another
+  source after the number (`ITAA 1997 s 8 of that Act`) or 2 Acts that could each be the
+  source (`Under the ITAA 1997, s 5, and s 8 of the Corporations Act 2001`) leaves the
+  section `ambiguous`.
+
   It reports every citation with its line, one outcome and the rows it reached. `--json`
-  prints one object per citation with the title's compilation, its `sections.jsonl`
-  digest and the digest of `sources.json`, which pin the result to this build, and
-  `retrieved`, the day the build obtained the title's EPUB. `superseded` and the
+  prints one object per citation, unread item and skipped item, all with the same
+  fields: `outcome` says which it is, and `reason` says why an item was not checked. A
+  citation has the title's compilation, its `sections.jsonl` digest and the digest of
+  `sources.json`, which pin the result to this build, and `retrieved`, the day the build
+  obtained the title's EPUB. `superseded` and the
   currency behind `resolved` come from `version_is_current`, which a separate stage set
   from its own Register query, so `retrieved` does not date them and a later amendment
   can outdate them. It makes no request. A citation naming no Act is checked
@@ -733,7 +761,8 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
     `--as-at` status is not `captured`, `--title` names a title that is not
     `captured`, or reading the draft or index failed.
   - `2`: command-line usage error.
-  - `3`: no citation was read and no unread citation-like text was found.
+  - `3`: no citation was read and nothing is `unread`. A draft with only `skipped`
+    entries exits `3`.
   - `4`: one or more items were reported as `unread`, with no exit `1` failure.
 
   `--as-at DATE` adds each cited title's status on that date and leaves outcomes
@@ -749,7 +778,8 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   | `multi_section` | A range such as `sections 8-1 to 8-10`, `ss 8-1 – 8-10` or `ss 8-1 ff`, or 2 numbers joined by a slash or a minus sign, of which only the first item is read |
   | `not_held` | The name is not a title or listed abbreviation in the index, or the title has no such row. For a section of a held title, `nearest` lists the sections it holds either side of the number |
   | `superseded` | The rows exist, but `sources.json` marks the title's captured compilation as not current |
-  | `unread` | Text that looks like a citation and was not checked against section rows: a regulation, an ATO ruling or guidance document, a paragraph of a ruling (`para 8 of TR 2022/1`), a provision of an Act given by initials the index does not list (`s 109 ITAA36`), a paragraph number alone after an Act, which may be of a document about it (`Guide to the ITAA 1997, para 8`), a number in a form it does not read (`s 4.2 of the ITAA 1997` or `s 999a`), or a list of which it read only part because its numbers are written differently (`ss 8AAB and 284-75`). `reason` says which |
+  | `unread` | Text that looks like a citation and was not checked against section rows: a clause or an item, a regulation, an ATO ruling or guidance document, a paragraph of a ruling (`para 8 of TR 2022/1`), a provision of an Act given by initials the index does not list (`s 109 ITAA36`), a paragraph number alone, which may be of a document (`para 5 above`), a subsection with no section (`subsection (2)`), or a number in a form it does not read (`s 4.2`, `s 999a`, `s 159GZZZZH`, `section no 8` or `s 100A-type`), or a number that a list goes on with after a title (`s 8-1 of the ITAA 1997, 8-5`) |
+  | `skipped` | Text that looks like a citation, but that the words beside it show is something else: a provision of a named document that is not legislation (`clause 5 of the lease`, `agenda item 3`), a date (`s 8, 10 May 2026`), a count or an amount of time (`s 97 and 5 clients`), the year in a regulation's name (`SIS Regulations 1994`) or the number of the draft's own list item. It has no effect on the exit code. The text output lists these under their own heading |
 
   `nearest` is `null` for every other citation. It orders labels by each part's number,
   then its letters, so `8-5` comes before `8-10`, and it shows only what the title
@@ -757,13 +787,9 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 
   `resolved` means the draft names the title and the build holds a provision with that number. It does not
   show that the provision says what the draft claims or applied at any date.
-  A short form that names something other than a statute, such as `s 8 of the lease`, is
-  not a citation and is not listed. Nor are Parts, Chapters, Schedules and cases, nor,
-  where no Act is named beside them, a short-form paragraph with no bracketed part
-  (`para 5`), a short-form Division given only as digits (`Div 40`), a decimal number
-  (`s 4.2`), a capital `S` or `SS` before digits alone unless it starts a sentence about
-  that section (`S 8 applies`), or a section in brackets after what a lease or like
-  document says. Check those yourself.
+  A bare number after one that is read counts as a section unless the words beside it
+  show otherwise, so read the `skipped` list too: in `ITAA 1936 s 97 and 999 returns`,
+  999 is taken as a count.
 
   A quotation is text in quotation marks (straight or curly, double or single) in
   a citation's sentence. Each citation lists its own under `quotations`, and each
