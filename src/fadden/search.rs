@@ -33,6 +33,8 @@ use crate::pypath::PyPath;
 use crate::pyre::{self, S as DOTALL};
 use crate::pyvalue::{self, dumps_line, py_eq, repr, str_for_stderr, type_name};
 
+mod cite_scan;
+
 const SCHEMA: &str = "5";
 pub const STEM_NOTICE: &str = "Word-form matches are not quotation matches.";
 
@@ -114,15 +116,15 @@ const MAX_TERM_WORDS: usize = 30;
 
 const SECTION_RE: &str = r"\d+[A-Z]{0,4}(?:[-‐‑]\d+[A-Z]{0,4})?";
 const YEAR: &str = r"(?:18|19|20)\d{2}\b";
-const LABEL: &str = r"\d+[A-Z]{0,4}(?:[-‐‑](?:\d+[A-Z]{0,4}|[A-Z]{1,3}\b))?(?![\w‐‑-]|\.\d)(?:\([0-9A-Za-z]{1,6}\))*";
-const LIST_SEPARATOR: &str = r"(?:,\s+(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)";
+pub(super) const LABEL: &str = r"\d+[A-Z]{0,4}(?:[-‐‑](?:\d+[A-Z]{0,4}|[A-Z]{1,3}\b))?(?![\w‐‑-]|\.\d)(?:\([0-9A-Za-z]{1,6}\))*";
+pub(super) const LIST_SEPARATOR: &str = r"(?:,\s+(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)";
 const SUBDIVISION: &str = r"\d+[A-Z]{0,4}[-‐‑][A-Z]{1,3}\b";
 const MARKDOWN_HEADING: &str = r"^#{1,6} (.+)$";
 
 /// Cited names that stand for a title's exact name, each checked against the
 /// Register on 4 November 2026. A cited name resolves only as a title's name or
 /// through this list, so any other abbreviation stays unresolved.
-const ABBREVIATIONS: [(&str, &str); 5] = [
+pub(super) const ABBREVIATIONS: [(&str, &str); 5] = [
     ("ITAA 1997", "Income Tax Assessment Act 1997"),
     ("ITAA 1936", "Income Tax Assessment Act 1936"),
     ("TAA 1953", "Taxation Administration Act 1953"),
@@ -133,14 +135,14 @@ const ABBREVIATIONS: [(&str, &str); 5] = [
     ("FBTAA 1986", "Fringe Benefits Tax Assessment Act 1986"),
 ];
 
-fn cited() -> String {
+pub(super) fn cited() -> String {
     format!(
         r"(?:the\s+)?\*?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|(?=[A-Z])[^.;:,\n]{{0,150}}?\b(?:Act|Regulations?|Rules)\b(?:\s+{YEAR})?)"
     )
 }
 
 /// Lower-case words that name a source, in a sentence or straight after a title's name.
-const SOURCE_WORDS: &str = "bills?|regs?|regulations?|rules?|ordinances?|determinations?|instruments?|orders?|codes?|schedules?|acts?|laws?|legislation|statutes?|by-?laws?|rulings?|enactments?|treaty|treaties";
+pub(super) const SOURCE_WORDS: &str = "bills?|regs?|regulations?|rules?|ordinances?|determinations?|instruments?|orders?|codes?|schedules?|acts?|laws?|legislation|statutes?|by-?laws?|rulings?|enactments?|treaty|treaties";
 
 /// A lower-case word other than `and`, `or` or a source word, or a provision word: either
 /// may follow a name without carrying it on.
@@ -224,7 +226,7 @@ const KEYWORD: &str = r"(?i:(?:sub)?(?:section|paragraph|subparagraph)|subdivisi
 const PART: &str = r"\([0-9A-Za-z]{1,6}\)(?:\([0-9A-Za-z]{1,6}\))*";
 
 /// `of` or `in` and the title cited; its 2 groups hold a cited name.
-fn in_title() -> String {
+pub(super) fn in_title() -> String {
     let c = cited();
     format!(
         r"\s+(?:of|in)\s+(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
@@ -244,7 +246,7 @@ fn citation_pattern() -> String {
 /// read as a citation of its own, and `more` holds those items. Such an item joins the
 /// list only through `and` or `or` with no comma before it, which would mark a new
 /// clause (`applies to section 6, and section 7 of the X Act applies`).
-fn list_rest_pattern() -> String {
+pub(super) fn list_rest_pattern() -> String {
     let item = format!(r"(?:{LABEL}|{PART})");
     format!(
         r"(?P<rest>(?:{LIST_SEPARATOR}{item})*)(?P<more>(?:\s+(?:and|or)\s+{KEYWORD}s?\s+{LABEL}(?:{LIST_SEPARATOR}{item})*)*){}",
@@ -399,6 +401,14 @@ fn cited_in(found: &pyre::Caps<'_>, groups: [usize; 2]) -> Option<String> {
 /// (kind, key, cited act or None, citation text, where the citation ends in `text`)
 /// for each reference in `text`.
 pub fn citations(text: &str) -> Vec<(String, String, Option<String>, String, usize)> {
+    citations_with_spans(text)
+        .into_iter()
+        .map(|(_, item)| item)
+        .collect()
+}
+
+/// Same references as [`citations`], paired with each match's starting byte offset.
+pub(super) fn citations_with_spans(text: &str) -> Vec<(usize, FoundCitation)> {
     let pattern = pyre::re(&citation_pattern(), 0);
     let list_rest = pyre::re(&list_rest_pattern(), 0);
     let keyed_label = pyre::re(&format!(r"{KEYWORD}s?\s+({LABEL})"), 0);
@@ -464,7 +474,10 @@ pub fn citations(text: &str) -> Vec<(String, String, Option<String>, String, usi
                     || (kind == "division" && !format!("{key}{label}").contains(['-', '(']))
             };
             if fits {
-                out.push((kind.clone(), key, act.clone(), citation.clone(), end));
+                out.push((
+                    whole.start(),
+                    (kind.clone(), key, act.clone(), citation.clone(), end),
+                ));
             }
         }
     }
@@ -2473,9 +2486,10 @@ fn sql_value(value: &Json) -> Sql {
     }
 }
 
-const SHORT_KEYWORDS: [(&str, &str); 8] = [
+const SHORT_KEYWORDS: [(&str, &str); 9] = [
     ("s", "section"),
     ("ss", "sections"),
+    ("sec", "section"),
     ("subs", "subsection"),
     ("subsec", "subsection"),
     ("para", "paragraph"),
@@ -2484,7 +2498,7 @@ const SHORT_KEYWORDS: [(&str, &str); 8] = [
     ("subdiv", "subdivision"),
 ];
 
-const REFS_KW_BODY: &str = r"(?:(?P<long>(?:sub)?(?:section|paragraph|subparagraph|division)s?)\s+|(?P<short>ss|s|subs|subsec|para|subpara|div|subdiv)(?:\.\s*|\s+))(?=\d)";
+pub(super) const REFS_KW_BODY: &str = r"(?:(?P<long>(?:sub)?(?:section|paragraph|subparagraph|division)s?)\s+|(?P<short>ss|s|sec|subs|subsec|para|subpara|div|subdiv)(?:\.\s*|\s+))(?=\d)";
 
 fn full_keyword(keyword: &str) -> Option<&'static str> {
     let lower = keyword.to_ascii_lowercase();
@@ -2512,7 +2526,7 @@ fn take_schedule(text: &mut String, pattern: &str) -> Option<(String, Option<Str
 
 /// Normalise a single `refs` citation (`ITAA 1997 s 104-10`, `s 8-1 of the ...`,
 /// `section 8-1 of the ...`) to the provision-first form `citations` reads.
-fn canonical_citation(target: &str) -> Option<String> {
+pub(super) fn canonical_citation(target: &str) -> Option<String> {
     let clean = crate::py::split_whitespace(&normalise(target)).join(" ");
     let clean = clean.strip_suffix('.').unwrap_or(&clean);
     if clean.is_empty() {
@@ -2775,7 +2789,7 @@ fn holds_rulings(connection: &Connection) -> Result<bool, Exc> {
 }
 
 /// What `cite-check` calls a citation, in the order its summary lists them.
-const OUTCOMES: [&str; 7] = [
+const OUTCOMES: [&str; 8] = [
     "resolved",
     "assumed",
     "container_level",
@@ -2783,6 +2797,7 @@ const OUTCOMES: [&str; 7] = [
     "multi_section",
     "not_held",
     "superseded",
+    "unread",
 ];
 /// The 3 that let `cite-check` exit 0.
 const CLEAN_OUTCOMES: [&str; 3] = ["resolved", "assumed", "container_level"];
@@ -2887,8 +2902,8 @@ section. ",
     grade_meaning!(),
     " Current and \
 superseded are this build's record from the Register, not a check today; a later amendment can \
-outdate them. Forms refs does \
-not read, such as s 8-1, are not counted."
+outdate them. Unread entries could not be checked against section rows. Exit codes: 0 clean, \
+1 unresolved or quote/date failure, 2 usage error, 3 no citations read, 4 unread items present."
 );
 
 const QUOTE_NOTICE: &str = concat!(
@@ -2936,27 +2951,38 @@ fn title_names(connection: &Connection) -> Result<BTreeMap<String, String>, Exc>
 /// The title a citation reaches and, when it cannot reach one, why that is `ambiguous`.
 /// A bare citation reaches `own` only if nothing in its sentence may name a source. A
 /// named title must end where the name does. A name that is not held has no reason.
+struct CiteContext<'a> {
+    connection: &'a Connection,
+    draft: &'a str,
+    own: Option<&'a str>,
+    names: &'a BTreeMap<String, String>,
+    commonwealth_titles: bool,
+    digest: &'a Json,
+    quotes: &'a DraftQuotes,
+}
+
 fn citation_target(
-    draft: &str,
-    breaks: &Breaks,
+    ctx: &CiteContext<'_>,
     end: usize,
     act: Option<&str>,
-    own: Option<&str>,
-    names: &BTreeMap<String, String>,
+    act_trailing: bool,
 ) -> (Option<String>, Option<&'static str>) {
-    let lookup = |name: &str| names.get(name).cloned();
+    let lookup = |name: &str| ctx.names.get(name).cloned();
     if act.is_some() {
-        if !ends_name(draft, end, lookup) {
+        if act_trailing && !ends_name(ctx.draft, end, lookup) {
             return (None, None);
         }
-    } else if own.is_none() {
+    } else if ctx.own.is_none() {
         return (None, Some("no title is named"));
-    } else if sentence_names_a_source(draft, breaks, end) {
+    } else if sentence_names_a_source(ctx.draft, &ctx.quotes.breaks, end) {
         return (None, Some("its sentence may name another source"));
     }
-    match cited_title(draft, end, act, own, lookup) {
-        Some(rid) if rid == SHARED_NAME => (None, Some("2 titles share this name")),
-        target => (target, None),
+    match act {
+        Some(name) => match resolve_candidate_title(name, ctx.names, ctx.commonwealth_titles) {
+            Ok(target) => (target, None),
+            Err(reason) => (None, Some(reason)),
+        },
+        None => (ctx.own.map(str::to_string), None),
     }
 }
 
@@ -3228,27 +3254,43 @@ fn sentence_quotations(
     Ok(Json::Array(reports.collect::<Result<_, _>>()?))
 }
 
+fn unread_report(unread: &cite_scan::UnreadItem, breaks: &Breaks, digest: &Json) -> Json {
+    let mut fields = vec![
+        ("line".into(), Json::Int(breaks.line(unread.end).into())),
+        ("citation".into(), Json::str(&unread.text)),
+        ("kind".into(), Json::str("unread")),
+        ("key".into(), Json::str("")),
+        ("cited_act".into(), Json::Null),
+        ("outcome".into(), Json::str("unread")),
+        ("reason".into(), Json::str(unread.reason)),
+        ("register_id".into(), Json::Null),
+        ("rows".into(), Json::Array(Vec::new())),
+        ("text".into(), Json::Null),
+        ("nearest".into(), Json::Null),
+        ("quotations".into(), Json::Array(Vec::new())),
+    ];
+    for name in TITLE_FIELDS {
+        fields.push((name.into(), Json::Null));
+    }
+    fields.push(("sources_sha256".into(), digest.clone()));
+    object(fields)
+}
+
 /// The report object for one citation: the outcome, then the rows and build behind it.
 fn citation_report(
-    connection: &Connection,
-    draft: &str,
-    item: FoundCitation,
-    own: Option<&str>,
-    names: &BTreeMap<String, String>,
-    digest: &Json,
-    quotes: &DraftQuotes,
+    ctx: &CiteContext<'_>,
+    scanned: cite_scan::ScannedCitation,
 ) -> Result<Json, Exc> {
-    let (kind, key, act, citation, end) = item;
-    let breaks = &quotes.breaks;
-    let (target, reason) = citation_target(draft, breaks, end, act.as_deref(), own, names);
+    let (kind, key, act, citation, end) = scanned.item;
+    let breaks = &ctx.quotes.breaks;
+    let (target, reason) = citation_target(ctx, end, act.as_deref(), scanned.act_trailing);
     let (rows, held) = match &target {
-        Some(rid) => cited_rows(connection, rid, &kind, &key)?,
+        Some(rid) => cited_rows(ctx.connection, rid, &kind, &key)?,
         None => (Vec::new(), None),
     };
     let from_title = |name: &str| held.as_ref().map_or(Json::Null, |t| field(t, name).clone());
-    let range = pyre::re(&format!(r"\s+to\s+(?:{LABEL})"), 0);
     let outcome = citation_outcome(
-        range.match_at(draft, end).is_some(),
+        scanned.in_range,
         reason.is_some(),
         rows.len(),
         from_title("version_is_current").truthy(),
@@ -3259,7 +3301,7 @@ fn citation_report(
     let row_ids: Vec<Json> = rows.iter().map(|r| field(r, "row_id").clone()).collect();
     let graded = matches!(outcome, "resolved" | "assumed") && kind == "section";
     let row = row_ids.first().filter(|_| graded);
-    let quotations = sentence_quotations(connection, end, quotes, row)?;
+    let quotations = sentence_quotations(ctx.connection, end, ctx.quotes, row)?;
     // The verbatim text of the one row a section citation reached.
     let text = rows
         .first()
@@ -3267,7 +3309,7 @@ fn citation_report(
         .map_or(Json::Null, |r| field(r, "text").clone());
     let nearest = match &target {
         Some(rid) if outcome == "not_held" && kind == "section" => {
-            Json::Array(nearest_sections(connection, rid, &key)?)
+            Json::Array(nearest_sections(ctx.connection, rid, &key)?)
         }
         _ => Json::Null,
     };
@@ -3288,7 +3330,7 @@ fn citation_report(
     for name in TITLE_FIELDS {
         fields.push((name.into(), from_title(name)));
     }
-    fields.push(("sources_sha256".into(), digest.clone()));
+    fields.push(("sources_sha256".into(), ctx.digest.clone()));
     Ok(object(fields))
 }
 
@@ -3301,23 +3343,38 @@ pub fn cite_check(
     title: Option<&str>,
 ) -> Result<Vec<Json>, Exc> {
     let own = given_title(connection, title)?;
+    let commonwealth_titles = index_source(connection)?.is_none();
     let names = title_names(connection)?;
     let digest = sources_digest(connection)?;
-    let found = citations(draft);
+    let scanned = cite_scan::scan(draft);
     let all = quotes::quotations(draft);
     let breaks = Breaks::new(draft);
-    let spans = |item: &FoundCitation| (item.4, breaks.sentence_around(item.4));
-    let spans = found.iter().filter(|_| !all.is_empty()).map(spans);
+    let spans = scanned.iter().filter(|_| !all.is_empty()).filter_map(|e| {
+        if let cite_scan::ScanItem::Citation(c) = e {
+            Some((c.end, breaks.sentence_around(c.end)))
+        } else {
+            None
+        }
+    });
     let draft_quotes = DraftQuotes {
         citations: spans.collect(),
         all,
         breaks,
     };
-    found
+    let ctx = CiteContext {
+        connection,
+        draft,
+        own: own.as_deref(),
+        names: &names,
+        commonwealth_titles,
+        digest: &digest,
+        quotes: &draft_quotes,
+    };
+    scanned
         .into_iter()
-        .map(|item| {
-            let own = own.as_deref();
-            citation_report(connection, draft, item, own, &names, &digest, &draft_quotes)
+        .map(|entry| match entry {
+            cite_scan::ScanItem::Citation(c) => citation_report(&ctx, c),
+            cite_scan::ScanItem::Unread(u) => Ok(unread_report(&u, &draft_quotes.breaks, &digest)),
         })
         .collect()
 }
@@ -3478,7 +3535,7 @@ fn query_arguments(parser: Parser) -> Parser {
 /// Apart from `parser`, whose usage line is frozen by the Python parity fixtures.
 fn cite_check_parser() -> Parser {
     Parser::new("python -m fadden search cite-check")
-        .description("Report how each citation in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached.")
+        .description("Report how each citation in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached. Exits 0 when every read citation and quotation is clean, 1 on any unresolved citation, bad quotation, date refusal or input error, 2 on usage error, 3 when no citation is read and nothing is unread, and 4 when any citation-like string is unread (precedence: 1, 4, 3, 0).")
         .arg(Action::positional("index"))
         .arg(Action::positional("draft"))
         .arg(Action::option("--title").help("register id to check a citation naming no Act against; it is reported as assumed, never resolved"))
@@ -3661,10 +3718,14 @@ fn print_citations(report: &[Json], connection: &Connection, run: &mut Run) -> R
         })
         .filter(|part| !part.starts_with("0 "))
         .collect();
-    run.print(&format!(
-        "{} citations: {}. {CITE_CHECK_NOTICE}",
-        report.len(),
+    let summary = if report.is_empty() {
+        "no citations read".to_string()
+    } else {
         counted.join(", ")
+    };
+    run.print(&format!(
+        "{} citations: {summary}. {CITE_CHECK_NOTICE}",
+        report.len()
     ));
     if report.iter().any(|item| item.get("as_at").is_some()) {
         run.print(as_at::CAPTURED_MEANS);
@@ -3693,18 +3754,32 @@ fn execute_cite_check(args: &crate::argparse::Namespace, run: &mut Run) -> Resul
         print_citations(&report, &connection, run)?;
     }
     print_refusals(&refusals, args.flag("json"), run)?;
-    let clean = report.iter().all(|item| {
-        let standing = item.at("as_at");
-        let unheld = !matches!(standing, Json::Null)
-            && standing.at("status").as_str() != Some(as_at::CAPTURED);
-        !unheld
-            && CLEAN_OUTCOMES.contains(&outcome_of(item).as_str())
-            && quotations_of(item).iter().all(|quotation| {
+    let has_unread = report.iter().any(|item| outcome_of(item) == "unread");
+    let has_read_failure = !refusals.is_empty()
+        || report.iter().any(|item| {
+            let outcome = outcome_of(item);
+            if outcome == "unread" {
+                return false;
+            }
+            let standing = item.at("as_at");
+            let unheld = !matches!(standing, Json::Null)
+                && standing.at("status").as_str() != Some(as_at::CAPTURED);
+            let bad_quote = quotations_of(item).iter().any(|quotation| {
                 let grade = quotation.at("grade").as_str();
-                grade.is_some_and(|grade| CLEAN_GRADES.contains(&grade))
-            })
-    });
-    Ok(i32::from(!clean || !refusals.is_empty()))
+                !grade.is_some_and(|grade| CLEAN_GRADES.contains(&grade))
+            });
+            unheld || !CLEAN_OUTCOMES.contains(&outcome.as_str()) || bad_quote
+        });
+    let code = if has_read_failure {
+        1
+    } else if has_unread {
+        4
+    } else if report.is_empty() {
+        3
+    } else {
+        0
+    };
+    Ok(code)
 }
 
 /// Exits 0 only if the row holds the quotation, `exact` or `normalised`.

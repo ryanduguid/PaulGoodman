@@ -2151,8 +2151,8 @@ fn cite_check_exits_1_on_anything_unresolved_and_refuses_bad_input() {
     assert!(out.contains("not a check today"));
     assert!(out.contains(search::NOTICE));
     let (code, out, _) = check(&["empty.md"]);
-    assert_eq!(code, 0);
-    assert!(out.contains("0 citations"));
+    assert_eq!(code, 3);
+    assert!(out.contains("0 citations: no citations read."));
     let (code, out, _) = check(&["bad.md", "--title", ACT, "--json"]);
     assert_eq!(code, 1);
     let item: Value = serde_json::from_str(out.trim()).unwrap();
@@ -4836,4 +4836,230 @@ fn unmatched_citations_audit_is_empty_when_every_citation_resolves() {
     assert_eq!(refs_count, 1);
     assert_eq!(count, 0);
     assert!(rows.is_empty());
+}
+
+#[test]
+fn cite_check_reads_short_forms_act_first_unread_and_exit_codes() {
+    let c = case();
+    let mut titles = BTreeMap::new();
+    titles.insert(
+        ITAA,
+        (
+            "Income Tax Assessment Act 1997",
+            vec![
+                row(
+                    ITAA,
+                    1,
+                    Some("8-1"),
+                    "You can deduct losses.",
+                    "8-1 General deductions",
+                    None,
+                ),
+                row(
+                    ITAA,
+                    2,
+                    Some("8-5"),
+                    "Specific deductions.",
+                    "8-5 Specific deductions",
+                    None,
+                ),
+                row(
+                    ITAA,
+                    3,
+                    Some("100A"),
+                    "Reimbursement agreements.",
+                    "100A Reimbursement agreements",
+                    None,
+                ),
+                row(
+                    ITAA,
+                    4,
+                    Some("104-10"),
+                    "Disposal of a CGT asset.",
+                    "104-10 CGT event A1",
+                    None,
+                ),
+            ],
+        ),
+    );
+    write_corpus(&c.root, &titles, &[]);
+    build(&c);
+    let dir = c.out.parent().unwrap();
+    let run = |name: &str, text: &str, extra: &[&str]| {
+        std::fs::write(dir.join(name), text).unwrap();
+        let mut argv = vec!["cite-check", "index.sqlite", name];
+        argv.extend(extra);
+        cli(&argv, dir)
+    };
+
+    // Held short-form, pinpoint, Act-first, list and sec forms exit 0.
+    let clean_forms = [
+        (
+            "s_held.md",
+            "Under s 8-1 of the ITAA 1997 a loss is deductible.",
+            &[][..],
+        ),
+        (
+            "s_dot.md",
+            "Under s. 8-1 of the ITAA 1997 a loss is deductible.",
+            &[][..],
+        ),
+        ("s_cap_dot.md", "S. 8-1 of the ITAA 1997 applies.", &[][..]),
+        (
+            "sec.md",
+            "Under sec 8-1 of the ITAA 1997 a loss is deductible.",
+            &[][..],
+        ),
+        (
+            "sec_dot.md",
+            "Under sec. 8-1 of the ITAA 1997 a loss is deductible.",
+            &[][..],
+        ),
+        (
+            "ss_list.md",
+            "Under ss 8-1 and 8-5 of the Income Tax Assessment Act 1997 (Cth).",
+            &[][..],
+        ),
+        ("pinpoint.md", "See s 100A(1)(a) of the ITAA 1997.", &[][..]),
+        ("act_first.md", "See ITAA 1997 s 8-1.", &[][..]),
+        (
+            "act_first_cth.md",
+            "Income Tax Assessment Act 1997 (Cth) s 8-1 allows it.",
+            &[][..],
+        ),
+        ("subs.md", "See subs 8-1(1) of the ITAA 1997.", &[][..]),
+        (
+            "subsec_dot.md",
+            "See subsec. 104-10(1) of the ITAA 1997.",
+            &[][..],
+        ),
+        ("para.md", "See para 8-1(2)(a) of the ITAA 1997.", &[][..]),
+        (
+            "subpara.md",
+            "See subpara 8-1(2)(a)(i) of the ITAA 1997.",
+            &[][..],
+        ),
+        (
+            "bare_title.md",
+            "Under s 8-1 a loss is deductible.",
+            &["--title", ITAA][..],
+        ),
+    ];
+    for (name, text, extra) in clean_forms {
+        let mut args = extra.to_vec();
+        args.push("--json");
+        let (code, out, err) = run(name, text, &args);
+        assert_eq!(code, 0, "{name}: {out} {err}");
+        let items: Vec<Value> = out
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert!(!items.is_empty(), "{name}: empty json");
+        let expected_outcome = if extra.contains(&"--title") {
+            "assumed"
+        } else {
+            "resolved"
+        };
+        assert!(
+            items.iter().all(|i| i["outcome"] == expected_outcome),
+            "{name}: {items:?}"
+        );
+    }
+
+    // Missing sections exit 1 with not_held in JSON and text.
+    let missing_forms = [
+        (
+            "m_of.md",
+            "Under s 999-99 of the ITAA 1997 a claim fails.",
+            &[][..],
+        ),
+        (
+            "m_cth.md",
+            "Income Tax Assessment Act 1997 (Cth) s 999-99 allows it.",
+            &[][..],
+        ),
+        (
+            "m_ss.md",
+            "Under ss 999-99 and 8-1 of the Income Tax Assessment Act 1997 (Cth).",
+            &[][..],
+        ),
+        ("m_first.md", "See ITAA 1997 s 999-99.", &[][..]),
+        (
+            "m_bare.md",
+            "Under s 999-99 a claim fails.",
+            &["--title", ITAA][..],
+        ),
+    ];
+    for (name, text, extra) in missing_forms {
+        let mut args = extra.to_vec();
+        args.push("--json");
+        let (code, out, _) = run(name, text, &args);
+        assert_eq!(code, 1, "{name}: {out}");
+        let items: Vec<Value> = out
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert!(
+            items.iter().any(|i| i["outcome"] == "not_held"),
+            "{name}: {items:?}"
+        );
+    }
+
+    // Ranges exit 1 as multi_section.
+    let (code, out, _) = run(
+        "range.md",
+        "See ss 8-1 to 8-5 of the ITAA 1997.",
+        &["--json"],
+    );
+    assert_eq!(code, 1, "{out}");
+    let item: Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(item["outcome"], "multi_section");
+
+    // Unread citation forms exit 4 with outcome unread in JSON and text.
+    for (name, text) in [
+        ("u_itaa36.md", "Under s. 109ZZZ ITAA36 an amount applies."),
+        (
+            "u_reg.md",
+            "Regulation 999.13 of the SIS Regulations 1994 applies.",
+        ),
+        ("u_tr.md", "As TR 9999/1 says."),
+        ("u_pcg.md", "See PCG 2022/2 for the guideline."),
+    ] {
+        let (code, out, _) = run(name, text, &["--json"]);
+        assert_eq!(code, 4, "{name}: {out}");
+        let item: Value = serde_json::from_str(out.trim()).unwrap();
+        assert_eq!(item["outcome"], "unread", "{name}: {item}");
+        let (tcode, tout, _) = run(name, text, &[]);
+        assert_eq!(tcode, 4, "{name}: {tout}");
+        assert!(tout.contains("unread:"), "{name}: {tout}");
+    }
+
+    // Exit code precedence: 1 (not_held + unread) > 4 (resolved + unread) > 3 (none).
+    let (code, _, _) = run(
+        "mix_1.md",
+        "See s 999-99 of the ITAA 1997 and TR 9999/1.",
+        &[],
+    );
+    assert_eq!(code, 1);
+    let (code, _, _) = run("mix_4.md", "See s 8-1 of the ITAA 1997 and TR 9999/1.", &[]);
+    assert_eq!(code, 4);
+
+    // Non-matching prose (lease, ship name, plurals, dates, U.S.) exits 3.
+    let prose = "Under s 8 of the lease and s 4 of the contract, the SS Titanic and SS 396 \
+        carried the cat's 2 lives, items 5 and the 1990s 3 percent rule on 23 December 2026 \
+        under U.S. 100 and it 2026.";
+    let (code, out, _) = run("prose.md", prose, &[]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("0 citations: no citations read."), "{out}");
+
+    // Year prefix does not steal `s 8-1 of the ITAA 1997`.
+    let (code, out, _) = run(
+        "year.md",
+        "In 2026 s 8-1 of the ITAA 1997 applied.",
+        &["--json"],
+    );
+    assert_eq!(code, 0, "{out}");
+    let item: Value = serde_json::from_str(out.trim()).unwrap();
+    assert_eq!(item["key"], "8-1");
+    assert_eq!(item["outcome"], "resolved");
 }

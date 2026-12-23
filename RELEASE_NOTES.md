@@ -1,3 +1,10 @@
+# v0.17.0
+
+This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.
+
+- `fadden search cite-check`: reads short-form and Act-first statutory citations (`s`, `ss`, `s.`, `sec`, `sec.`, `subs`, `subsec`, `para`, `subpara`, `div`, `subdiv`, lists, ranges and pinpoints such as `s 100A(1)(a)` and `ITAA 1997 s 8-1`) using `canonical_citation`, emits citation-like text it cannot check against section rows (such as regulations, ATO rulings and determinations, or unrecognised Act abbreviations) with outcome `unread` in both text and `--json`, and strips `(Cth)` on Commonwealth indexes.
+- `fadden search cite-check` exit codes: returns `3` when no citation is read and nothing is unread, and `4` when `unread` items are present without an exit `1` failure, whilst keeping `0` for clean checked drafts, `1` for unresolved citations, quotation failures, `--as-at` refusals or input errors and `2` for usage errors.
+
 # v0.16.1
 
 This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.

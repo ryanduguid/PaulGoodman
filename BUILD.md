@@ -708,19 +708,35 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   for byte what an earlier build wrote and `refs --json` has no `cited_by_rulings`
   field. So the schema version stays the same: a reader finds the ruling tables in the
   index or does without them.
-- `cite-check` reads a UTF-8 draft with the patterns `refs` uses and reports
-  every citation with its line, one outcome and the rows it reached. `--json`
+- `cite-check` reads a UTF-8 draft for long-form citations, short-form and
+  Act-first statutory citations (`s`, `ss`, `s.`, `sec`, `sec.`, `subs`,
+  `subsec`, `para`, `subpara`, `div`, `subdiv`, resolved through the same
+  normaliser as `refs`) and reports every citation with its line, one outcome
+  and the rows it reached. Citation-like text it cannot check against section
+  rows (such as regulations, ATO rulings and determinations, or unrecognised
+  Act abbreviations) is reported with outcome `unread`. `--json`
   prints one object per citation with the title's compilation, its
   `sections.jsonl` digest and the digest of `sources.json`, which pin the result
   to this build, and `retrieved`, the day the build obtained the title's EPUB.
   `superseded` and the currency behind `resolved` come from `version_is_current`,
   which a separate stage set from its own Register query, so `retrieved` does not
   date them and a later amendment can outdate them. It makes no request. A citation naming no Act is checked
-  against the title `--title` gives. It exits 1 if any outcome is other than
-  `resolved`, `assumed` or `container_level`, or if any quotation is not graded
-  `exact` or `normalised`. `--as-at DATE` adds each cited title's status on that date
-  and also exits 1 on any status but `captured`, or if `--title` names a title that
-  is not `captured`, whatever the draft cites. It leaves outcomes alone, so a
+  against the title `--title` gives. Exit codes (precedence `1`, `4`, `3`, `0`;
+  `2` is raised during argument parsing):
+
+  - `0`: at least one citation was read, every read citation is `resolved`,
+    `assumed` or `container_level`, every quotation is graded `exact` or
+    `normalised`, no `--as-at` refusal occurred and nothing is `unread`.
+  - `1`: any read outcome is `ambiguous`, `multi_section`, `not_held` or
+    `superseded`, any quotation is not graded `exact` or `normalised`, any
+    `--as-at` status is not `captured`, `--title` names a title that is not
+    `captured`, or reading the draft or index failed.
+  - `2`: command-line usage error.
+  - `3`: no citation was read and no unread citation-like text was found.
+  - `4`: one or more items were reported as `unread`, with no exit `1` failure.
+
+  `--as-at DATE` adds each cited title's status on that date
+  and leaves outcomes alone, so a
   citation of a title marked `superseded` stays `superseded` even on a date inside
   that compilation.
 
@@ -733,6 +749,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   | `multi_section` | A range such as `sections 8-1 to 8-10`, of which only the first item is read |
   | `not_held` | The name is not a title or listed abbreviation in the index, or the title has no such row. For a section of a held title, `nearest` lists the sections it holds either side of the number |
   | `superseded` | The rows exist, but `sources.json` marks the title's captured compilation as not current |
+  | `unread` | Citation-like text (such as a regulation, ATO ruling or determination, or an unrecognised Act abbreviation) that `cite-check` could not check against section rows |
 
   `nearest` is `null` for every other citation. It orders labels by each part's number,
   then its letters, so `8-5` comes before `8-10`, and it shows only what the title
@@ -740,8 +757,8 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 
   `resolved` means the draft names the title and the build holds a provision with that number. It does not
   show that the provision says what the draft claims or applied at any date.
-  Forms `refs` does not read, such as `s 8-1`, are not counted, so a clean
-  result covers only the citations in the report.
+  Short-form citations followed by a non-statutory noun phrase (such as `s 8 of the lease`)
+  and non-citation prose (such as ship names, plurals and dates) are ignored.
 
   A quotation is text in quotation marks (straight or curly, double or single) in
   a citation's sentence. Each citation lists its own under `quotations`, and each
