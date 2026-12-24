@@ -3569,7 +3569,7 @@ fn query_arguments(parser: Parser) -> Parser {
 /// Apart from `parser`, whose usage line is frozen by the Python parity fixtures.
 fn cite_check_parser() -> Parser {
     Parser::new("python -m fadden search cite-check")
-        .description(concat!("Report how each citation read in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached. ", cite_check_scope!(), " Exits 0 when every read citation and quotation is clean, 1 on any unresolved citation, bad quotation, date refusal or input error, 2 on usage error, 3 when no citation is read and nothing is unread, and 4 when anything is unread, which means it needs checking by hand (precedence: 1, 4, 3, 0). A number that is not a citation, such as a date or an amount, is listed as skipped and does not change the exit code."))
+        .description(concat!("Report how each citation read in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached. ", cite_check_scope!(), " Exits 0 when every read citation and quotation is clean, 1 on any unresolved citation, bad quotation, date refusal or input error, 2 on usage error, 3 when no citation is read and nothing is unread, and 4 when anything is unread, which means it needs checking by hand (precedence: 1, 4, 3, 0). A number in one of the shapes that BUILD.md lists as no citation, such as a date or an amount, is listed as skipped and does not change the exit code; any other number it reads is unread."))
         .arg(Action::positional("index"))
         .arg(Action::positional("draft"))
         .arg(Action::option("--title").help("register id to check a citation naming no Act against; it is reported as assumed, never resolved"))
@@ -3757,9 +3757,14 @@ fn print_citation(item: &Json, run: &mut Run) {
     }
 }
 
-/// How many entries of a report have each outcome, apart from the skipped ones.
+/// How many citations were read, by outcome. An unread number with no provision word, such as
+/// the 5 of `5 clients`, is counted apart.
 fn citation_totals(report: &[Json]) -> String {
-    let outcomes: Vec<String> = report.iter().map(outcome_of).collect();
+    let (numbers, read): (Vec<&Json>, Vec<&Json>) = report
+        .iter()
+        .partition(|item| item.at("reason").as_str() == Some(cite_scan::NO_WORD));
+    let numbers = numbers.len();
+    let outcomes: Vec<String> = read.into_iter().map(outcome_of).collect();
     let count = |name: &str| outcomes.iter().filter(|outcome| *outcome == name).count();
     let counted: Vec<String> = OUTCOMES
         .iter()
@@ -3772,7 +3777,12 @@ fn citation_totals(report: &[Json]) -> String {
     } else {
         counted.join(", ")
     };
-    format!("{} citations: {summary}.", report.len() - count(SKIPPED))
+    let citations = report.len() - count(SKIPPED) - numbers;
+    let numbers = match numbers {
+        0 => String::new(),
+        numbers => format!(" Other numbers unread: {numbers}."),
+    };
+    format!("{citations} citations: {summary}.{numbers}")
 }
 
 fn print_citations(report: &[Json], connection: &Connection, run: &mut Run) -> Result<(), Exc> {

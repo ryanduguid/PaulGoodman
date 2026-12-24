@@ -3,11 +3,11 @@
 
 //! Draft scanner for `search cite-check`.
 //!
-//! A draft is read 1 sentence at a time. In a sentence that cites anything, every number is
-//! listed once: as a section, if it has 1 of the shapes `Sentence::source` accepts; as
-//! `skipped`, if it has 1 of the shapes in `Sentence::shape`; and otherwise as `unread`. The
-//! last of these is what `Sentence::rest` gives any number that nothing else has taken, so
-//! no rule here can lose one.
+//! A draft is read 1 sentence at a time. In a sentence that cites anything, a number that
+//! `patterns::number` reads is listed once: as a section, if it has 1 of the shapes
+//! `Sentence::source` accepts; as `skipped`, if it has 1 of the shapes in `Sentence::shape`;
+//! and otherwise as `unread`. Digits in an Act's name are not listed, and a citation in a
+//! form that no pattern reads is missed.
 mod acts;
 mod shapes;
 
@@ -22,7 +22,7 @@ use shapes::{Class, Number, is_plural, provision};
 pub(super) const NO_ACT: &str = "the text does not clearly give it an Act";
 const OPEN_ACT: &str = "a negative, a contrast or another Act leaves its Act open";
 const UNKNOWN_FORM: &str = "citation form could not be read";
-const NO_WORD: &str = "a number with no word such as `section` before it";
+pub(super) const NO_WORD: &str = "a number with no word such as `section` before it";
 const PARAGRAPH: &str = "a paragraph number alone may be of a document about the Act";
 const PART: &str = "a subsection or paragraph with no section number";
 const CLAUSE: &str = "clause and item citations are not checked against section rows";
@@ -268,9 +268,9 @@ impl<'a> Sentence<'a> {
             let Some(number) = self.numbers.get(next) else {
                 break;
             };
-            let link = &self.text[from..number.start];
-            let Some(link) = joiner(link).filter(|_| number.word.is_empty() && !number.ruling)
-            else {
+            // `s 97 (Taxation Ruling) 2022/1` has a ruling that starts inside the note.
+            let link = self.text.get(from..number.start).and_then(joiner);
+            let Some(link) = link.filter(|_| number.word.is_empty() && !number.ruling) else {
                 break;
             };
             let (at, label) = (number.at, &self.text[number.at.0..number.at.1]);
@@ -381,7 +381,7 @@ impl<'a> Sentence<'a> {
         (whole && !open).then_some(to)
     }
 
-    /// An entry for each number that is not `listed` yet, so that none is left out.
+    /// An entry for each number that is not `listed` yet.
     fn rest(&self, out: &mut Vec<Scanned>, listed: &[bool]) {
         // Where the last entry here ends: `10 May 2026` is 1 entry.
         let mut covered = 0;

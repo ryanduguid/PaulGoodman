@@ -34,16 +34,18 @@ pub(super) const SHAPED: &str = r"\d+(?:[A-Z]+|[A-Z]*[-‐‑]\w+)(?!\w)";
 pub(super) const ACT_AFTER: &str = r"[*]*(?:(?P<word>\s+(?:of|in|under)\s+(?:the\s+)?|\s*(?P<bracket>\()(?:the\s+)?)|(?P<space>[ \t]+)|\s*,\s+)[*]*\Z";
 /// Between an Act named first and its provision.
 pub(super) const ACT_BEFORE: &str = r"(?P<comma>,)?\s+\Z";
-/// After an Act's name and still part of its citation.
+/// After an Act's name and still part of its citation. In `ITAA 1936, Schedule 1 to the TAA
+/// 1953` the Schedule is the next Act's.
 pub(super) const ACT_TAIL: &str =
-    r"[*]*(?:\s*\(Cth\))?[*]*(?:,?\s+Sch(?:edule|\.)?\s+\d+[A-Z]?\b)?";
+    r"[*]*(?:\s*\(Cth\))?[*]*(?:,?\s+Sch(?:edule|\.)?\s+\d+[A-Z]?\b(?!\s+(?:to|of)\b))?";
 /// From the start of a clause to an Act that opens it, as in `Under the ITAA 1936, s 8`.
 pub(super) const ACT_OPENS: &str = r"[^\w)\]]*(?:(?i:under|in|see)\s+)?(?:(?i:the)\s+)?[^\w)\]]*\Z";
 /// From the start of a clause to a provision that opens it, as in `See s 8, ITAA 1936`.
 pub(super) const PROVISION_OPENS: &str = r"[^\w)\]]*(?:(?i:see)\s+)?[^\w)\]]*\Z";
-/// The last 2 digits of the year in `the 1936 Act` or `ITAA36`, and not a Schedule's number.
-pub(super) const SHORT_YEAR: &str =
-    r"(?:[A-Z]\s?(?:19)?|\b(?:18|19|20))(?P<year>\d{2})(?![0-9A-Za-z_])";
+/// The year of `the 1936 Act`.
+pub(super) const YEAR_OF_ACT: &str = r"\b(?P<year>(?:18|19|20)\d{2})\s+Act\b";
+/// The initials and the last 2 digits of the year of `ITAA36` or `ITAA 1936`.
+pub(super) const SHORT_FORM: &str = r"\b([A-Z]{2,})\s?(?:19)?(\d{2})(?![0-9A-Za-z_])";
 /// Before an Act's name, as in `Schedule 1 to the TAA 1953`.
 pub(super) const ACT_LEAD: &str = r"\bSch(?:edule|\.)?\s+\d+[A-Z]?\s+(?:to|of)\s+(?:the\s+)?[*]*\Z";
 const OTHER_SOURCE: &str = r"[*]*(?:[\s,(]*\bof\b|[\s,(]*\b(?:in|under)\s+(?:(?:the|this|that|an?|its|our)\s+)?(?:[\w'’-]+\s+){0,2}?(?i:acts?|bill|regulations?|rules?|schedule|code|ordinance|{DOCUMENTS})\b|[ \t(]*(?:(?:in|under)\s+(?:the\s+)?)?(?!FY)(?:[A-Z]{2,}\s?\d{2,4}|[A-Z]{2,}A)\b(?!/)|\s*(?:ff\b|et\s+seq\b|and\s+following\b))";
@@ -59,6 +61,8 @@ pub(super) const TIME: &str =
 /// 2 years that may be an income year, as in `2024-25`.
 pub(super) const INCOME_YEAR: &str =
     r"(?P<first>(?:19|20)\d{2})(?P<link>[-‐‑–/])(?P<second>\d{2}(?:\d{2})?)(?![\w/-])";
+/// A comma straight after an Act, with no bracket closed before it.
+pub(super) const ACT_COMMA: &str = r#"[*"”’']*\s*,"#;
 /// After words that end their clause.
 pub(super) const CLAUSE_END: &str = r#"[*"”’')\]]*\s*(?:[.,;:!?)\]]|\Z)"#;
 /// A word before `N of the lease`.
@@ -75,11 +79,16 @@ pub(super) fn other_source() -> String {
     OTHER_SOURCE.replace("{DOCUMENTS}", DOCUMENTS)
 }
 
-/// After an Act or its section, a year that may name another Act, as in `or 1997`,
-/// `/1997` and `or SISA 1993`.
-pub(super) fn another_year() -> String {
-    let join = r"(?:\s*/\s*|\s*,?\s*(?:&|\b(?:and/or|and|or)\b)\s*)";
-    format!(r"[*]*{join}(?:the\s+)?[*]*(?:[A-Z]{{2,}}\s+)?{YEAR}(?![-‐‑–/.]\d)")
+/// After an Act or its section, words that may name another Act and that `acts` does not
+/// read as one: a year (`or 1997`, `/1997`, `or SISA 1993`), initials (`or SISA`, `or
+/// SISA93`) with no provision of their own, or `or the new Act`.
+pub(super) fn another_act() -> String {
+    let join = r"(?:\s*/\s*|\s*,?\s*(?:&|\b(?:and/or|and|or|nor)\b)\s*)(?:of\s+)?(?:the\s+)?";
+    let year = format!(r"[(\[]?(?:[A-Z]{{2,}}\s+)?{YEAR}(?![-‐‑–/.]\d)");
+    let initials =
+        format!(r"(?:[A-Z]{{2,}}\d{{2,4}}|[A-Z][A-Z()]*A)(?!\w|\s+(?:{YEAR}|{WORDS}[\s.]*\d))");
+    let words = format!(r"(?:[a-z][a-z'’-]*\s+){{0,2}}Act\b(?!\s+{YEAR})");
+    format!(r"[*]*{join}[*]*(?:{year}|{initials}|{words})")
 }
 
 /// A date that starts with its number.
@@ -110,9 +119,10 @@ pub(super) fn years() -> String {
     )
 }
 
-/// After a number, `of the lease` or another of the documents.
+/// After a number, `of the lease` or another of the documents. A capital after it may go on
+/// with the name of an Act, as in `the Contract Act 1950`.
 pub(super) fn of_document() -> String {
-    format!(r"\s+of\s+the\s+[*]*(?i:{DOCUMENTS})\b")
+    format!(r"\s+of\s+the\s+[*]*(?i:{DOCUMENTS})\b(?![\s-]+[A-Z])")
 }
 
 /// What else may end an Act's name, besides what `ends_name` accepts. A line break does,

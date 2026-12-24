@@ -166,7 +166,9 @@ impl Sentence<'_> {
             {
                 if self.is_same(j, i) {
                     self.act_last(j)
-                } else if self.contrast <= self.acts[i].start {
+                } else if self.contrast <= self.acts[i].start
+                    || (other == 1 && self.may_start_clause(j, first.start))
+                {
                     Err(OPEN_ACT)
                 } else {
                     Ok(Cited::Two)
@@ -179,9 +181,14 @@ impl Sentence<'_> {
 
     /// Whether Act `i`, after a comma, may start a clause of its own and not belong to the
     /// provision at `start`, as in `Despite s 8-1, ITAA 1936 applies`. It does belong if it
-    /// ends its clause or if the provision opens one.
+    /// ends its clause or if the provision opens one. A comma after it ends the clause only
+    /// if the provision opens it or follows `under`, `in` or `see` there: `Despite s 8-1,
+    /// ITAA 1936, as amended, applies` goes on.
     fn may_start_clause(&self, i: usize, start: usize) -> bool {
         let rest = after(self.text, self.acts[i].end);
+        if matched(static_re!(patterns::ACT_COMMA, 0), rest).is_some() {
+            return !self.opens_clause(start, static_re!(patterns::ACT_OPENS, 0));
+        }
         matched(static_re!(patterns::CLAUSE_END, 0), rest).is_none()
             && !self.opens_clause(start, static_re!(patterns::PROVISION_OPENS, 0))
     }
@@ -220,7 +227,7 @@ impl Sentence<'_> {
             next.is_some_and(|next| next.start < group.end + to) && self.taken[i + 1]
         };
         if second
-            || self.another_year(group.end)
+            || self.another_joined(group.end)
             || next
             || self.contrast <= act.start
             || (comma && !self.opens(i))
@@ -257,21 +264,22 @@ impl Sentence<'_> {
     /// is in the same clause, which a semicolon ends. `s 5 of the ITAA 1936 or the ITAA 1997`
     /// may be of either.
     fn another_after(&self, i: usize) -> bool {
-        if self.another_year(self.acts[i].end) {
+        if self.another_joined(self.acts[i].end) {
             return true;
         }
         let same = |j: &usize| !self.taken[*j] && !self.is_stray(*j, i);
         let next = (i + 1..self.acts.len()).find(|j| !same(j));
         next.is_some_and(|j| {
-            self.is_stray(j, i) && !self.text[self.acts[i].end..self.acts[j].start].contains(';')
+            let between = self.text.get(self.acts[i].end..self.acts[j].start);
+            self.is_stray(j, i) && !between.is_some_and(|text| text.contains(';'))
         })
     }
 
-    /// Whether a year that may be all that names another Act is joined to the text that ends
-    /// at `end`, as in `the ITAA 1936 or 1997`.
-    fn another_year(&self, end: usize) -> bool {
-        let year = static_re!(&patterns::another_year(), 0);
-        matched(year, after(self.text, end)).is_some()
+    /// Whether a year, initials or words that may name another Act are joined to the text
+    /// that ends at `end`, as in `the ITAA 1936 or 1997`.
+    fn another_joined(&self, end: usize) -> bool {
+        let another = static_re!(&patterns::another_act(), 0);
+        matched(another, after(self.text, end)).is_some()
     }
 
     /// Whether Act `j` is another Act than `i` and beside no provision.
@@ -286,16 +294,19 @@ impl Sentence<'_> {
             return self.full_name(i) == Some(name);
         }
         let text = &self.text[self.acts[j].start..self.acts[j].end];
-        let found = static_re!(patterns::SHORT_YEAR, 0).search(text);
+        let found = static_re!(patterns::YEAR_OF_ACT, 0).search(text);
         let year = found.as_ref().and_then(|found| found.name("year"));
         year.zip(self.full_name(i))
             .is_some_and(|(year, name)| name.ends_with(year.as_str()))
     }
 
-    /// The name of Act `i`, with a listed abbreviation written out.
+    /// The name of Act `i`, with a listed abbreviation written out, `ITAA36` included.
     fn full_name(&self, i: usize) -> Option<&str> {
-        let name = self.acts[i].name.as_deref()?;
+        let act = &self.acts[i];
+        let short = static_re!(patterns::SHORT_FORM, 0).search(&self.text[act.start..act.end]);
+        let short = short.map(|found| format!("{} 19{}", &found[1], &found[2]));
+        let name = act.name.as_deref().or(short.as_deref())?;
         let listed = ABBREVIATIONS.iter().find(|(short, _)| *short == name);
-        Some(listed.map_or(name, |(_, full)| full))
+        listed.map(|(_, full)| *full).or(act.name.as_deref())
     }
 }

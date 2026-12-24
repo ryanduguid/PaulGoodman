@@ -727,10 +727,9 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   item starts, but a list of sections may go on over the items below it. A number is a run
   that starts with a digit, with the letters, hyphens, full stops, slashes and bracketed
   parts attached to it (`999A`, `8-1(1)(a)`, `2022/1`). These numbers are part of a name and
-  have no entry: any in the name of an Act in the index, the year that ends the name of
-  another Act or of regulations or rules, and the number of an Act's Schedule beside its
-  name. Every other number near a name has its own entry, such as 1997 in `Income Tax
-  Assessment (1997 Act) Regulation 2021`. Regulations or rules with only 1 word before that
+  have no entry: any in the name of an Act, of regulations or of rules, such as 1997 and 2021
+  in `Income Tax Assessment (1997 Act) Regulation 2021`, and the number of an Act's Schedule
+  beside its name. Regulations or rules with only 1 word before that
   word, as in `the Corporations Regulations 2001`, are not read as a name: `Regulations 2001`
   is `unread`, as it could be a regulation's number. A number in a quotation that a citation
   lists is covered by the quotation. A number in a sentence that cites nothing is not listed.
@@ -765,7 +764,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   slashes and a 2-digit year (`ss 97/98/99`), is never a date. A section or Division of another
   document is `skipped` only where the document ends its clause, as `the assignment under s 9
   of the lease was a CGT event` may cite an Act. A list with a hyphen in any of its numbers
-  (`ss 97 and 8-5 of the lease`) is not `skipped`. Every other number is `unread`: a count
+  (`ss 97 and 8-5 of the lease`) is not `skipped`. Any other number it reads is `unread`: a count
   (`5 clients`), an ordinal, a page, the volume or the number of a law report, a number in a
   link's address, and a year that nothing marks as a date. A count from 1800 to 2099 with no
   comma is taken as a year after the words above, as in `for 2000 shares`.
@@ -800,9 +799,12 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
     `Subject to the ITAA 1936, s 8-1 allows it` or `It is taxed under the ITAA 1936, s 97`.
     Leave out the comma, or write `s 97 of the ITAA 1936`;
   - the Act comes after a comma and does not end its clause, unless the section starts the
-    clause or follows only `see`, as in `Despite s 8-1, ITAA 1936 applies to old losses`;
-  - a year that may name another Act is joined to the Act or its section, as in
-    `s 8-1 of the ITAA 1936 or 1997`;
+    clause or follows only `see`, as in `Despite s 8-1, ITAA 1936 applies to old losses`. A
+    second comma ends the clause only if the section starts it or follows only `under`, `in`
+    or `see`, so `Despite s 8-1, ITAA 1936, as amended, applies` is `unread` too;
+  - a year, initials that end in `A` or a year, or words such as `the new Act` that may name
+    another Act are joined to the Act or its section, as in `s 8-1 of the ITAA 1936 or 1997`
+    or `s 8-1 of the ITAA 1936 or SISA`;
   - the Act comes first and `of`, another document or `ff` follows the section;
   - the next Act that the sentence names has no section of its own and no semicolon stands
     before it, as in `s 5 of the ITAA 1936 or the ITAA 1997`. The words between are not read,
@@ -814,7 +816,8 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   It reports each citation it reads with its line, one outcome and the rows it reached. `--json`
   prints one object per citation, unread number and skipped number, all with the same
   fields: `outcome` says which it is, and `reason` says why an item was not checked. The
-  count of citations read then goes to stderr. A
+  count of citations read then goes to stderr. It counts an unread number with no provision
+  word, such as 5 in `5 clients`, apart from the citations. A
   citation has the title's compilation, its `sections.jsonl` digest and the digest of
   `sources.json`, which pin the result to this build, and `retrieved`, the day the build
   obtained the title's EPUB. `superseded` and the

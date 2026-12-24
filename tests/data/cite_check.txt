@@ -204,8 +204,8 @@
 4 | unread s 8 | Unlike the ITAA 1997, s 8 of the 1936 Act applies.
 4 | unread s 8 | Unlike the ITAA 1997, s 8 of that Act applies.
 4 | unread s 8 | Under the ITAA 1997, s 8 of that Act applies.
-1 | ambiguous 8 | Under the ITAA 1997, s 8, Corporations Act 2001 applies.
-1 | ambiguous 8 | Under the ITAA 1997, s 8, _ITAA 1936_ applies.
+4 | unread s 8 | Under the ITAA 1997, s 8, Corporations Act 2001 applies.
+4 | unread s 8 | Under the ITAA 1997, s 8, _ITAA 1936_ applies.
 4 | unread s 8 | Under the ITAA 1997, s 8 – Corporations Act 2001 – applies.
 4 | unread s 8 | Under the ITAA 1997, s 8 [Corporations Act 2001] applies.
 4 | unread s 8 | The ITAA 1997 s 8 under the trust deed applies.
@@ -1164,7 +1164,7 @@
 4 | unread s 8-1 | In place of the ITAA 1936, s 8-1 allows it.
 4 | unread s 8-1 | Trusts are taxed by the ITAA 1936, s 8-1 gives deductions.
 4 | unread s 8-1 | Trusts are taxed under the ITAA 1936, s 8-1 gives deductions.
-0 | resolved 8 ITAA36 | Subject to the ITAA 1997, s 8, ITAA 1936, applies.
+4 | unread s 8 | Subject to the ITAA 1997, s 8, ITAA 1936, applies.
 0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | Sources: ITAA 1997, s 8-1; the ITAA 1936, s 97.
 0 | skipped 1.; resolved 8-1 ITAA97 | 1. In the ITAA 1997, s 8-1 allows it.
 ## A document's list, money and counts
@@ -1227,3 +1227,41 @@
 0 | resolved 97 ITAA36 | Form R5 is lodged under s 97 of the ITAA 1936.
 ## The years of 2 Acts
 4 | unread s 97; skipped 1936; skipped 1997 | See s 97 of the 1936 and 1997 Acts.
+## A Schedule that belongs to the next Act
+4 | unread Section 5 | Section 5 of the ITAA 1936, Schedule 1 to the TAA 1953 applies.
+4 | unread Section 5 | Section 5 of the ITAA 1936 Schedule 1 to the TAA 1953 applies.
+4 | unread Section 5 | Section 5 of the ITAA 1936, Sch 2 of the Corporations Act 2001 applies.
+## A ruling's name that ends a note
+4 | unread s 97; unread Ruling) 2022/1 | See s 97 (Taxation Ruling) 2022/1 for more.
+4 | unread s 97; unread ruling) 2022/1 | See s 97 (see the ruling) 2022/1.
+4 | unread Section 8-1; unread PS LA) 2005/24 | Section 8-1 (PS LA) 2005/24 applies.
+4 | resolved 8-1 ITAA97; unread TR) 2022/1 | ITAA 1997 s 8-1 (see TR) 2022/1 applies.
+## A second Act by its initials or in words
+4 | unread Section 97 | Section 97 of the ITAA 1936 or SISA applies.
+4 | unread Section 97 | Section 97 of the ITAA 1936 or SISA93 applies.
+4 | unread Section 97 | Section 97 of the ITAA 1936 or the TAA may apply.
+4 | unread Section 97 | Section 97 of the ITAA 1936 or the new Act applies.
+4 | unread Section 97 | Section 97 of the ITAA 1936 or the Act applies.
+4 | unread Section 97; skipped [1997] | Section 97 of the ITAA 1936 or [1997] applies.
+4 | unread Section 8-1 | Section 8-1 of the ITAA 1997 or IT(TP)A applies.
+0 | resolved 8-1 ITAA97 | Section 8-1 of the ITAA 1997 and GST both apply.
+## Acts whose years share 2 digits
+4 | unread Section 97 | Section 97 of the ITAA 1936 goes with the 1836 Act.
+4 | unread Section 5 | Section 5 of the Corporations Act 2001 is read with the 1901 Act.
+4 | unread Section 5 | Section 5 of the Trusts Act 1936 or ITAA36 applies.
+0 | resolved 97 ITAA36 | Section 97 of the ITAA 1936 is in the 1936 Act.
+0 | resolved 97 ITAA36 | Section 97 of the ITAA 1936 (ITAA36) applies.
+## An Act that starts a new clause, with a comma after it
+4 | unread s 8-1 | Unlike s 8-1, ITAA 1936, Part IVA is an anti-avoidance rule.
+4 | unread s 8-1 | Despite s 8-1, ITAA 1936, as amended, still applies to old losses.
+4 | unread s 8-1 | If a loss fails s 8-1, ITAA 1936, which is older, may allow it.
+0 | resolved 8-1 ITAA97 | Under s 8-1, ITAA 1997, a loss is deductible.
+0 | resolved 8-1 ITAA97 | The loss (deductible under s 8-1, ITAA 1997), is small.
+## An Act that starts the clause after an Act-first citation
+4 | unread s 8-1 | Under the ITAA 1997, s 8-1, ITAA 1936 losses are deductible.
+4 | unread s 8-1 | In the ITAA 1997, s 8-1, ITAA 1936 does not matter.
+4 | unread s 8-1 | Under the ITAA 1997, s 8-1, Corporations Act rules matter.
+## An Act whose name starts with a document's word
+1 | not_held 5 | See paragraph 5 of the Judgment Debt Recovery Act 1984.
+4 | unread item 5; resolved 8-1 ITAA97 | See item 5 of the Contract Act 1950 and s 8-1 of the ITAA 1997.
+3 | skipped item 5 of the contract | See item 5 of the contract.
