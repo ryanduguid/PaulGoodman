@@ -1,7 +1,7 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! An index of 4 titles under real names, with fabricated text, and `cite-check` run
+//! An index of 6 titles, 4 under real names, with fabricated text, and `cite-check` run
 //! against it in this process.
 use std::path::{Path, PathBuf};
 
@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tax_radar_au::fadden::{Run, search};
 
 /// Each title's id, the short name the tests give it, its name and its sections.
-pub const TITLES: [(&str, &str, &str, &str); 4] = [
+pub const TITLES: [(&str, &str, &str, &str); 6] = [
     (
         "C2099A00003",
         "ITAA97",
@@ -29,6 +29,8 @@ pub const TITLES: [(&str, &str, &str, &str); 4] = [
         "8AAB 8-1 284-75",
     ),
     ("C2099A00011", "Corps", "Corporations Act 2001", "5 8 10"),
+    ("C2099A00020", "Twin", "Sample Twin Act 2099", "5"),
+    ("C2099A00021", "Twin 2", "Sample Twin Act 2099", "5"),
 ];
 
 pub struct Index {

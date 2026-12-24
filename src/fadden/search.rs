@@ -14,7 +14,6 @@
 //! The index is built with the transaction pattern Python's `sqlite3` used:
 //! the schema script in autocommit mode, then every insert in one transaction.
 use std::borrow::Cow;
-use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rusqlite::types::Value as Sql;
@@ -36,7 +35,7 @@ use crate::pyvalue::{self, dumps_line, py_eq, repr, str_for_stderr, type_name};
 
 mod cite_patterns;
 mod cite_scan;
-use cite_scan::{Found, Scanned};
+use cite_scan::{Cited, Found, NO_ACT, Scanned, Section};
 
 const SCHEMA: &str = "5";
 pub const STEM_NOTICE: &str = "Word-form matches are not quotation matches.";
@@ -2894,8 +2893,8 @@ section. ",
     grade_meaning!(),
     " Current and \
 superseded are this build's record from the Register, not a check today; a later amendment can \
-outdate them. Unread entries could not be checked against section rows. Skipped entries look \
-like citations, but the text beside them shows they are something else. Exit codes: 0 clean, \
+outdate them. Unread means check this by hand: the number was not checked against \
+section rows. Skipped numbers, such as dates and amounts, are not citations. Exit codes: 0 clean, \
 1 unresolved or quote/date failure, 2 usage error, 3 no citations read, 4 unread items present."
 );
 
@@ -2941,63 +2940,30 @@ fn title_names(connection: &Connection) -> Result<BTreeMap<String, String>, Exc>
     Ok(names)
 }
 
-/// What else ends a title's name in a draft, past any `(Cth)`, besides what `ends_name`
-/// accepts in a title's own text.
-const NAME_END: &str = r#"(?:[*]*\s*\([^()\n]*\))*[*]*(?:\s*[?!|/\[]|["”’']|\s*\n\s*\n|\s+[–—-]\s|[–—]|\s+(?:and|or|&)\s+["“'‘(\[]*\d)"#;
-
 struct CiteContext<'a> {
     connection: &'a Connection,
-    draft: &'a str,
     own: Option<&'a str>,
     names: &'a BTreeMap<String, String>,
     commonwealth_titles: bool,
     digest: &'a Json,
     quotes: &'a DraftQuotes,
-    /// The last sentence looked up and whether it may name a source, so that a sentence
-    /// of many citations is read once.
-    sentence: Cell<Option<((usize, usize), bool)>>,
 }
 
-impl CiteContext<'_> {
-    fn sentence_names_a_source(&self, end: usize) -> bool {
-        let around = self.quotes.breaks.sentence_around(end);
-        if let Some((_, named)) = self.sentence.get().filter(|(seen, _)| *seen == around) {
-            return named;
-        }
-        let named = sentence_names_a_source(&self.draft[around.0..around.1]);
-        self.sentence.set(Some((around, named)));
-        named
-    }
-}
-
-/// The title a citation reaches and, when it cannot reach one, why that is `ambiguous`.
-/// A bare citation reaches `own` only if nothing in its sentence may name a source. A
-/// named title must end where the name does. A name that is not held has no reason.
+/// The title a citation reaches and, when it cannot reach one, why that is `ambiguous`. A
+/// name that is not held has no reason.
 fn citation_target(
     ctx: &CiteContext<'_>,
-    end: usize,
-    act: Option<&str>,
-    act_trailing: bool,
+    source: &Cited,
 ) -> (Option<String>, Option<&'static str>) {
-    let lookup = |name: &str| ctx.names.get(name).cloned();
-    if act.is_some() {
-        let after = &ctx.draft[end..cite_scan::window_end(ctx.draft, end)];
-        let ends =
-            ends_name(after, 0, lookup) || pyre::re(NAME_END, 0).match_at(after, 0).is_some();
-        if act_trailing && !ends {
-            return (None, None);
+    match source {
+        Cited::Two => (None, Some("the text names 2 Acts for it")),
+        Cited::Unnamed => (ctx.own.map(str::to_string), None),
+        Cited::Named(name) => {
+            match resolve_candidate_title(name, ctx.names, ctx.commonwealth_titles) {
+                Ok(target) => (target, None),
+                Err(reason) => (None, Some(reason)),
+            }
         }
-    } else if ctx.own.is_none() {
-        return (None, Some("the text does not clearly give it an Act"));
-    } else if ctx.sentence_names_a_source(end) {
-        return (None, Some("its sentence may name another source"));
-    }
-    match act {
-        Some(name) => match resolve_candidate_title(name, ctx.names, ctx.commonwealth_titles) {
-            Ok(target) => (target, None),
-            Err(reason) => (None, Some(reason)),
-        },
-        None => (ctx.own.map(str::to_string), None),
     }
 }
 
@@ -3093,9 +3059,6 @@ const TITLE_FIELDS: [&str; 6] = [
     "register_page",
     "source_url",
 ];
-
-/// One citation found in a draft: kind, key, the Act it names, its text and where it ends.
-type FoundCitation = (String, String, Option<String>, String, usize);
 
 /// How many rows other than `row_id` hold all of `quote`. FTS finds the rows with its
 /// words in order, reading the NFKC quotation with the tokeniser that read each row, so a
@@ -3244,6 +3207,15 @@ struct DraftQuotes {
     breaks: Breaks,
 }
 
+impl DraftQuotes {
+    /// Whether the text at `at` is in a quotation that a citation's entry lists.
+    fn lists(&self, at: usize) -> bool {
+        let holds = |q: &&Quotation| q.start < at && at < q.end;
+        let beside = |q: &Quotation| self.citations.iter().any(|c| q.in_sentence(c.1));
+        self.all.iter().find(holds).is_some_and(beside)
+    }
+}
+
 /// Each quotation in the sentence around a citation ending at `end`, compared with `row`
 /// if there is one. A citation inside a quotation is what is quoted, not its source, so
 /// it does not answer for that quotation if another citation beside it can; if none can,
@@ -3303,20 +3275,20 @@ fn build_fields(title: Option<&[(String, Json)]>, digest: &Json) -> Vec<(String,
 
 /// The report object for one citation: the outcome, then the rows and build behind it. It
 /// has the verbatim text of the one row that a section reached.
-fn citation_report(
-    ctx: &CiteContext<'_>,
-    (kind, key, act, citation, end): FoundCitation,
-    in_range: bool,
-    act_trailing: bool,
-) -> Result<Json, Exc> {
-    let (target, reason) = citation_target(ctx, end, act.as_deref(), act_trailing);
+fn citation_report(ctx: &CiteContext<'_>, section: Section, citation: &str) -> Result<Json, Exc> {
+    let (kind, key, end) = (section.kind, section.key, section.end);
+    let act = match &section.source {
+        Cited::Named(name) => Some(name.clone()),
+        _ => None,
+    };
+    let (target, reason) = citation_target(ctx, &section.source);
     let (rows, held) = match &target {
-        Some(rid) => cited_rows(ctx.connection, rid, &kind, &key)?,
+        Some(rid) => cited_rows(ctx.connection, rid, kind, &key)?,
         None => (Vec::new(), None),
     };
     let current = |title: &[(String, Json)]| field(title, "version_is_current").truthy();
     let outcome = citation_outcome(
-        in_range,
+        section.in_range,
         reason.is_some(),
         rows.len(),
         held.as_deref().is_some_and(current),
@@ -3338,8 +3310,8 @@ fn citation_report(
     };
     let mut fields = vec![
         ("line".into(), Json::Int(ctx.quotes.breaks.line(end).into())),
-        ("citation".into(), Json::str(&citation)),
-        ("kind".into(), Json::str(&kind)),
+        ("citation".into(), Json::str(citation)),
+        ("kind".into(), Json::str(kind)),
         ("key".into(), Json::str(&key)),
         ("cited_act".into(), text_or_null(act)),
         ("outcome".into(), Json::str(outcome)),
@@ -3367,11 +3339,12 @@ pub fn cite_check(
     let names = title_names(connection)?;
     let digest = sources_digest(connection)?;
     let read = cite_scan::marked(draft);
-    let scanned = cite_scan::scan(&read, |text| longest_name(&names, text));
+    let mut scanned = cite_scan::scan(&read, &names);
     let all = quotes::quotations(draft);
     let breaks = Breaks::new(draft);
+    settle(&mut scanned, &read, &breaks, own.is_some());
     let ends = scanned.iter().filter_map(|entry| match &entry.found {
-        Found::Citation { item, .. } if !all.is_empty() => Some(item.4),
+        Found::Section(section) if !all.is_empty() => Some(section.end),
         _ => None,
     });
     let draft_quotes = DraftQuotes {
@@ -3379,28 +3352,21 @@ pub fn cite_check(
         all,
         breaks,
     };
+    // A quotation is listed under its citation, with any numbers it holds.
+    scanned.retain(|entry| !entry.bare || !draft_quotes.lists(entry.start));
     let ctx = CiteContext {
         connection,
-        draft: &read,
         own: own.as_deref(),
         names: &names,
         commonwealth_titles,
         digest: &digest,
         quotes: &draft_quotes,
-        sentence: Cell::new(None),
     };
     let report = |entry: Scanned| {
         let citation = cite_scan::single_spaced(&draft[entry.start..entry.end]);
         let line = draft_quotes.breaks.line(entry.end);
         match entry.found {
-            Found::Citation {
-                in_range,
-                act_trailing,
-                mut item,
-            } => {
-                item.3 = citation;
-                citation_report(&ctx, item, in_range, act_trailing)
-            }
+            Found::Section(section) => citation_report(&ctx, section, &citation),
             Found::Unread(why) => Ok(unchecked_report(line, &citation, "unread", why, &digest)),
             Found::Skipped(why) => Ok(unchecked_report(line, &citation, SKIPPED, why, &digest)),
         }
@@ -3408,15 +3374,34 @@ pub fn cite_check(
     scanned.into_iter().map(report).collect()
 }
 
-/// The longest name in `names`, or listed abbreviation, that `text` ends with.
-fn longest_name(names: &BTreeMap<String, String>, text: &str) -> Option<String> {
-    let abbreviations = ABBREVIATIONS.iter().map(|(short, _)| *short);
-    let known = names.keys().map(String::as_str).chain(abbreviations);
-    let ends = known.filter(|name| {
-        let lead = text.strip_suffix(name);
-        lead.is_some_and(|lead| !lead.ends_with(char::is_alphanumeric))
-    });
-    ends.max_by_key(|name| name.len()).map(str::to_string)
+/// Make each section that has no Act `unread`, unless `--title` gives 1 (`titled`) and
+/// nothing in its sentence may name another source.
+fn settle(scanned: &mut [Scanned], draft: &str, breaks: &Breaks, titled: bool) {
+    // The last sentence looked up, so that a sentence of many citations is read once.
+    let mut last = ((0, 0), false);
+    for entry in scanned {
+        let Found::Section(Section {
+            source: Cited::Unnamed,
+            end,
+            own,
+            ..
+        }) = &entry.found
+        else {
+            continue;
+        };
+        let (own, around) = (*own, breaks.sentence_around(*end));
+        if titled && around != last.0 {
+            last = (around, sentence_names_a_source(&draft[around.0..around.1]));
+        }
+        let why = match (titled, last.1) {
+            (false, _) => NO_ACT,
+            (true, true) => "its sentence may name another source",
+            (true, false) => continue,
+        };
+        // Each number of its list has its own entry.
+        (entry.start, entry.end) = own;
+        entry.found = Found::Unread(why);
+    }
 }
 
 fn source_line(connection: &Connection) -> Result<String, Exc> {
@@ -3575,7 +3560,7 @@ fn query_arguments(parser: Parser) -> Parser {
 /// Apart from `parser`, whose usage line is frozen by the Python parity fixtures.
 fn cite_check_parser() -> Parser {
     Parser::new("python -m fadden search cite-check")
-        .description("Report how each citation in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached. Exits 0 when every read citation and quotation is clean, 1 on any unresolved citation, bad quotation, date refusal or input error, 2 on usage error, 3 when no citation is read and nothing is unread, and 4 when anything that looks like a citation is unread (precedence: 1, 4, 3, 0). Text that looks like a citation, but that the words beside it show is something else, is listed as skipped and does not change the exit code.")
+        .description("Report how each citation in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached. Exits 0 when every read citation and quotation is clean, 1 on any unresolved citation, bad quotation, date refusal or input error, 2 on usage error, 3 when no citation is read and nothing is unread, and 4 when anything is unread, which means it needs checking by hand (precedence: 1, 4, 3, 0). A number that is not a citation, such as a date or an amount, is listed as skipped and does not change the exit code.")
         .arg(Action::positional("index"))
         .arg(Action::positional("draft"))
         .arg(Action::option("--title").help("register id to check a citation naming no Act against; it is reported as assumed, never resolved"))

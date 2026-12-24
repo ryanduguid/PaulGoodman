@@ -3,9 +3,9 @@
 # stand for a new line. A citation shows its outcome, its key and the short name of the title
 # it reached. Unread and skipped text shows its outcome and the words quoted.
 ## Invented provisions
-1 | ambiguous 999-99 | See s 999-99.
-1 | ambiguous 999-99 | Under s 999-99 a claim fails.
-4 | unread s. 109ZZZ ITAA36 | Under s. 109ZZZ ITAA36 it is taxed.
+4 | unread s 999-99 | See s 999-99.
+4 | unread s 999-99 | Under s 999-99 a claim fails.
+4 | unread s. 109ZZZ | Under s. 109ZZZ ITAA36 it is taxed.
 1 | not_held 999-99 ITAA97 | See ITAA 1997 s 999-99.
 4 | unread Regulation 999.13 | Regulation 999.13 applies.
 4 | unread TR 9999/1 | As TR 9999/1 says.
@@ -24,7 +24,6 @@
 0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | Under ss 8-1 and 8-5 of the Income Tax Assessment Act 1997 (Cth).
 0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | SS 8-1 and 8-5 of the ITAA 1997 apply.
 0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See ss 8-1 & 8-5 of the ITAA 1997.
-0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See s 8-1 and s 8-5 of the ITAA 1997.
 0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See ss 8-1(1) and (2) and 8-5 of the ITAA 1997.
 0 | resolved 8-1 ITAA97 | See s 8-1(1)-(2) of the ITAA 1997.
 0 | resolved 8-1 ITAA97 | See ITAA 1997 s 8-1(1)-(2).
@@ -47,7 +46,7 @@
 0 | resolved 8-1 ITAA97 | See s 8-1 ITAA 1997.
 0 | resolved 8-1 ITAA97 | See s 8-1 (ITAA 1997).
 0 | resolved 8-1 ITAA97 | See Income Tax\nAssessment Act 1997 s 8-1.
-0 | resolved 8-1 ITAA97 | In 2026 s 8-1 of the ITAA 1997 applied.
+0 | skipped 2026; resolved 8-1 ITAA97 | In 2026 s 8-1 of the ITAA 1997 applied.
 0 | resolved 8-1 ITAA97 | Unlike the TAA 1953, s 8-1 of the ITAA 1997 applies.
 0 | resolved 284-75 TAA | See TAA 1953 Sch 1 s 284-75.
 0 | resolved 284-75 TAA | See s 284-75 of Sch 1 to the TAA 1953.
@@ -58,7 +57,7 @@
 0 | resolved 8 ITAA97 | For the purposes of the ITAA 1997, section 8 applies.
 0 | resolved 8-1 ITAA97 | The loss is deductible under the ITAA 1997, s 8-1.
 0 | resolved 8-1 ITAA97 | The loss is deductible under the ITAA 1997, s 8-1 because it was incurred.
-0 | resolved 8-1 ITAA97 | In 2024, under the ITAA 1997, s 8-1 applied.
+0 | skipped 2024; resolved 8-1 ITAA97 | In 2024, under the ITAA 1997, s 8-1 applied.
 0 | resolved 100A ITAA36; resolved 109D ITAA36 | See s 100A ITAA 1936; s 109D ITAA 1936.
 0 | resolved 100A ITAA36; resolved 8-1 ITAA97; resolved 10 Corps | See s 100A ITAA 1936, s 8-1 ITAA 1997 and s 10 Corporations Act 2001.
 0 | resolved 100A ITAA36; resolved 8-1 ITAA97 | See s 100A ITAA 1936 and s 8-1 ITAA 1997.
@@ -66,40 +65,29 @@
 0 | resolved 8-1 ITAA97 | See section **8-1** of the *ITAA 1997*.
 0 | resolved 8-1 ITAA97 | See _s 8-1 of the ITAA 1997_.
 0 | resolved 8-1 ITAA97 | _It turns on section 8-1 of the ITAA 1997_ alone.
-0 | resolved 8-1 ITAA97 | See [s 8-1 of the ITAA 1997](https://example.invalid/8-1).
 0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; resolved 8-1 TAA | Sections 8-1 and 8-5 of the ITAA 1997, and section 8-1 of the TAA 1953, apply.
 0 | resolved 8AAB TAA; resolved 284-75 TAA | ss 8AAB and 284-75 of the TAA 1953 apply.
 0 | resolved 97 ITAA36; resolved 8 Corps | Both the ITAA 1936 s 97 and s 8 of the Corporations Act 2001 apply.
 0 | resolved 5 ITAA97; resolved 8 Corps | Under the ITAA 1997 s 5 and s 8 of the Corporations Act 2001 apply.
-0 | resolved 8-1 ITAA97; skipped 2.; resolved 97 ITAA36; skipped 3.; resolved 8AAB TAA | 1. ITAA 1997 s 8-1;\n2. ITAA 1936 s 97;\n3. TAA 1953 s 8AAB.
+0 | skipped 1.; resolved 8-1 ITAA97; skipped 2.; resolved 97 ITAA36; skipped 3.; resolved 8AAB TAA | 1. ITAA 1997 s 8-1;\n2. ITAA 1936 s 97;\n3. TAA 1953 s 8AAB.
 0 | resolved 5 ITAA97; resolved 8 Corps | Sources:\n\n* ITAA 1997, s 5\n* Corporations Act 2001, s 8
 0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | ITAA 1997, s 8-1\nITAA 1936, s 97
 0 | resolved 8 ITAA97 | ITAA 1997 s 8\n\nCorporations Act 2001 cases
-0 | resolved 8-1 ITAA97 | We applied section 8-1 of the ITAA 1997 to all 5 clients.
-0 | resolved 8 ITAA36; skipped 5 clients | We applied ITAA 1936 s 8 to 5 clients.
-0 | resolved 97 ITAA36 | As s 97 ITAA 1936 says, 5 trusts and 10 May matter.
 0 | resolved 97 ITAA36 | We met on 4 June. ITAA 1936 s 97 applies. Our invoice is INV 2026/12.
-0 | resolved 97 ITAA36 | Pursuant to s 97 of the ITAA 1936 the beneficiary includes $50,000 in 2024-25.
+0 | resolved 97 ITAA36; skipped $50,000; skipped 2024-25 | Pursuant to s 97 of the ITAA 1936 the beneficiary includes $50,000 in 2024-25.
 0 | resolved 8 ITAA97 | We rely on ITAA 1997 s 8 in this case, of course.
-0 | resolved 8-1 ITAA97 | In June we met. ITAA 1997 s 8-1 in June 2026 was new.
-0 | skipped Regulations 2099; resolved 8-1 ITAA97 | See Sample Levy Regulations 2099 and s 8-1 of the ITAA 1997.
+0 | resolved 8-1 ITAA97; skipped 2026 | In June we met. ITAA 1997 s 8-1 in June 2026 was new.
+0 | resolved 8-1 ITAA97 | See Sample Levy Regulations 2099 and s 8-1 of the ITAA 1997.
 ## Prose with no citation
 3 |  | The loss was small and no law was cited.
-3 | skipped s 8 of the lease | Under s 8 of the lease the tenant pays.
 3 | skipped clause 5 of the lease | See clause 5 of the lease.
 3 | skipped section 8 of the contract | See section 8 of the contract.
-3 | skipped s 8A of the shareholders' agreement; skipped para 4 of the deed | See s 8A of the shareholders' agreement and para 4 of the deed.
 3 |  | The SS Titanic sailed on 10 April 1912.
 3 |  | The cat's 2 lives and the 1990s 3 percent rule.
-3 | skipped Regulations 2021 | On 4 December 2026 we met; the Tax Regulations 2021 were amended.
 3 |  | It cost U.S. 100 for 5 or 6 of them.
 3 |  | It ran from 2 to 5 and gained 6–7 staff.
-3 | skipped s 8 of Lease | See s 8 of Lease A.
-3 | skipped s 3 times | Allow 5 s 3 times.
 3 |  | Ticket PR 1234/5 merged.
-3 | skipped item 3 | We raised agenda item 3 on 5 May.
-3 | skipped section. 5 clients | We rely on that section. 5 clients agreed.
-3 | skipped Regulation 2021 | The Income Tax Assessment (1997 Act) Regulation 2021 was made.
+3 |  | The Income Tax Assessment (1997 Act) Regulation 2021 was made.
 3 |  | Our fee is $1,500 plus GST for 3 hours.
 3 |  | The 2 directors met at 10:30 on 1 July 2026.
 3 |  | Net income rose 5% in 2024-25.
@@ -119,72 +107,90 @@
 3 | skipped clause 7 of the handbook | Our policy (clause 7 of the handbook) differs.
 3 | skipped section 3 of the submission | The report, at section 3 of the submission, is brief.
 3 |  | Part 2 covers 2 years.
+3 |  | We met 5 clients in 2025 and billed 12 hours.
+3 |  | 1. Call the bank.\n2. Sign by 30 June 2026.\n3. Pay $500.
+3 |  | The office is at 12 High Street, and opens at 9 am.
+3 |  | Sales rose 5% to $1.2 million in 2024-25.
+3 |  | Our 3 partners have 40 years between them.
+## Prose with a number to check by hand
+4 | unread s 8-1; resolved 8-5 ITAA97 | See s 8-1 and s 8-5 of the ITAA 1997.
+4 | resolved 8-1 ITAA97; unread 8-1 | See [s 8-1 of the ITAA 1997](https://example.invalid/8-1).
+4 | resolved 8-1 ITAA97; unread 5 | We applied section 8-1 of the ITAA 1997 to all 5 clients.
+4 | resolved 8 ITAA36; unread 5 | We applied ITAA 1936 s 8 to 5 clients.
+4 | resolved 97 ITAA36; unread 5; skipped 10 May | As s 97 ITAA 1936 says, 5 trusts and 10 May matter.
+4 | unread s 8 | Under s 8 of the lease the tenant pays.
+4 | unread s 8A; skipped para 4 of the deed | See s 8A of the shareholders' agreement and para 4 of the deed.
+4 | skipped 4 December 2026; unread Regulations 2021 | On 4 December 2026 we met; the Tax Regulations 2021 were amended.
+4 | unread s 8 | See s 8 of Lease A.
+4 | unread 5; unread s 3 | Allow 5 s 3 times.
+4 | unread item 3; skipped 5 May | We raised agenda item 3 on 5 May.
+4 | unread section. 5 | We rely on that section. 5 clients agreed.
 ## A date or a count beside a citation
 0 | resolved 8 ITAA36; skipped 10 May 2026 | Under ITAA 1936 s 8, 10 May 2026 is the due date.
 0 | resolved 8 ITAA36; skipped 10 May 2026 | Under ITAA 1936 section 8, 10 May 2026 is the due date.
-0 | resolved 8 ITAA36; skipped 5 clients | ITAA 1936 s 8 and 5 clients asked.
+4 | resolved 8 ITAA36; unread 5 | ITAA 1936 s 8 and 5 clients asked.
 0 | resolved 8 ITAA36; skipped 10 May 2026 | ITAA 1936 s 8 – 10 May 2026
-0 | resolved 8 ITAA36; skipped 2026 | ITAA 1936 s 8 – 2026 update
+4 | resolved 8 ITAA36; unread 2026 | ITAA 1936 s 8 – 2026 update
 0 | resolved 8 ITAA36; skipped 2026 income year | ITAA 1936 s 8, 2026 income year.
 0 | resolved 8 ITAA36; skipped 2025-26 | ITAA 1936 s 8, 2025-26 only.
-0 | resolved 8 ITAA36; skipped 3rd | ITAA 1936 s 8 and 3rd parties
+4 | resolved 8 ITAA36; unread 3rd | ITAA 1936 s 8 and 3rd parties
 0 | resolved 8 ITAA36; skipped 10/05/2026 | ITAA 1936 s 8, 10/05/2026
 0 | resolved 8 ITAA36; skipped 5% | ITAA 1936 s 8 and 5% of it
-0 | resolved 8-1 ITAA97; skipped Regulations 1994 | See s 8-1 of the ITAA 1997. SIS Regulations 1994 matter.
-0 | resolved 97 ITAA36; skipped 999 returns | ITAA 1936 s 97 and 999 returns were lodged.
+0 | resolved 8-1 ITAA97 | See s 8-1 of the ITAA 1997. SIS Regulations 1994 matter.
+4 | resolved 97 ITAA36; unread 999 | ITAA 1936 s 97 and 999 returns were lodged.
 1 | resolved 97 ITAA36; not_held 999 ITAA36 | ITAA 1936 ss 97 and 999 trusts were assessed.
 1 | resolved 97 ITAA36; not_held 999 ITAA36 | ITAA 1936 ss 97 and 999 May apply.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. For the 2025 year s 999 applied.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. For 2025 s 999 applied.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. For 2024-25 s 999(1) applied.
-1 | resolved 8-1 ITAA97; ambiguous 999A | Section 8-1 of the ITAA 1997 applies. For 2024-25 s 999A applied.
-1 | resolved 8-1 ITAA97; not_held 999 ITAA36 | Section 8-1 of the ITAA 1997 applies. For 2024-25 s 999 ITAA 1936 applied.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. For 2024-25 section 999 applied.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. For 2024-25, s 999 applied.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. For 2024/25 s 999 applied.
-1 | resolved 8-1 ITAA97; ambiguous 999; ambiguous 998 | Section 8-1 of the ITAA 1997 applies.\n\n1 s 999 taxes it.\n2 s 998 does not.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies.\n\nThe gain is $1,250\n\ns 999 taxes it.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. See note 4 s 999.
+4 | resolved 8-1 ITAA97; skipped 2025; unread s 999 | Section 8-1 of the ITAA 1997 applies. For the 2025 year s 999 applied.
+4 | resolved 8-1 ITAA97; skipped 2025; unread s 999 | Section 8-1 of the ITAA 1997 applies. For 2025 s 999 applied.
+4 | resolved 8-1 ITAA97; skipped 2024-25; unread s 999(1) | Section 8-1 of the ITAA 1997 applies. For 2024-25 s 999(1) applied.
+4 | resolved 8-1 ITAA97; skipped 2024-25; unread s 999A | Section 8-1 of the ITAA 1997 applies. For 2024-25 s 999A applied.
+1 | resolved 8-1 ITAA97; skipped 2024-25; not_held 999 ITAA36 | Section 8-1 of the ITAA 1997 applies. For 2024-25 s 999 ITAA 1936 applied.
+4 | resolved 8-1 ITAA97; skipped 2024-25; unread section 999 | Section 8-1 of the ITAA 1997 applies. For 2024-25 section 999 applied.
+4 | resolved 8-1 ITAA97; skipped 2024-25; unread s 999 | Section 8-1 of the ITAA 1997 applies. For 2024-25, s 999 applied.
+4 | resolved 8-1 ITAA97; skipped 2024/25; unread s 999 | Section 8-1 of the ITAA 1997 applies. For 2024/25 s 999 applied.
+4 | resolved 8-1 ITAA97; unread 1; unread s 999; unread 2; unread s 998 | Section 8-1 of the ITAA 1997 applies.\n\n1 s 999 taxes it.\n2 s 998 does not.
+4 | resolved 8-1 ITAA97; unread s 999 | Section 8-1 of the ITAA 1997 applies.\n\nThe gain is $1,250\n\ns 999 taxes it.
+4 | resolved 8-1 ITAA97; unread 4; unread s 999 | Section 8-1 of the ITAA 1997 applies. See note 4 s 999.
 ## A negative or a contrast before the Act
-1 | ambiguous 8 | Where income is not assessable under the ITAA 1936, s 8 may still include it.
-1 | ambiguous 8 | Where income is not assessable under the ITAA 1936, section 8 may still include it.
-1 | ambiguous 8 | Unless taxed under the ITAA 1936, s 8 applies.
-1 | ambiguous 8 | Unless taxed under the ITAA 1936, section 8 applies.
-1 | ambiguous 8 | Other than under the ITAA 1936, s 8 is the only charge.
-1 | ambiguous 8 | Except as provided in the ITAA 1936, s 8 applies.
-1 | ambiguous 8 | Unlike the ITAA 1997, s 8 applies.
-1 | ambiguous 8 | Unlike the ITAA 1997 s 8 applies.
-1 | ambiguous 8 | **Unlike** the ITAA 1997, s 8 applies.
-1 | ambiguous 8 | If a gain is not taxed under the ITAA 1936, s 8 may tax it.
-1 | ambiguous 8 | Even if exempt under the ITAA 1936, s 8 applies.
-1 | ambiguous 8 | The gain is not taxed under the ITAA 1936, s 8.
-1 | ambiguous 8 | Apart from the ITAA 1936, s 8 applies.
-1 | ambiguous 8 | Without regard to the ITAA 1936, s 8 applies.
-1 | ambiguous 8 | Where income is not assessable under the ITAA 1936 s 8 may still include it.
-1 | ambiguous 8 | Where income isn't taxed under the ITAA 1936, s 8 includes it.
-1 | ambiguous 5; ambiguous 8 | Section 5 applies. In contrast to the ITAA 1936, s 8 applies.
+4 | unread s 8 | Where income is not assessable under the ITAA 1936, s 8 may still include it.
+4 | unread section 8 | Where income is not assessable under the ITAA 1936, section 8 may still include it.
+4 | unread s 8 | Unless taxed under the ITAA 1936, s 8 applies.
+4 | unread section 8 | Unless taxed under the ITAA 1936, section 8 applies.
+4 | unread s 8 | Other than under the ITAA 1936, s 8 is the only charge.
+4 | unread s 8 | Except as provided in the ITAA 1936, s 8 applies.
+4 | unread s 8 | Unlike the ITAA 1997, s 8 applies.
+4 | unread s 8 | Unlike the ITAA 1997 s 8 applies.
+4 | unread s 8 | **Unlike** the ITAA 1997, s 8 applies.
+4 | unread s 8 | If a gain is not taxed under the ITAA 1936, s 8 may tax it.
+4 | unread s 8 | Even if exempt under the ITAA 1936, s 8 applies.
+4 | unread s 8 | The gain is not taxed under the ITAA 1936, s 8.
+4 | unread s 8 | Apart from the ITAA 1936, s 8 applies.
+4 | unread s 8 | Without regard to the ITAA 1936, s 8 applies.
+4 | unread s 8 | Where income is not assessable under the ITAA 1936 s 8 may still include it.
+4 | unread s 8 | Where income isn't taxed under the ITAA 1936, s 8 includes it.
+4 | unread Section 5; unread s 8 | Section 5 applies. In contrast to the ITAA 1936, s 8 applies.
 ## An Act before or after the number
 0 | resolved 8 Corps | Unlike the ITAA 1997, s 8 of the Corporations Act 2001 applies.
 1 | multi_section 8-1 ITAA97 | ITAA 1997 ss 8-1 to 999-99 apply.
 1 | not_held 999-99 ITAA97 | ITAA 1997 S 999-99 applies.
 0 | resolved 8 ITAA36; skipped 10 May 2026 | Under ITAA 1936 s 8, 10 May 2026 is due.
 4 | unread para 999 | Guide to the ITAA 1997, para 999.
-1 | resolved 8 Corps; ambiguous 8 | Section 8 of the Corporations Act 2001 differs from the ITAA 1936, s 8 applies.
-1 | resolved 5 Corps; ambiguous 8 | Section 5 of the Corporations Act 2001 is unlike that in the ITAA 1936. Under it, s 8 applies.
+4 | resolved 8 Corps; unread s 8 | Section 8 of the Corporations Act 2001 differs from the ITAA 1936, s 8 applies.
+4 | resolved 5 Corps; unread s 8 | Section 5 of the Corporations Act 2001 is unlike that in the ITAA 1936. Under it, s 8 applies.
 1 | not_held 8-1 | Income Tax (Transitional Provisions) Act 1997 s 8-1 applies.
-1 | ambiguous 8-1 | IT(TP)A 1997 s 8-1 applies.
-1 | not_held 8-1 | See s 8-1 of the ITAA 1997 Amendment Act 2025.
-1 | not_held 8-1 | ITAA 1997 s 8-1 Amendment Act 2025.
-0 | resolved 8-1 TAA | The ITAA 1997 and TAA 1953 s 8-1 apply.
+4 | unread 1997; unread s 8-1 | IT(TP)A 1997 s 8-1 applies.
+4 | unread s 8-1 | See s 8-1 of the ITAA 1997 Amendment Act 2025.
+1 | ambiguous 8-1 | ITAA 1997 s 8-1 Amendment Act 2025.
+4 | unread s 8-1 | The ITAA 1997 and TAA 1953 s 8-1 apply.
 0 | resolved 8-1 TAA; resolved 8-5 ITAA97 | TAA 1953 s 8-1 and s 8-5 of the ITAA 1997.
-0 | resolved 8 ITAA36; resolved 10 Corps | Section 8 ITAA 1936 s 10 Corporations Act 2001.
+4 | unread Section 8; unread s 10 | Section 8 ITAA 1936 s 10 Corporations Act 2001.
 0 | resolved 8 ITAA36; resolved 10 Corps | s 8 ITAA 1936, s 10 Corporations Act 2001.
-0 | resolved 8 Corps; resolved 10 ITAA36 | Corporations Act 2001 s 8 ITAA 1936 s 10.
-1 | resolved 8 ITAA36; ambiguous 10 | See s 8 ITAA 1936 and s 10.
-0 | resolved 8-1 TAA | See ITAA 1997 s 8-1 in the TAA 1953.
-1 | ambiguous 8 | Before we turn to the ITAA 1936, s 8 is relevant.
-1 | ambiguous 8 | The definition in the Corporations Act 2001 prevails over the ITAA 1936. Under s 8 it applies.
-1 | ambiguous 8 | Our advice covers the ITAA 1997 and the ITAA 1936, s 8 aside.
+4 | unread s 8; unread s 10 | Corporations Act 2001 s 8 ITAA 1936 s 10.
+4 | resolved 8 ITAA36; unread s 10 | See s 8 ITAA 1936 and s 10.
+1 | ambiguous 8-1 | See ITAA 1997 s 8-1 in the TAA 1953.
+4 | unread s 8 | Before we turn to the ITAA 1936, s 8 is relevant.
+4 | unread s 8 | The definition in the Corporations Act 2001 prevails over the ITAA 1936. Under s 8 it applies.
+4 | unread s 8 | Our advice covers the ITAA 1997 and the ITAA 1936, s 8 aside.
 0 | resolved 8 ITAA36 | See the discussion of the ITAA 1936 s 8 lease.
 0 | resolved 8 ITAA36 | ITAA 1936 s 8 lease clause.
 0 | resolved 8 ITAA36; resolved 8-1 ITAA97 | ITAA 1936 s 8 – see also ITAA 1997 s 8-1.
@@ -193,72 +199,72 @@
 0 | resolved 97 ITAA36 | ITAA 1936 s 97 and the Corporations Act 2001 interact.
 1 | resolved 8-1 ITAA97 | Under s 8-1(1) of the Income Tax Assessment Act 1997 (Cth) ("ITAA 1997") losses are deductible.
 1 | not_held 5 ITAA36 | See Division 5 of the ITAA 1936.
-0 | resolved 97 ITAA36 | Under s 97 of the ITAA 1936, trust income of 3 beneficiaries is taxed.
+4 | resolved 97 ITAA36; unread 3 | Under s 97 of the ITAA 1936, trust income of 3 beneficiaries is taxed.
 0 | resolved 8 ITAA36 | Unlike the ITAA 1997, s 8 ITAA 1936 applies.
 0 | resolved 8 Corps | Unlike the ITAA 1997, s 8 Corporations Act 2001 applies.
 0 | resolved 8 ITAA36 | Unlike the ITAA 1997, section 8 ITAA 1936 applies.
-0 | resolved 8 ITAA36 | The ITAA 1997 s 8 (ITAA 1936) applies.
-0 | resolved 8 ITAA36 | The ITAA 1997 s 8 _ITAA 1936_ applies.
-4 | unread s 8 of the SISA | Unlike the ITAA 1997, s 8 of the SISA applies.
-4 | unread section 8 of the SISA | Unlike the ITAA 1997, section 8 of the SISA applies.
-1 | ambiguous 8 | Unlike the ITAA 1997, s 8 of the 1936 Act applies.
-1 | ambiguous 8 | Unlike the ITAA 1997, s 8 of that Act applies.
-1 | ambiguous 8 | Under the ITAA 1997, s 8 of that Act applies.
+1 | ambiguous 8 | The ITAA 1997 s 8 (ITAA 1936) applies.
+1 | ambiguous 8 | The ITAA 1997 s 8 _ITAA 1936_ applies.
+4 | unread s 8 | Unlike the ITAA 1997, s 8 of the SISA applies.
+4 | unread section 8 | Unlike the ITAA 1997, section 8 of the SISA applies.
+4 | unread s 8 | Unlike the ITAA 1997, s 8 of the 1936 Act applies.
+4 | unread s 8 | Unlike the ITAA 1997, s 8 of that Act applies.
+4 | unread s 8 | Under the ITAA 1997, s 8 of that Act applies.
 1 | ambiguous 8 | Under the ITAA 1997, s 8, Corporations Act 2001 applies.
 1 | ambiguous 8 | Under the ITAA 1997, s 8, _ITAA 1936_ applies.
-1 | ambiguous 8 | Under the ITAA 1997, s 8 – Corporations Act 2001 – applies.
-1 | ambiguous 8 | Under the ITAA 1997, s 8 [Corporations Act 2001] applies.
-1 | ambiguous 8 | The ITAA 1997 s 8 under the trust deed applies.
-1 | ambiguous 8 | The ITAA 1997 s 8 of the trust deed applies.
-3 | skipped section 8 of the lease | Unlike the ITAA 1997, section 8 of the lease applies.
-1 | ambiguous 8 | The ITAA 1997 section 8 of this Act applies.
-1 | ambiguous 8 | As in the ITAA 1997, section 8 applies.
-1 | ambiguous 8 | As amended by the ITAA 1997, s 8 applies.
-1 | ambiguous 8 | Income taxed under the ITAA 1936, s 8 includes gains.
-0 | resolved 5 Corps; resolved 8 Corps | As amended by the ITAA 1997, s 5 and s 8 of the Corporations Act 2001 apply.
-1 | ambiguous 5; resolved 8 Corps | As amended by the ITAA 1997, section 5, and section 8 of the Corporations Act 2001 apply.
-1 | ambiguous 5; resolved 8 Corps | Under the ITAA 1997, s 5, and s 8 of the Corporations Act 2001 apply.
-1 | ambiguous 5; resolved 8 Corps | Under the ITAA 1997, s 5 and s 8 of the Corporations Act 2001 apply.
+4 | unread s 8 | Under the ITAA 1997, s 8 – Corporations Act 2001 – applies.
+4 | unread s 8 | Under the ITAA 1997, s 8 [Corporations Act 2001] applies.
+4 | unread s 8 | The ITAA 1997 s 8 under the trust deed applies.
+4 | unread s 8 | The ITAA 1997 s 8 of the trust deed applies.
+4 | unread section 8 | Unlike the ITAA 1997, section 8 of the lease applies.
+4 | unread section 8 | The ITAA 1997 section 8 of this Act applies.
+4 | unread section 8 | As in the ITAA 1997, section 8 applies.
+4 | unread s 8 | As amended by the ITAA 1997, s 8 applies.
+0 | resolved 8 ITAA36 | Income taxed under the ITAA 1936, s 8 includes gains.
+4 | unread s 5; resolved 8 Corps | As amended by the ITAA 1997, s 5 and s 8 of the Corporations Act 2001 apply.
+4 | unread section 5; resolved 8 Corps | As amended by the ITAA 1997, section 5, and section 8 of the Corporations Act 2001 apply.
+4 | unread s 5; resolved 8 Corps | Under the ITAA 1997, s 5, and s 8 of the Corporations Act 2001 apply.
+4 | unread s 5; resolved 8 Corps | Under the ITAA 1997, s 5 and s 8 of the Corporations Act 2001 apply.
 1 | ambiguous 5; ambiguous 8 | ITAA 1997 ss 5 and 8 of the Corporations Act 2001 apply.
 0 | resolved 5 ITAA97; resolved 8 Corps | ITAA 1997 s 5, Corporations Act 2001 s 8 and others.
 4 | resolved 8 ITAA97; unread TR 2022/1 | ITAA 1997 s 8 (TR 2022/1) applies.
-4 | resolved 8 ITAA97; unread ITAA36 s 10 | ITAA 1997 s 8 ITAA36 s 10.
-1 | not_held 8-1 | See the New Income Tax Assessment Act 1997 s 8-1.
+4 | unread s 8; unread s 10 | ITAA 1997 s 8 ITAA36 s 10.
+4 | unread s 8-1 | See the New Income Tax Assessment Act 1997 s 8-1.
 1 | not_held 999 | Imaginary Act 2001 s 999.
 1 | not_held 999 | Under the Imaginary Act 2001, s 999 applies.
-1 | ambiguous 999 | Unless taxed under the Imaginary Act 2001, s 999 applies.
-1 | resolved 8-5 ITAA97; ambiguous 8-1 | Section 8-5 of the ITAA 1997, s 8-1 applies.
-1 | ambiguous 8-1 | The ITAA 1997\n\ns 8-1 applies.
+4 | unread s 999 | Unless taxed under the Imaginary Act 2001, s 999 applies.
+4 | resolved 8-5 ITAA97; unread s 8-1 | Section 8-5 of the ITAA 1997, s 8-1 applies.
+4 | unread s 8-1 | The ITAA 1997\n\ns 8-1 applies.
 4 | unread para 8 | Explanatory Memorandum to the ITAA 1997, para 8.
 4 | unread para 8 | Guide to the ITAA 1997, para 8.
 4 | unread para 8 | On the ITAA 1997, para 8 in Smith v Jones is clear.
-4 | unread Memorandum to the Imaginary Act 2001, para 8 | Memorandum to the Imaginary Act 2001, para 8.
+4 | unread para 8 | Memorandum to the Imaginary Act 2001, para 8.
 4 | unread paragraph 8 | The Explanatory Memorandum to the ITAA 1997, paragraph 8, says so.
 0 | resolved 8 ITAA97 | See para 8 of the ITAA 1997.
-1 | ambiguous 8 | See s 8 of this Act.
-1 | ambiguous 8 | See s 8 in Schedule 1.
-1 | ambiguous 8 | See s 8 in June 2025.
-1 | not_held 8-1 | See s 8-1 in the ITAA 1997 Amendment Act 2025.
+4 | unread s 8 | See s 8 of this Act.
+4 | unread s 8; unread 1 | See s 8 in Schedule 1.
+4 | unread s 8; skipped 2025 | See s 8 in June 2025.
+4 | unread s 8-1 | See s 8-1 in the ITAA 1997 Amendment Act 2025.
 ## The Act described
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the former Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the same Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the principal Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the former ITAA 1936.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the amended ITAA 1997.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the relevant tax Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the new act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See section 999-99 of the former Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the same.
-4 | resolved 8-1 ITAA97; unread reg 999.13; skipped Regulations 1994 | Section 8-1 of the ITAA 1997 applies. See reg 999.13 of the former SIS Regulations 1994.
-1 | resolved 8-1 ITAA97; ambiguous 8-5; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 8-5 and s 999-99 of the current Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the 1997 Act.
-1 | resolved 8-1 ITAA97; not_held 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the income tax assessment act 1997.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the goods and services tax legislation.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the then ITAA 1936.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the legislation.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the tax law.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the repealed Sales Tax Act 1992.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the former Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the same Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the principal Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the former ITAA 1936.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the amended ITAA 1997.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the relevant tax Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the new act.
+4 | resolved 8-1 ITAA97; unread section 999-99 | Section 8-1 of the ITAA 1997 applies. See section 999-99 of the former Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the same.
+4 | resolved 8-1 ITAA97; unread reg 999.13 | Section 8-1 of the ITAA 1997 applies. See reg 999.13 of the former SIS Regulations 1994.
+4 | resolved 8-1 ITAA97; unread s 8-5; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 8-5 and s 999-99 of the current Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the 1997 Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the Act.
+4 | resolved 8-1 ITAA97; unread s 999-99; unread 1997 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the income tax assessment act 1997.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the goods and services tax legislation.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the then ITAA 1936.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the legislation.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the tax law.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the repealed Sales Tax Act 1992.
 ## A document word after the Act
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. Under s 999-99 of the ITAA 1997 contracts are taxed.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. Under s 999-99 of the ITAA 1997 agreements are ignored.
@@ -267,88 +273,88 @@
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the ITAA 1997 report.
 0 | resolved 8-1 ITAA97; skipped s 999 of the Trust Deed | Section 8-1 of the ITAA 1997 applies. See s 999 of the Trust Deed.
 1 | resolved 8-1 ITAA97; not_held 999 | Section 8-1 of the ITAA 1997 applies. See s 999 of the Insurance Contracts Act 1984.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. See s 999 of the Contracts Review Statute.
-1 | resolved 8-1 ITAA97; not_held 999-99 | Section 8-1 of the ITAA 1997 applies. Under s 999-99 of the Act contracts are taxed.
-1 | resolved 8-1 ITAA97; not_held 999-99 | Section 8-1 of the ITAA 1997 applies. Under s 999-99 of the Corporations Act agreements are void.
+4 | resolved 8-1 ITAA97; unread s 999 | Section 8-1 of the ITAA 1997 applies. See s 999 of the Contracts Review Statute.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. Under s 999-99 of the Act contracts are taxed.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. Under s 999-99 of the Corporations Act agreements are void.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA36 | Section 8-1 of the ITAA 1997 applies. Under s 999-99 of the ITAA 1936 deeds are read as a whole.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97; not_held 999-98 ITAA97 | Section 8-1 of the ITAA 1997 applies. See ss 999-99 and 999-98 of the ITAA 1997 agreement rules.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. Under s 999-99 of the ITAA 1997, contracts are taxed.
 ## A number before the provision word
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. For 2024-25 s 999 taxed the gain.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. In 2024-25 s 999 of that Act applied.
-4 | resolved 8-1 ITAA97; unread FY25 s 999 | Section 8-1 of the ITAA 1997 applies. In FY25 s 999 taxed the gain.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. Net income is $50,000\ns 999 taxes it.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies.\n\nQuestion 3\n\ns 999 taxes the gain.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. At step 2 s 999 applies.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. At step 2, s 999 applies.
+4 | resolved 8-1 ITAA97; skipped 2024-25; unread s 999 | Section 8-1 of the ITAA 1997 applies. For 2024-25 s 999 taxed the gain.
+4 | resolved 8-1 ITAA97; skipped 2024-25; unread s 999 | Section 8-1 of the ITAA 1997 applies. In 2024-25 s 999 of that Act applied.
+4 | resolved 8-1 ITAA97; unread s 999 | Section 8-1 of the ITAA 1997 applies. In FY25 s 999 taxed the gain.
+4 | resolved 8-1 ITAA97; skipped $50,000; unread s 999 | Section 8-1 of the ITAA 1997 applies. Net income is $50,000\ns 999 taxes it.
+4 | resolved 8-1 ITAA97; unread s 999 | Section 8-1 of the ITAA 1997 applies.\n\nQuestion 3\n\ns 999 taxes the gain.
+4 | resolved 8-1 ITAA97; unread 2; unread s 999 | Section 8-1 of the ITAA 1997 applies. At step 2 s 999 applies.
+4 | resolved 8-1 ITAA97; unread 2; unread s 999 | Section 8-1 of the ITAA 1997 applies. At step 2, s 999 applies.
 ## A capital S
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. S 999 taxes trust income.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. S 999 deems a dividend.
-1 | resolved 8-1 ITAA97; ambiguous 97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. SS 97 and 999 apply.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies.\n\n- S 999 applies.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies.\n\n**S 999** applies.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. S 999 applies.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. S 999, however, applies.
-1 | resolved 8-1 ITAA97; ambiguous 999; ambiguous 97 | Section 8-1 of the ITAA 1997 applies. S 999 and S 97 apply.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies. S 999 taxes trust income.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies. S 999 deems a dividend.
+4 | resolved 8-1 ITAA97; unread SS 97; unread 999 | Section 8-1 of the ITAA 1997 applies. SS 97 and 999 apply.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies.\n\n- S 999 applies.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies.\n\n**S 999** applies.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies. S 999 applies.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies. S 999, however, applies.
+4 | resolved 8-1 ITAA97; unread S 999; unread S 97 | Section 8-1 of the ITAA 1997 applies. S 999 and S 97 apply.
 ## Quotation marks
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. The note cites 's 999-99 of the ITAA 1997'.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. The note cites ‘s 999-99 of the ITAA 1997’.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. The note cites "s 999-99 of the ITAA 1997".
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. The note cites 'section 999-99 of the ITAA 1997'.
-1 | resolved 8-1 ITAA97; ambiguous 999-99; ambiguous 999-98 | Section 8-1 of the ITAA 1997 applies. See `s 999-99` and [s 999-98](x).
+4 | resolved 8-1 ITAA97; unread s 999-99; unread s 999-98 | Section 8-1 of the ITAA 1997 applies. See `s 999-99` and [s 999-98](x).
 ## Lists
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1(1), (2) and 999-99 apply.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1(1) and (2) and 999-99 apply.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1(1)-(3) and 999-99 apply.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1(1)–(3), 999-99 apply.
 1 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1, 8-5, & 999-99 apply.
-1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1; 999-99 apply.
+4 | resolved 8-1 ITAA97; unread 999-99 | ITAA 1997 ss 8-1; 999-99 apply.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1,999-99 apply.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1 and/or 999-99 apply.
 1 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1, 8-5 & 999-99 apply.
 1 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1, 8-5 and 999-99 apply.
-1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1 as well as 999-99 apply.
-1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1 + 999-99 apply.
-1 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; not_held 999-99 ITAA97 | See ss 8-1, 8-5; 999-99 of the ITAA 1997.
+4 | resolved 8-1 ITAA97; unread 999-99 | ITAA 1997 ss 8-1 as well as 999-99 apply.
+4 | resolved 8-1 ITAA97; unread 999-99 | ITAA 1997 ss 8-1 + 999-99 apply.
+4 | unread ss 8-1; unread 8-5; unread 999-99 | See ss 8-1, 8-5; 999-99 of the ITAA 1997.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | See ss 8-1(1), (2) and 999-99 of the ITAA 1997.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 sections 8-1(1), (2) and 999-99 apply.
 1 | resolved 8-1 ITAA97; resolved 100A ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1 and 100A and 999-99 apply.
-0 | resolved 8-1 ITAA97; skipped 999 cases | ITAA 1997 s 8-1 and 999 cases follow.
-0 | resolved 97 ITAA36; skipped 999 trusts | ITAA 1936 s 97 and 999 trusts were assessed.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | ITAA 1997 s 8-1, s 999-99.
+4 | resolved 8-1 ITAA97; unread 999 | ITAA 1997 s 8-1 and 999 cases follow.
+4 | resolved 97 ITAA36; unread 999 | ITAA 1936 s 97 and 999 trusts were assessed.
+4 | resolved 8-1 ITAA97; unread s 999-99 | ITAA 1997 s 8-1, s 999-99.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 s 8-1, 999-99.
-1 | ambiguous 8-1; resolved 8-5 ITAA97 | It turns on s 8-1 and s 8-5 of the ITAA 1997 applies.
-1 | ambiguous 8-1; ambiguous 8-5; resolved 10 ITAA97 | See s 8-1, s 8-5 and s 10 of the ITAA 1997.
-1 | ambiguous 23AI; not_held 768-5 ITAA97 | See s 23AI or s 768-5 of the ITAA 1997.
-1 | resolved 8-1 ITAA97; ambiguous 8-5 | ITAA 1997 s 8-1 and s 8-5 apply.
+4 | unread s 8-1; resolved 8-5 ITAA97 | It turns on s 8-1 and s 8-5 of the ITAA 1997 applies.
+4 | unread s 8-1; unread s 8-5; resolved 10 ITAA97 | See s 8-1, s 8-5 and s 10 of the ITAA 1997.
+1 | unread s 23AI; not_held 768-5 ITAA97 | See s 23AI or s 768-5 of the ITAA 1997.
+4 | resolved 8-1 ITAA97; unread s 8-5 | ITAA 1997 s 8-1 and s 8-5 apply.
 1 | multi_section 5 ITAA97 | ITAA 1997 ss 5 – 8 apply.
 1 | multi_section 5 ITAA97 | ITAA 1997 ss 5 - 8 apply.
-1 | multi_section 5 ITAA97 | ITAA 1997 ss 5 through 8 apply.
+4 | resolved 5 ITAA97; unread 8 | ITAA 1997 ss 5 through 8 apply.
 1 | multi_section 5 ITAA97 | ITAA 1997 ss 5 to 8 apply.
-1 | multi_section 5 ITAA97 | ITAA 1997 s 5/10 applies.
-1 | multi_section 5 ITAA97 | ITAA 1997 s 5−1 applies.
-1 | multi_section 5 ITAA97 | ITAA 1997 s 5 – 1 applies.
-1 | multi_section 5 ITAA97 | ITAA 1997 ss 5 ff apply.
-1 | multi_section 5 ITAA97 | ITAA 1997 ss 5 et seq apply.
-1 | multi_section 5 ITAA97 | ITAA 1997 ss 5 and following apply.
-1 | multi_section 5 ITAA97 | ITAA 1997 ss 5 until 8 apply.
-1 | multi_section 5 ITAA97 | ITAA 1997 ss 5..8 apply.
-1 | multi_section 5 ITAA97 | ITAA 1997 s 5 -1 applies.
-1 | multi_section 5 ITAA97 | ITAA 1997 s 5 .1 applies.
+4 | unread s 5/10 | ITAA 1997 s 5/10 applies.
+4 | unread s 5−1 | ITAA 1997 s 5−1 applies.
+4 | resolved 5 ITAA97; unread 1 | ITAA 1997 s 5 – 1 applies.
+4 | unread ss 5 | ITAA 1997 ss 5 ff apply.
+4 | unread ss 5 | ITAA 1997 ss 5 et seq apply.
+4 | unread ss 5 | ITAA 1997 ss 5 and following apply.
+4 | resolved 5 ITAA97; unread 8 | ITAA 1997 ss 5 until 8 apply.
+4 | unread ss 5..8 | ITAA 1997 ss 5..8 apply.
+4 | resolved 5 ITAA97; unread 1 | ITAA 1997 s 5 -1 applies.
+4 | resolved 5 ITAA97; unread 1 | ITAA 1997 s 5 .1 applies.
 1 | multi_section 5 ITAA97 | ITAA 1997 sections 5 - 8 apply.
 1 | multi_section 5 ITAA97 | See ss 5 – 8 of the ITAA 1997.
 1 | multi_section 8-1 ITAA97 | See ss 8-1–8-5 of the ITAA 1997.
-1 | multi_section 8-1 ITAA97 | See s 8-1 to s 8-5 of the ITAA 1997.
+4 | unread s 8-1; resolved 8-5 ITAA97 | See s 8-1 to s 8-5 of the ITAA 1997.
 1 | multi_section 8-1 ITAA97; not_held 999-99 ITAA97 | See ss 8-1 to 8-5 and 999-99 of the ITAA 1997.
 1 | multi_section 8-1 ITAA97; not_held 999-99 ITAA97 | See ITAA 1997 ss 8-1 to 8-5, 999-99.
-1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | See ITAA 1997 ss 8-1 (and 999-99).
-4 | unread 8-1); unread 999-99) | See ITAA 1997 ss (8-1) and (999-99).
-4 | resolved 8-1 ITAA97; unread 999-99] | See ITAA 1997 ss 8-1 and [999-99].
-0 | resolved 8-1 ITAA97 | See ITAA 1997 s 8-1 and subsection (2).
-1 | resolved 8-1 ITAA97; ambiguous 8-5 | See ITAA 1997 s 8-1, and subsection (2) of section 8-5.
+4 | resolved 8-1 ITAA97; unread 999-99 | See ITAA 1997 ss 8-1 (and 999-99).
+4 | unread ss (8-1); unread 999-99 | See ITAA 1997 ss (8-1) and (999-99).
+4 | resolved 8-1 ITAA97; unread 999-99 | See ITAA 1997 ss 8-1 and [999-99].
+4 | resolved 8-1 ITAA97; unread subsection (2) | See ITAA 1997 s 8-1 and subsection (2).
+4 | resolved 8-1 ITAA97; unread subsection (2) of section 8-5 | See ITAA 1997 s 8-1, and subsection (2) of section 8-5.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | See ITAA 1997 ss 8-1 and\n999-99.
-1 | resolved 8-1 ITAA97; not_held 999 ITAA97 | 1. See ITAA 1997 ss 8-1,\n999. Next.
-1 | ambiguous 8-1; ambiguous 8-5 | See ss 8-1 and 8-5\n\n999 more.
+1 | skipped 1.; resolved 8-1 ITAA97; not_held 999 ITAA97 | 1. See ITAA 1997 ss 8-1,\n999. Next.
+4 | unread ss 8-1; unread 8-5 | See ss 8-1 and 8-5\n\n999 more.
 ## Numbers that are not read
 4 | resolved 8-1 ITAA97; unread s 999A-type | Section 8-1 of the ITAA 1997 applies. This is a s 999A-type agreement.
 4 | resolved 8-1 ITAA97; unread s 999N-compliant | Section 8-1 of the ITAA 1997 applies. It is a s 999N-compliant loan.
@@ -356,40 +362,40 @@
 4 | resolved 8-1 ITAA97; unread s 999-99¹ | Section 8-1 of the ITAA 1997 applies. See s 999-99¹.
 4 | resolved 8-1 ITAA97; unread s 999GZZZZH | Section 8-1 of the ITAA 1997 applies. See s 999GZZZZH.
 4 | resolved 8-1 ITAA97; unread section 999GZZZZH | Section 8-1 of the ITAA 1997 applies. See section 999GZZZZH of that Act.
-4 | resolved 8-1 ITAA97; unread s 999GZZZZH of the ITAA 1936 | Section 8-1 of the ITAA 1997 applies. See s 999GZZZZH of the ITAA 1936.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s\u00a0999-99 too.
-1 | resolved 8-1 ITAA97; multi_section 999 | Section 8-1 of the ITAA 1997 applies. See s 999–99 too.
+4 | resolved 8-1 ITAA97; unread s 999GZZZZH | Section 8-1 of the ITAA 1997 applies. See s 999GZZZZH of the ITAA 1936.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s\u00a0999-99 too.
+4 | resolved 8-1 ITAA97; unread s 999; unread 99 | Section 8-1 of the ITAA 1997 applies. See s 999–99 too.
 4 | resolved 8-1 ITAA97; unread s 999-99a | Section 8-1 of the ITAA 1997 applies. See s 999-99a too.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. See s 999—which taxes it.
-1 | resolved 8-1 ITAA97; ambiguous 999-99; ambiguous 999-98; ambiguous 999-97 | Section 8-1 of the ITAA 1997 applies. See s. 999-99, sec.999-98 and s999-97.
-1 | resolved 8-1 ITAA97; ambiguous 999A; ambiguous 999-ZZ | Section 8-1 of the ITAA 1997 applies. See Div 999A and Subdiv 999-ZZ.
+4 | resolved 8-1 ITAA97; unread s 999 | Section 8-1 of the ITAA 1997 applies. See s 999—which taxes it.
+4 | resolved 8-1 ITAA97; unread s. 999-99; unread sec.999-98; unread s999-97 | Section 8-1 of the ITAA 1997 applies. See s. 999-99, sec.999-98 and s999-97.
+4 | resolved 8-1 ITAA97; unread Div 999A; unread Subdiv 999-ZZ | Section 8-1 of the ITAA 1997 applies. See Div 999A and Subdiv 999-ZZ.
 4 | resolved 8-1 ITAA97; unread s 999- 99 | Section 8-1 of the ITAA 1997 applies. See s 999-\n99 too.
-4 | unread s 999- 99 of the ITAA 1997 | See s 999-\n99 of the ITAA 1997.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s\n999-99 too.
+4 | unread s 999- 99 | See s 999-\n99 of the ITAA 1997.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s\n999-99 too.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. See ITAA\n1997 s 999-99 too.
-4 | unread ITAA36 s 8-1 | See ITAA36 s 8-1.
-4 | unread s 8-1 of the TAA | Under s 8-1 of the TAA it is due.
-4 | unread s 4.2 of the ITAA 1997 | See s 4.2 of the ITAA 1997.
-4 | unread section 4.2 of the ITAA 1997 | See section 4.2 of the ITAA 1997.
-4 | unread ITAA 1997 s 4.2 | See ITAA 1997 s 4.2 too.
-4 | unread ITAA 1997 ss 8-1-8-5 | See ITAA 1997 ss 8-1-8-5 too.
-4 | unread ITAA36 s 4.2 | See ITAA36 s 4.2 too.
-4 | unread Imaginary Act 2001 s 4.2 | See Imaginary Act 2001 s 4.2 too.
+4 | unread s 8-1 | See ITAA36 s 8-1.
+4 | unread s 8-1 | Under s 8-1 of the TAA it is due.
+4 | unread s 4.2 | See s 4.2 of the ITAA 1997.
+4 | unread section 4.2 | See section 4.2 of the ITAA 1997.
+4 | unread s 4.2 | See ITAA 1997 s 4.2 too.
+4 | unread ss 8-1-8-5 | See ITAA 1997 ss 8-1-8-5 too.
+4 | unread s 4.2 | See ITAA36 s 4.2 too.
+4 | unread s 4.2 | See Imaginary Act 2001 s 4.2 too.
 4 | unread s 999a | See s 999a too.
 4 | unread Div 8-1 | See Div 8-1.
 4 | unread Subdiv 40 | See Subdiv 40.
-4 | unread s 8-A of the ITAA 1997 | See s 8-A of the ITAA 1997.
-4 | unread Regulation 999.13 of the SIS Regulations 1994 | Regulation 999.13 of the SIS Regulations 1994
-4 | skipped Regulations 1994; unread reg 13.22 | SIS Regulations 1994 reg 13.22 applies.
-4 | unread regs 5 and 6 | See regs 5 and 6.
+4 | unread s 8-A | See s 8-A of the ITAA 1997.
+4 | unread Regulation 999.13 | Regulation 999.13 of the SIS Regulations 1994
+4 | unread reg 13.22 | SIS Regulations 1994 reg 13.22 applies.
+4 | unread regs 5; unread 6 | See regs 5 and 6.
 4 | unread regulation 2099 | See regulation 2099 too.
-4 | unread r 12 of the SIS Regulations 1994 | See r 12 of the SIS Regulations 1994.
-4 | skipped Regulations 1994; unread r 12 | See SIS Regulations 1994, r 12.
-4 | unread rr 5.01 and 5.02 | See rr 5.01 and 5.02.
+4 | unread r 12 | See r 12 of the SIS Regulations 1994.
+4 | unread r 12 | See SIS Regulations 1994, r 12.
+4 | unread rr 5.01; unread 5.02 | See rr 5.01 and 5.02.
 4 | unread TR 9999/1 | As TR 9999/1 says, it is.
 4 | unread TR 2024/D1 | See TR 2024/D1.
 4 | unread tr 2024/1 | See tr 2024/1.
-4 | unread TR 2022/1 and 2022/2 | See TR 2022/1 and 2022/2.
+4 | unread TR 2022/1; unread 2022/2 | See TR 2022/1 and 2022/2.
 4 | unread TR 2022/1; unread TD 93/12; unread PS LA 2005/24 | See TR 2022/1, TD 93/12 and PS LA 2005/24.
 4 | unread TR 2022/1; skipped 10 May 2022 | See TR 2022/1, 10 May 2022.
 4 | unread TR 2022/1; resolved 8-1 ITAA97 | See TR 2022/1 and s 8-1 of the ITAA 1997.
@@ -399,18 +405,18 @@
 4 | unread IT 2000 | It applies to IT 2000 staff.
 4 | unread ID 2010/5; unread MT 2024/1 | See ATO ID 2010/5 and MT 2024/1.
 4 | unread Practice Statement 2005/24 | See Law Administration Practice Statement 2005/24.
-4 | unread para 8 of TR 2022/1 | See para 8 of TR 2022/1.
-4 | unread Paragraph 23 of TR 2022/1 | Paragraph 23 of TR 2022/1 applies.
-4 | unread paras 8 to 10 of Taxation Ruling TR 2022/1 | See paras 8 to 10 of Taxation Ruling TR 2022/1.
-4 | unread paras 8 and 9 of TR 2022/1 and 2022/2; resolved 8-1 ITAA97 | See paras 8 and 9 of TR 2022/1 and 2022/2, and s 8-1 of the ITAA 1997.
-1 | ambiguous 5; unread para 8 of TR 2022/1 | See s 5, and para 8 of TR 2022/1.
+4 | unread para 8; unread TR 2022/1 | See para 8 of TR 2022/1.
+4 | unread Paragraph 23; unread TR 2022/1 | Paragraph 23 of TR 2022/1 applies.
+4 | unread paras 8 to 10; unread TR 2022/1 | See paras 8 to 10 of Taxation Ruling TR 2022/1.
+4 | unread paras 8; unread 9; unread TR 2022/1; unread 2022/2; resolved 8-1 ITAA97 | See paras 8 and 9 of TR 2022/1 and 2022/2, and s 8-1 of the ITAA 1997.
+4 | unread s 5; unread para 8; unread TR 2022/1 | See s 5, and para 8 of TR 2022/1.
 4 | unread para 5 | See para 5 above.
 4 | unread paras 5-7 | See paras 5-7 below.
 4 | unread subsection (2) | See subsection (2).
-4 | unread subsections (2) and (3) | See subsections (2) and (3).
+4 | unread subsections (2); unread 3 | See subsections (2) and (3).
 4 | unread item 5; resolved 8-1 ITAA97 | See item 5 of the table in s 8-1 of the ITAA 1997.
-4 | unread clauses 5, 6 and 7 | See clauses 5, 6 and 7.
-4 | unread Clause 4; skipped s 8 of Lease | Clause 4 and s 8 of Lease A.
+4 | unread clauses 5; unread 6; unread 7 | See clauses 5, 6 and 7.
+4 | unread Clause 4; unread s 8 | Clause 4 and s 8 of Lease A.
 4 | unread section "999-99" | See section "999-99".
 4 | unread section (999-99) | See section (999-99).
 4 | unread s no. 999 | See s no. 999.
@@ -418,12 +424,12 @@
 4 | unread para no 999 | See para no 999.
 3 |  | See Sections: none.
 ## Regulations and rulings
-4 | resolved 8-1 ITAA97; unread subregulation 999.13(2) of the SIS Regulations 1994 | Section 8-1 of the ITAA 1997 applies. See subregulation 999.13(2) of the SIS Regulations 1994.
-4 | resolved 8-1 ITAA97; unread subreg 999.13(2) of the SIS Regulations 1994 | Section 8-1 of the ITAA 1997 applies. See subreg 999.13(2) of the SIS Regulations 1994.
-4 | resolved 8-1 ITAA97; unread r 999.13 of the SIS Regulations 1994 | Section 8-1 of the ITAA 1997 applies. See r 999.13 of the SIS Regulations 1994.
-4 | resolved 8-1 ITAA97; skipped Regulations 1994; unread r 999.13 | Section 8-1 of the ITAA 1997 applies. See SIS Regulations 1994 r 999.13.
+4 | resolved 8-1 ITAA97; unread subregulation 999.13(2) | Section 8-1 of the ITAA 1997 applies. See subregulation 999.13(2) of the SIS Regulations 1994.
+4 | resolved 8-1 ITAA97; unread subreg 999.13(2) | Section 8-1 of the ITAA 1997 applies. See subreg 999.13(2) of the SIS Regulations 1994.
+4 | resolved 8-1 ITAA97; unread r 999.13 | Section 8-1 of the ITAA 1997 applies. See r 999.13 of the SIS Regulations 1994.
+4 | resolved 8-1 ITAA97; unread r 999.13 | Section 8-1 of the ITAA 1997 applies. See SIS Regulations 1994 r 999.13.
 4 | resolved 8-1 ITAA97; unread REGULATION 999.13 | Section 8-1 of the ITAA 1997 applies. See REGULATION 999.13.
-4 | resolved 8-1 ITAA97; unread regs 999.13 and 999.14 | Section 8-1 of the ITAA 1997 applies. See regs 999.13 and 999.14.
+4 | resolved 8-1 ITAA97; unread regs 999.13; unread 999.14 | Section 8-1 of the ITAA 1997 applies. See regs 999.13 and 999.14.
 4 | resolved 8-1 ITAA97; unread TR2099/999 | Section 8-1 of the ITAA 1997 applies. See TR2099/999.
 4 | resolved 8-1 ITAA97; unread Ruling 2099/999 | Section 8-1 of the ITAA 1997 applies. See Taxation Ruling 2099/999.
 4 | resolved 8-1 ITAA97; unread PS LA 2099/999 | Section 8-1 of the ITAA 1997 applies. See PS LA 2099/999.
@@ -432,7 +438,7 @@
 4 | resolved 8-1 ITAA97; unread LCG 2099/999 | Section 8-1 of the ITAA 1997 applies. See LCG 2099/999.
 4 | resolved 8-1 ITAA97; unread TR 2099/999 | Section 8-1 of the ITAA 1997 applies. See TR 2099/999 of the former series.
 ## Clauses, items and numbers with a word between
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. See sctn 999.
+4 | resolved 8-1 ITAA97; unread sctn 999 | Section 8-1 of the ITAA 1997 applies. See sctn 999.
 4 | resolved 8-1 ITAA97; unread Section no 999 | Section 8-1 of the ITAA 1997 applies. See Section no 999.
 4 | resolved 8-1 ITAA97; unread section [999] | Section 8-1 of the ITAA 1997 applies. See section [999].
 4 | resolved 8-1 ITAA97; unread cl 999; unread item 999 | Section 8-1 of the ITAA 1997 applies. See cl 999 and item 999.
@@ -440,93 +446,92 @@
 4 | resolved 8-1 ITAA97; unread s 159GZZZZH | Section 8-1 of the ITAA 1997 applies. See s 159GZZZZH of that Act.
 4 | resolved 8-1 ITAA97; unread Div 999A-compliant | Section 8-1 of the ITAA 1997 applies. It is a Div 999A-compliant loan.
 4 | resolved 8-1 ITAA97; unread s 999-99-based | Section 8-1 of the ITAA 1997 applies. See the s 999-99-based claim.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. See "S 999" of the note.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See (s 999-99).
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See [s 999-99].
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See ('s 999-99').
-1 | resolved 8-1 ITAA97; multi_section 999-99 | Section 8-1 of the ITAA 1997 applies. See section 999-99/999-98.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies. See "S 999" of the note.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See (s 999-99).
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See [s 999-99].
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See ('s 999-99').
+4 | resolved 8-1 ITAA97; unread section 999-99/999-98 | Section 8-1 of the ITAA 1997 applies. See section 999-99/999-98.
 4 | resolved 8-1 ITAA97; unread s 999-99.1 | Section 8-1 of the ITAA 1997 applies. See s 999-99.1.
-4 | resolved 8-1 ITAA97; unread ITAA1997 s 999-99 | Section 8-1 of the ITAA 1997 applies. See ITAA1997 s 999-99.
-4 | resolved 8-1 ITAA97; unread s 999-99 of the ITAA1997 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the ITAA1997.
-4 | resolved 8-1 ITAA97; unread s 999-99 ITAA | Section 8-1 of the ITAA 1997 applies. See s 999-99 ITAA 97.
-4 | resolved 8-1 ITAA97; unread s 999-99 of GSTA | Section 8-1 of the ITAA 1997 applies. See s 999-99 of GSTA.
-1 | resolved 8-1 ITAA97; not_held 999 | Section 8-1 of the ITAA 1997 applies. See s 999 SIS Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See ITAA1997 s 999-99.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the ITAA1997.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 ITAA 97.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of GSTA.
+4 | resolved 8-1 ITAA97; unread s 999 | Section 8-1 of the ITAA 1997 applies. See s 999 SIS Act.
 1 | resolved 8-1 ITAA97; not_held 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 GST Act.
 1 | resolved 8-1 ITAA97; resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies. See ITAA 1997 (Cth) ss 8-1(1)(a), (b) and 999-99.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Income Tax Assessment Act 1997 (Cth) ss 8-1(1)(a), (b), 999-99.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97; resolved 8-5 ITAA97 | ITAA 1997 ss 8-1(1), (2), 999-99 and 8-5.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | See section 8-1(1), (2) and 999-99 of the ITAA 1997.
-0 | resolved 97 ITAA36; skipped 999 returns | ITAA 1936 section 97 and 999 returns were lodged.
+4 | resolved 97 ITAA36; unread 999 | ITAA 1936 section 97 and 999 returns were lodged.
 4 | resolved 8-1 ITAA97; unread section 999- 99 | Section 8-1 of the ITAA 1997 applies. See section 999-\n99 too.
 4 | resolved 8-1 ITAA97; unread section 999GZZZZH | Section 8-1 of the ITAA 1997 applies. See section 999GZZZZH.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | ITAA 1997 ss 8-1(1)(a) and (b) and s 999-99 apply.
+4 | resolved 8-1 ITAA97; unread s 999-99 | ITAA 1997 ss 8-1(1)(a) and (b) and s 999-99 apply.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1(1) to (3) and 999-99 apply.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. In year 3 s 999 applied.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. Under s 999 of the tax-free threshold rules.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See paras 999-99(1)(a) of the former Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See subs 999-99(1) of the former Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of a tax Act.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 in the former Act.
-1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97; ambiguous 999-98 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the ITAA 1997 guide and s 999-98 of that Act.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. S 999 imposes the tax.
-1 | resolved 8-1 ITAA97; ambiguous 999 | Section 8-1 of the ITAA 1997 applies. S 999 provides relief.
-1 | ambiguous 396 | The SS 396 sailed.
-1 | ambiguous 4 | It is a class S 4 share.
-1 | ambiguous 1 | It applies to Div 1 footballers.
-1 | ambiguous 5 | See the cross-section 5 of the drawing.
+4 | resolved 8-1 ITAA97; unread 3; unread s 999 | Section 8-1 of the ITAA 1997 applies. In year 3 s 999 applied.
+4 | resolved 8-1 ITAA97; unread s 999 | Section 8-1 of the ITAA 1997 applies. Under s 999 of the tax-free threshold rules.
+4 | resolved 8-1 ITAA97; unread paras 999-99(1)(a) | Section 8-1 of the ITAA 1997 applies. See paras 999-99(1)(a) of the former Act.
+4 | resolved 8-1 ITAA97; unread subs 999-99(1) | Section 8-1 of the ITAA 1997 applies. See subs 999-99(1) of the former Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of a tax Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 in the former Act.
+1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97; unread s 999-98 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the ITAA 1997 guide and s 999-98 of that Act.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies. S 999 imposes the tax.
+4 | resolved 8-1 ITAA97; unread S 999 | Section 8-1 of the ITAA 1997 applies. S 999 provides relief.
+4 | unread SS 396 | The SS 396 sailed.
+4 | unread S 4 | It is a class S 4 share.
+4 | unread Div 1 | It applies to Div 1 footballers.
+4 | unread section 5 | See the cross-section 5 of the drawing.
 0 | resolved 8-1 ITAA97 | See sub-section 8-1(1) of the ITAA 1997.
 1 | not_held 999 | See s 999 of the Insurance Contracts Act 1984.
-4 | unread s 999 of the lease | See s 999 of the lease or the Property Law Act 1974.
-3 | skipped s 999 of Policy | See s 999 of Policy 12 of the insurer.
+4 | unread s 999 | See s 999 of the lease or the Property Law Act 1974.
+4 | unread s 999; unread 12 | See s 999 of Policy 12 of the insurer.
 3 |  | See cafés 3 and 4.
 0 | resolved 8-1 ITAA97 | See section8-1 of the ITAA 1997.
-1 | ambiguous 8-1 | See `s 8-1` of the ITAA 1997.
+4 | unread s 8-1 | See `s 8-1` of the ITAA 1997.
 1 | not_held 40 ITAA97 | See Div 40 of the ITAA 1997.
-1 | ambiguous 40; not_held 40-B ITAA97 | See Division 40 and Subdivision 40-B of the ITAA 1997.
+1 | unread Division 40; not_held 40-B ITAA97 | See Division 40 and Subdivision 40-B of the ITAA 1997.
 1 | resolved 97 ITAA97; not_held 999-99 ITAA97 | See ITAA 1997 ss 97 (1), 999-99.
 0 | resolved 8 ITAA97 | See s 8 (1) of the ITAA 1997.
 4 | resolved 8 ITAA97; unread TR 2022/1 | See ITAA 1997 s 8 (TR 2022/1).
-4 | unread regs. 5 and 6 of the SIS Regs 1994 | See regs. 5 and 6 of the SIS Regs 1994.
-3 | skipped Regs 1994 | See SIS Regs 1994 matters.
-4 | unread ss 8-1 and 8-5 (ITAA36 | See ss 8-1 and 8-5 (ITAA36).
+4 | unread regs. 5; unread 6 | See regs. 5 and 6 of the SIS Regs 1994.
+3 |  | See SIS Regs 1994 matters.
+4 | unread ss 8-1; unread 8-5 | See ss 8-1 and 8-5 (ITAA36).
 ## Regulations' names and numbers
 4 | unread Regulation 1994 | Since Regulation 1994 applies, the fee is due.
 4 | unread Regulation 1994 | See Regulation 1994 for the fee.
-3 | skipped Regulation 2099 | Under the Sample Levy Regulation 2099 a fee is due.
-3 | skipped Regulations 1994 | SIS Regulations 1994 matters are outside our scope.
+3 |  | Under the Sample Levy Regulation 2099 a fee is due.
+3 |  | SIS Regulations 1994 matters are outside our scope.
 4 | unread TR 903.4 | See TR 903.4.
 4 | unread TR 2022/1(2); unread TR 2022/3 | See TR 2022/1(2) and TR 2022/3.
 4 | unread subsection (901 | See subsection (901, as noted.
 ## Lists with a note or a title inside
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1 (general deductions) and 999-99 apply.
-1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1 and also 999-99 apply.
+4 | resolved 8-1 ITAA97; unread 999-99 | ITAA 1997 ss 8-1 and also 999-99 apply.
 4 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1 of the ITAA 1997 and 999-99.
 4 | resolved 8-1 ITAA97; unread 999-98; unread 999-99(1) | See s 8-1 of the ITAA 1997, 999-98 and 999-99(1).
 4 | resolved 8-1 ITAA97; unread 10-15 | See s 8-1 of the ITAA 1997, 10-15 clients.
-3 | skipped Regulation 2099; skipped 5 clients | Under the Sample Levy Regulation 2099, 5 clients paid.
-3 | skipped Regulations 1994; skipped 5 clients | Under the SIS Regulations 1994, 5 clients paid.
-3 | skipped item 3; skipped 10 May 2026 | See agenda item 3, 10 May 2026.
-0 | resolved 8-1 ITAA97 | See s 8-1 of the ITAA 1997 and the Corporations Act 2001.
+3 |  | Under the Sample Levy Regulation 2099, 5 clients paid.
+3 |  | Under the SIS Regulations 1994, 5 clients paid.
+4 | unread item 3; skipped 10 May 2026 | See agenda item 3, 10 May 2026.
+4 | unread s 8-1 | See s 8-1 of the ITAA 1997 and the Corporations Act 2001.
 4 | unread CR 2023/12; unread cr 2023/13 | See CR 2023/12 and cr 2023/13.
-4 | unread rr 5 and 6(2) of the SIS Regulations 1994 | See rr 5 and 6(2) of the SIS Regulations 1994.
-4 | unread r 5 of the SIS Regulations 1994 | See r 5 of the SIS Regulations 1994.
-4 | skipped Regulations 1994; unread r 12 | See SIS Regulations 1994 r 12.
+4 | unread rr 5; unread 6(2) | See rr 5 and 6(2) of the SIS Regulations 1994.
+4 | unread r 5 | See r 5 of the SIS Regulations 1994.
+4 | unread r 12 | See SIS Regulations 1994 r 12.
 4 | unread pcg 2022/2; unread PCG 2022/3; unread gstr 2006/9 | See pcg 2022/2, PCG 2022/3 and gstr 2006/9.
-4 | unread MT 2024/1 | See MT 2024/1 in the MT 5 file.
-4 | unread IT 2650 | See IT 2650.
-1 | ambiguous 8 | ITAA 1997 s 8 of that Act.
+4 | unread MT 2024/1; unread 5 | See MT 2024/1 in the MT 5 file.
+4 | unread s 8 | ITAA 1997 s 8 of that Act.
 ## Documents, counts, notes and names beside a number
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. The deductibility under s 999-99 of lease payments is settled.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. See section 999-99 of insurance policies held by a company.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Per s 8-1 of the ITAA 1997 deductions for s 999-99 of contracts entered into before 2020 are denied.
-1 | resolved 8-1 ITAA97; ambiguous 999-5 | Section 8-1 of the ITAA 1997 applies. See s 999-5 of long-term construction contracts.
-1 | resolved 8-1 ITAA97; ambiguous 999-10 | Section 8-1 of the ITAA 1997 applies. See s 999-10 of invoices.
-1 | resolved 8-1 ITAA97; ambiguous 999A | Section 8-1 of the ITAA 1997 applies. The definition in s 999A(7) of 'reimbursement agreement' is wide.
-4 | resolved 8-1 ITAA97; unread section 999 of the lease | Section 8-1 of the ITAA 1997 applies. The assignment under section 999 of the lease was a CGT event.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. The deductibility under s 999-99 of lease payments is settled.
+4 | resolved 8-1 ITAA97; unread section 999-99 | Section 8-1 of the ITAA 1997 applies. See section 999-99 of insurance policies held by a company.
+4 | resolved 8-1 ITAA97; unread s 999-99; skipped 2020 | Per s 8-1 of the ITAA 1997 deductions for s 999-99 of contracts entered into before 2020 are denied.
+4 | resolved 8-1 ITAA97; unread s 999-5 | Section 8-1 of the ITAA 1997 applies. See s 999-5 of long-term construction contracts.
+4 | resolved 8-1 ITAA97; unread s 999-10 | Section 8-1 of the ITAA 1997 applies. See s 999-10 of invoices.
+4 | resolved 8-1 ITAA97; unread s 999A(7) | Section 8-1 of the ITAA 1997 applies. The definition in s 999A(7) of 'reimbursement agreement' is wide.
+4 | resolved 8-1 ITAA97; unread section 999 | Section 8-1 of the ITAA 1997 applies. The assignment under section 999 of the lease was a CGT event.
 1 | resolved 8-1 ITAA97; not_held 999 ITAA36 | Section 8-1 of the ITAA 1997 applies. In the ATO's guide paragraph 999(1)(a) of the ITAA 1936 is explained.
 1 | resolved 8-1 ITAA97; not_held 999 ITAA36 | Section 8-1 of the ITAA 1997 applies. As the ATO reports paragraph 999(1)(a) of the ITAA 1936 applies.
 1 | not_held 999 ITAA36 | In his letter paragraph 999(1)(a) of the ITAA 1936 is cited.
-4 | unread item 999 of Schedule 1 to the Income Tax Assessment Act 1997 | In our report item 999 of Schedule 1 to the Income Tax Assessment Act 1997 is listed.
+4 | unread item 999 | In our report item 999 of Schedule 1 to the Income Tax Assessment Act 1997 is listed.
 1 | not_held 999 ITAA36 | Under the agreement paragraph 999(1)(a) of the ITAA 1936 applies.
 4 | resolved 8-1 ITAA97; unread IT 2650 | Section 8-1 of the ITAA 1997 applies. Under IT 2650 taxpayers must show an intention to return.
 4 | resolved 8-1 ITAA97; unread IT 2330 | Section 8-1 of the ITAA 1997 applies. IT 2330 trusts are discussed.
@@ -534,8 +539,8 @@
 1 | resolved 97 ITAA36; resolved 98 ITAA36; not_held 999 ITAA36 | See Income Tax Assessment Act 1936 (Cth) ss 97 (Beneficiary not under a legal disability), 98 and 999.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1 (CGT) and 999-99.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | ITAA 1997 ss 8-1 [general deductions] and 999-99.
-1 | resolved 97 ITAA36; not_held 999 ITAA36; ambiguous 98 | ITAA 1936 ss 97 (now s 98) and 999.
-1 | resolved 97 ITAA36; not_held 999 ITAA36 | ITAA 1936 ss 97 (as amended in 2010) and 999.
+1 | resolved 97 ITAA36; not_held 999 ITAA36; unread s 98 | ITAA 1936 ss 97 (now s 98) and 999.
+1 | resolved 97 ITAA36; not_held 999 ITAA36; skipped 2010 | ITAA 1936 ss 97 (as amended in 2010) and 999.
 1 | resolved 97 ITAA36; not_held 999 ITAA36 | ITAA 1936 ss 97 ("trust income") and 999.
 4 | resolved 97 ITAA36; unread 98; unread 999 | See s 97 of the ITAA 1936, 98 and 999.
 4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 99A; unread 999 | See ss 97 and 98 of the ITAA 1936, 99A and 999.
@@ -547,169 +552,169 @@
 4 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1 of the ITAA 1997, and also 999-99.
 4 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1 of the ITAA 1997 to 999-99.
 4 | resolved 8-1 ITAA97; unread r 999 | Section 8-1 of the ITAA 1997 applies. See Federal Court Rules 2011 (Cth) r 999.
-4 | resolved 8-1 ITAA97; skipped Regulations 1994; unread r 999 | Section 8-1 of the ITAA 1997 applies. See SIS Regulations 1994 (Cth) r 999.
-4 | resolved 8-1 ITAA97; unread r 999; skipped Regulations 1994 | Section 8-1 of the ITAA 1997 applies. See r 999, SIS Regulations 1994.
-4 | unread PS LA 2005/24 and 2011/27 | PS LA 2005/24 and 2011/27 apply.
-4 | unread TR 2022/1 and 2022/10 | TR 2022/1 and 2022/10
-4 | unread TD 2020/1, 2021/10 and 2022/11 | TD 2020/1, 2021/10 and 2022/11
-4 | unread TD 2022/1–2022/9 | TD 2022/1–2022/9 apply.
-1 | resolved 8-1 ITAA97; ambiguous 999; skipped section 5 of the trust deed | Section 8-1 of the ITAA 1997 applies. The beneficiary was presently entitled under s 999 and section 5 of the trust deed.
-1 | resolved 8-1 ITAA97; ambiguous 999; skipped s 5 of the lease | Section 8-1 of the ITAA 1997 applies. Income arises under s 999 and s 5 of the lease sets the rent.
-1 | resolved 97 ITAA36; not_held 998 ITAA36 | Under ITAA 1936 s 97 and 998 - trusts.
-4 | resolved 8-1 ITAA97; unread cll 97 and 999 of Schedule 2F to the ITAA 1936 | Section 8-1 of the ITAA 1997 applies. See cll 97 and 999 of Schedule 2F to the ITAA 1936.
+4 | resolved 8-1 ITAA97; unread r 999 | Section 8-1 of the ITAA 1997 applies. See SIS Regulations 1994 (Cth) r 999.
+4 | resolved 8-1 ITAA97; unread r 999 | Section 8-1 of the ITAA 1997 applies. See r 999, SIS Regulations 1994.
+4 | unread PS LA 2005/24; unread 2011/27 | PS LA 2005/24 and 2011/27 apply.
+4 | unread TR 2022/1; unread 2022/10 | TR 2022/1 and 2022/10
+4 | unread TD 2020/1; unread 2021/10; unread 2022/11 | TD 2020/1, 2021/10 and 2022/11
+4 | unread TD 2022/1; unread 2022/9 | TD 2022/1–2022/9 apply.
+4 | resolved 8-1 ITAA97; unread s 999; skipped section 5 of the trust deed | Section 8-1 of the ITAA 1997 applies. The beneficiary was presently entitled under s 999 and section 5 of the trust deed.
+4 | resolved 8-1 ITAA97; unread s 999; unread s 5 | Section 8-1 of the ITAA 1997 applies. Income arises under s 999 and s 5 of the lease sets the rent.
+4 | resolved 97 ITAA36; unread 998 | Under ITAA 1936 s 97 and 998 - trusts.
+4 | resolved 8-1 ITAA97; unread cll 97; unread 999 | Section 8-1 of the ITAA 1997 applies. See cll 97 and 999 of Schedule 2F to the ITAA 1936.
 4 | resolved 8-1 ITAA97; unread GSTB 2001/2 | Section 8-1 of the ITAA 1997 applies. See GSTB 2001/2.
 4 | resolved 8-1 ITAA97; unread LCTD 2009/1 | Section 8-1 of the ITAA 1997 applies. See LCTD 2009/1.
 4 | resolved 8-1 ITAA97; unread IT No. 2650 | Section 8-1 of the ITAA 1997 applies. See IT No. 2650.
-4 | resolved 97 ITAA36; unread s 98-s 999 of the ITAA 1936 | See s 97 of the ITAA 1936 and s 98-s 999 of the ITAA 1936.
-4 | unread s 8-1-s 999-99 of the ITAA 1997 | See s 8-1-s 999-99 of the ITAA 1997.
+1 | resolved 97 ITAA36; unread s 98; not_held 999 ITAA36 | See s 97 of the ITAA 1936 and s 98-s 999 of the ITAA 1936.
+1 | unread s 8-1; not_held 999-99 ITAA97 | See s 8-1-s 999-99 of the ITAA 1997.
 4 | resolved 97 ITAA36; skipped 2019-20; unread 999 | See ITAA 1936 ss 97, 2019-20 and 999.
 4 | resolved 97 ITAA36; skipped 10 March; unread 999 | See ITAA 1936 ss 97, 10 March and 999.
-1 | resolved 97 ITAA36; resolved 98 ITAA36; not_held 999 ITAA36 | See ITAA 1936 s 97, 98 - trusts, and 999.
-1 | ambiguous 8 | Unlike the ITAA 1936 section 8 taxes the gain.
-1 | ambiguous 8 | Unless taxed under the ITAA 1936 s 8 taxes the gain.
-1 | ambiguous 8 | Where income is not assessable under the ITAA 1936 s 8 brings it in.
-1 | ambiguous 97 | Except as provided in the ITAA 1936 s 97 governs trust income.
-1 | ambiguous 97 | Other than under the ITAA 1936 s 97 imposes no tax.
-1 | ambiguous 8 | Rather than the ITAA 1936 section 8 governs the claim.
-1 | ambiguous 8 | Apart from the ITAA 1936 s 8 governs the claim.
+4 | resolved 97 ITAA36; unread 98; unread 999 | See ITAA 1936 s 97, 98 - trusts, and 999.
+4 | unread section 8 | Unlike the ITAA 1936 section 8 taxes the gain.
+4 | unread s 8 | Unless taxed under the ITAA 1936 s 8 taxes the gain.
+4 | unread s 8 | Where income is not assessable under the ITAA 1936 s 8 brings it in.
+4 | unread s 97 | Except as provided in the ITAA 1936 s 97 governs trust income.
+4 | unread s 97 | Other than under the ITAA 1936 s 97 imposes no tax.
+4 | unread section 8 | Rather than the ITAA 1936 section 8 governs the claim.
+4 | unread s 8 | Apart from the ITAA 1936 s 8 governs the claim.
 4 | resolved 97 ITAA36; unread 999A; unread 998 | Section 97 of the ITAA 1936, 999A and 998 apply.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. Section 999-99 of that division covers contracts.
-1 | resolved 8-1 ITAA97; ambiguous 999-99 | Section 8-1 of the ITAA 1997 applies. Section 999-99 of the same covers agreements.
+4 | resolved 8-1 ITAA97; unread Section 999-99 | Section 8-1 of the ITAA 1997 applies. Section 999-99 of that division covers contracts.
+4 | resolved 8-1 ITAA97; unread Section 999-99 | Section 8-1 of the ITAA 1997 applies. Section 999-99 of the same covers agreements.
 1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97 | Section 8-1 of the ITAA 1997 applies.\n\n# Report\n\nParagraph 999-99(1)(a) of the ITAA 1997 denies it.
-0 | resolved 97 ITAA36; resolved 98 ITAA36; skipped 5 clients | Under ITAA 1936 ss 97 and 98, 5 clients were assessed.
-0 | resolved 8-1 ITAA97; skipped 5 grounds | Under ITAA 1997 s 8-1, 5 grounds are open.
-0 | resolved 8-1 ITAA97; skipped 2 conditions | Under ITAA 1997 s 8-1, 2 conditions must be met.
+4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 5 | Under ITAA 1936 ss 97 and 98, 5 clients were assessed.
+4 | resolved 8-1 ITAA97; unread 5 | Under ITAA 1997 s 8-1, 5 grounds are open.
+4 | resolved 8-1 ITAA97; unread 2 | Under ITAA 1997 s 8-1, 2 conditions must be met.
 0 | resolved 97 ITAA36; resolved 98 ITAA36; skipped 50% | Under ITAA 1936 ss 97 and 98, 50% is taxed.
-0 | resolved 97 ITAA36; skipped 2 key points | ITAA 1936 s 97 – 2 key points
+4 | resolved 97 ITAA36; unread 2 | ITAA 1936 s 97 – 2 key points
 3 |  | Our fee is SGD 10,000 plus tax.
 3 |  | Please send the bank statement 30/06/2026.
 3 |  | See the Financial Statements 2024/25.
 3 |  | The TD 5.1% rate ends in June.
 3 |  | the TD 30/06/2026 rate is 4.5%
 3 |  | The LCR 125% is above the minimum.
-3 | skipped 1. | Hi Sam, please send these items\n1. Bank statements\n2. Loan statements
-3 | skipped 1. | Report sections\n1. Introduction\n2. Findings
+3 |  | Hi Sam, please send these items\n1. Bank statements\n2. Loan statements
+3 |  | Report sections\n1. Introduction\n2. Findings
 3 |  | P.S. 2 invoices are overdue.
 3 |  | P.S. 30 June is the deadline.
-3 | skipped section. 3 beneficiaries | Refer to the relevant section. 3 beneficiaries are affected.
-3 | skipped items. 2 of them | Please sign the attached items. 2 of them need a witness.
-4 | unread Paragraph 31(a) | Paragraph 31(a) of AASB 15 applies.
+4 | unread section. 3 | Refer to the relevant section. 3 beneficiaries are affected.
+4 | unread items. 2 | Please sign the attached items. 2 of them need a witness.
+4 | unread Paragraph 31(a); unread 15 | Paragraph 31(a) of AASB 15 applies.
 4 | unread TR 2022/1; unread para 8(a) | TR 2022/1, para 8(a) says so.
 3 | skipped Section 8 of the contract | Section 8 of the contract, which is governed by the laws of Victoria, applies.
-3 | skipped Section 8 of the lease | Section 8 of the lease is subject to the law of Victoria.
+4 | unread Section 8 | Section 8 of the lease is subject to the law of Victoria.
 3 | skipped Clause 5 of the lease | Clause 5 of the lease, which is subject to the Retail Leases Act 1994, sets the rent.
-1 | ambiguous 97 | Where a trust has net income, a beneficiary is assessed under the ITAA 1936, s 97.
-1 | ambiguous 8-1 | The expense is not capital and is deductible under the ITAA 1997, s 8-1.
-1 | ambiguous 177D | See ITAA 1936 Part IVA, s 177D.
+4 | unread s 97 | Where a trust has net income, a beneficiary is assessed under the ITAA 1936, s 97.
+4 | unread s 8-1 | The expense is not capital and is deductible under the ITAA 1997, s 8-1.
+4 | unread s 177D | See ITAA 1936 Part IVA, s 177D.
 0 | resolved 8-1 ITAA97 | Section 8-1 of the ITAA 1997\n\nThe loss is deductible.
 0 | resolved 8-1 ITAA97 | Is it s 8-1 of the ITAA 1997?
 0 | resolved 8-1 ITAA97 | | s 8-1 of the ITAA 1997 | 5 | 2025 |
-0 | resolved 8-1 ITAA97 | The loss is not deductible under ITAA 1997 s 8-1.
+4 | unread s 8-1 | The loss is not deductible under ITAA 1997 s 8-1.
 0 | resolved 8-1 ITAA97 | See s 8-1 of the ITAA 1997 – the general rule.
 4 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1 (general deductions) of the ITAA 1997, 999-99.
-1 | ambiguous 97; unread 98; unread 999 | See s 97 of the former Act, 98 and 999.
+4 | unread s 97; unread 98; unread 999 | See s 97 of the former Act, 98 and 999.
 ## Lists that go on after a note or a title
-1 | resolved 97 ITAA36; resolved 98 ITAA36; resolved 10 ITAA36; resolved 8-1 ITAA97; ambiguous 999 | ITAA 1936 ss 97 (see also ITAA 1997 s 8-1 and s 999), 98 and 10.
-1 | resolved 97 ITAA36; resolved 98 ITAA36; not_held 999 ITAA36 | ITAA 1936 s 97 – trusts, 98 – minors and 999 – others.
-4 | unread reg 999.13; skipped Regulations 1994; unread 98 | See reg 999.13 of the former SIS Regulations 1994, 98.
-1 | resolved 8-1 ITAA97; not_held 999-99 ITAA97; resolved 8-5 ITAA97 | See ITAA 1997 ss 8-1 (and 999-99) and 8-5.
+4 | resolved 97 ITAA36; resolved 98 ITAA36; resolved 10 ITAA36; resolved 8-1 ITAA97; unread s 999 | ITAA 1936 ss 97 (see also ITAA 1997 s 8-1 and s 999), 98 and 10.
+4 | resolved 97 ITAA36; unread 98; unread 999 | ITAA 1936 s 97 – trusts, 98 – minors and 999 – others.
+4 | unread reg 999.13; unread 98 | See reg 999.13 of the former SIS Regulations 1994, 98.
+4 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; unread 999-99 | See ITAA 1997 ss 8-1 (and 999-99) and 8-5.
 4 | resolved 8-1 ITAA97; unread 999-99 | See (s 8-1 of the ITAA 1997), 999-99.
-0 | resolved 97 ITAA36; skipped 3 beneficiaries | Under s 97 of the ITAA 1936, 3 beneficiaries are assessed.
-0 | resolved 97 ITAA36; skipped 100 units | Under s 97 of the ITAA 1936, 100 units were issued.
+4 | resolved 97 ITAA36; unread 3 | Under s 97 of the ITAA 1936, 3 beneficiaries are assessed.
+4 | resolved 97 ITAA36; unread 100 | Under s 97 of the ITAA 1936, 100 units were issued.
 4 | resolved 97 ITAA36; unread 7 | Under s 97 of the ITAA 1936, 7 red cars were sold.
-0 | resolved 8-1 ITAA97; skipped 2 other provisions | Section 8-1 of the ITAA 1997 and 2 other provisions apply.
-1 | ambiguous 97; ambiguous 98; unread 99 | Under ss 97, 98, 99 trusts are taxed.
-4 | resolved 97 ITAA36; unread 98 | Under ITAA 1936 ss 97, 98 deem income.
-4 | unread section 8 of the lease | The tenant pays rent under section 8 of the lease.
+4 | resolved 8-1 ITAA97; unread 2 | Section 8-1 of the ITAA 1997 and 2 other provisions apply.
+4 | unread ss 97; unread 98; unread 99 | Under ss 97, 98, 99 trusts are taxed.
+0 | resolved 97 ITAA36; resolved 98 ITAA36 | Under ITAA 1936 ss 97, 98 deem income.
+3 | skipped section 8 of the lease | The tenant pays rent under section 8 of the lease.
 3 | skipped section 8 of the lease | As set out in section 8 of the lease, rent is due.
 3 | skipped section 8 of the contract | We rely on section 8 of the contract.
 3 | skipped section 8 of the lease | The landlord breached section 8 of the lease.
 4 | unread clause 5 | See the lease, clause 5.
-3 | skipped Section 8 of the lease | Section 8 of the lease sets the rent.
-4 | unread Section 8 of the lease | Section 8 of the lease payments schedule.
-3 | skipped section 8 of Smith's lease | See section 8 of Smith's lease.
+4 | unread Section 8 | Section 8 of the lease sets the rent.
+4 | unread Section 8 | Section 8 of the lease payments schedule.
+4 | unread section 8 | See section 8 of Smith's lease.
 0 | resolved 8-1 ITAA97 | See s 8-1 of the ITAA 1997 (Cth)?
 1 | resolved 8-1 ITAA97 | “See s 8-1 of the ITAA 1997”
 1 | resolved 8-1 ITAA97 | See "s 8-1 of the ITAA 1997" there.
-0 | resolved 8-1 ITAA97 | See s 8-1 of the ITAA 1997[1] there.
+0 | resolved 8-1 ITAA97; skipped [1] | See s 8-1 of the ITAA 1997[1] there.
 0 | resolved 8-1 ITAA97 | See s 8-1 of the ITAA 1997 — it applies.
 0 | resolved 97 ITAA36 | If ITAA 1936 s 97 applies, tax is due.
 0 | resolved 97 ITAA36 | Where income is taxed under ITAA 1936 s 97 the trustee pays.
 0 | resolved 97 ITAA36 | If taxed under ITAA 1936 s 97, the beneficiary pays.
-0 | resolved 8-1 ITAA97 | The cost is not deductible under ITAA 1997 s 8-1 because it was capital.
-0 | resolved 8-1 ITAA97 | Despite ITAA 1997 s 8-1, the loss is capital.
-1 | ambiguous 8 | Outside the ITAA 1936 s 8 taxes the gain.
+4 | unread s 8-1 | The cost is not deductible under ITAA 1997 s 8-1 because it was capital.
+4 | unread s 8-1 | Despite ITAA 1997 s 8-1, the loss is capital.
+4 | unread s 8 | Outside the ITAA 1936 s 8 taxes the gain.
 0 | resolved 97 ITAA36 | See para 97(1)(a) of the ITAA 1936.
 0 | resolved 97 ITAA36 | See ITAA 1936 para 97(1)(a).
 0 | resolved 97 ITAA36 | Under the ITAA 1936, para 97(1)(a) applies.
-1 | ambiguous 8-1 | See para 8-1(2)(a).
+4 | unread para 8-1(2)(a) | See para 8-1(2)(a).
 4 | unread Ruling No. 2022/1 | Taxation Ruling No. 2022/1 applies.
 4 | unread TD 2022/1; unread Ruling 2019/1 | See Taxation Determination TD 2022/1 and Law Companion Ruling 2019/1.
 4 | unread FTD 2010/1; unread GSTB 2001/2 | See FTD 2010/1 and GSTB 2001/2.
 4 | unread Compliance Guideline 2022/2 | The Tax Office’s Practical Compliance Guideline 2022/2 applies.
 4 | unread TR 2022/1; skipped 10/05/2022 | TR 2022/1, 10/05/2022
 3 |  | See rules 5 and 6 of the club.
-4 | skipped Regulation 2021; unread r 999 | See Income Tax Assessment (1997 Act) Regulation 2021 r 999.
-4 | skipped Regulations 1994; unread r 999 | See _SIS Regulations 1994_ (Cth), r 999.
-3 |  | In r 5, Smith said the Regulations were void.
-0 | resolved 8-1 ITAA97; skipped 2.; resolved 97 ITAA36 | 1. s 8-1 of the ITAA 1997;\n2. s 97 of the ITAA 1936.
+4 | unread r 999 | See Income Tax Assessment (1997 Act) Regulation 2021 r 999.
+4 | unread r 999 | See _SIS Regulations 1994_ (Cth), r 999.
+4 | unread r 5 | In r 5, Smith said the Regulations were void.
+0 | skipped 1.; resolved 8-1 ITAA97; skipped 2.; resolved 97 ITAA36 | 1. s 8-1 of the ITAA 1997;\n2. s 97 of the ITAA 1936.
 3 |  | The items\n\n1. Bank statements\n2. Loans
-4 | resolved 97 ITAA36; unread 98; skipped 999 returns | See s 97 of the ITAA 1936, 98 and 999 returns.
+4 | resolved 97 ITAA36; unread 98; unread 999 | See s 97 of the ITAA 1936, 98 and 999 returns.
 1 | resolved 97 ITAA36; not_held 30 ITAA36 | - ITAA 1936 ss 97 and 30\n\nJune 2026 edition
-1 | resolved 97 ITAA36; not_held 998 ITAA36 | - ITAA 1936 s 97 and 998\n- trusts and their beneficiaries
-1 | resolved 97 ITAA36; not_held 999 ITAA36 | ITAA 1936 s 97 or 999\n\ntrusts
-0 | resolved 97 ITAA36; skipped 5 clients | Under ITAA 1936 s 97 and 5\nclients
+4 | resolved 97 ITAA36; unread 998 | - ITAA 1936 s 97 and 998\n- trusts and their beneficiaries
+4 | resolved 97 ITAA36; unread 999 | ITAA 1936 s 97 or 999\n\ntrusts
+4 | resolved 97 ITAA36; unread 5 | Under ITAA 1936 s 97 and 5\nclients
 4 | resolved 97 ITAA36; unread 98; unread 999 | s 97 ITAA 1936 and 98 and 999
-1 | ambiguous 97; unread 98; unread 999 | See s 97 of that Act, 98 and 999.
-1 | ambiguous 97; unread 98 | See s 97 of the 1936 Act; 98.
+4 | unread s 97; unread 98; unread 999 | See s 97 of that Act, 98 and 999.
+4 | unread s 97; unread 98 | See s 97 of the 1936 Act; 98.
 4 | skipped clause 5 of the lease; unread 6; unread 7 | See clause 5 of the lease, 6 and 7.
-1 | ambiguous 40; not_held 999 ITAA97 | See Div 40 (Capital allowances) and Div 999 of the ITAA 1997.
+1 | unread Div 40; not_held 999 ITAA97 | See Div 40 (Capital allowances) and Div 999 of the ITAA 1997.
 1 | multi_section 8-1 ITAA97 | See ss 8-1 (General deductions) to 8-5 (Other) of the ITAA 1997.
 0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See ss 8-1 (General deductions) and 8-5 (Specific deductions) of the ITAA 1997.
 0 | resolved 100A ITAA36; resolved 109D ITAA36 | See s 100A(1)(a) (as in force), 109D of the ITAA 1936.
-1 | resolved 8-1 ITAA97; ambiguous 8 | Section 8-1 of the ITAA 1997 applies. Section 8 of that regime deems a lease.
-1 | ambiguous 999 | P.S. s 999 applies.
-3 | skipped item 5 of the lease | See Sch 1 item 5 of the lease.
-4 | skipped items 3; unread 4 | See agenda items 3 and 4.
-0 | resolved 8-1 ITAA97; skipped 40 hours | See ITAA 1997 s 8-1 and 40 hours of work.
-0 | resolved 8-1 ITAA97; skipped 5 pages | On s 8-1 of the ITAA 1997 – 5 pages.
+4 | resolved 8-1 ITAA97; unread Section 8 | Section 8-1 of the ITAA 1997 applies. Section 8 of that regime deems a lease.
+4 | unread s 999 | P.S. s 999 applies.
+4 | unread 1; skipped item 5 of the lease | See Sch 1 item 5 of the lease.
+4 | unread items 3; unread 4 | See agenda items 3 and 4.
+4 | resolved 8-1 ITAA97; unread 40 | See ITAA 1997 s 8-1 and 40 hours of work.
+4 | resolved 8-1 ITAA97; unread 5 | On s 8-1 of the ITAA 1997 – 5 pages.
 4 | resolved 8-1 ITAA97; unread 2024 | Our note on s 8-1 of the ITAA 1997, 2024 edition.
 0 | resolved 8-1 ITAA97; skipped 24 May 2026 | Section 8-1 of the ITAA 1997 and 24 May 2026.
 ## Near misses
-0 | resolved 8-1 ITAA97; skipped 12 months | Under s 8-1 of the ITAA 1997, 12 months of rent is deductible.
+4 | resolved 8-1 ITAA97; unread 12 | Under s 8-1 of the ITAA 1997, 12 months of rent is deductible.
 4 | resolved 8-1 ITAA97; unread 3 | Section 8-1 of the ITAA 1997, 3 judges held, applies.
-0 | resolved 97 ITAA36 | See s 97 of the ITAA 1936, p 45.
-0 | resolved 97 ITAA36 | See s 97 of the ITAA 1936, at 45.
+4 | resolved 97 ITAA36; unread 45 | See s 97 of the ITAA 1936, p 45.
+4 | resolved 97 ITAA36; unread 45 | See s 97 of the ITAA 1936, at 45.
 4 | resolved 97 ITAA36; unread 98A | See s 97 of the ITAA 1936, 98A.
-0 | resolved 97 ITAA36 | See s 97 of the ITAA 1936 [98].
-1 | resolved 97 ITAA36; resolved 98 ITAA36; not_held 999 ITAA36 | See s 97 (now repealed), 98 and 999 of the ITAA 1936.
-1 | ambiguous 97; ambiguous 98; ambiguous 999 | See s 97 [now repealed]; 98; 999.
+0 | resolved 97 ITAA36; skipped [98] | See s 97 of the ITAA 1936 [98].
+4 | unread s 97; unread 98; unread 999 | See s 97 (now repealed), 98 and 999 of the ITAA 1936.
+4 | unread s 97; unread 98; unread 999 | See s 97 [now repealed]; 98; 999.
 0 | resolved 97 ITAA36; resolved 98 ITAA36 | See ss 97 (a) and (b), 98 of the ITAA 1936.
 4 | resolved 8-1 ITAA97; unread 25-5; unread 999-99 | See s 8-1 of the ITAA 1997 (general deductions), 25-5 (tax expenses) and 999-99.
-1 | resolved 8-1 ITAA97; ambiguous 999-99; unread 8-5 | See s 8-1 of the ITAA 1997 (see s 999-99), 8-5.
+4 | resolved 8-1 ITAA97; unread s 999-99; unread 8-5 | See s 8-1 of the ITAA 1997 (see s 999-99), 8-5.
 4 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1 of the ITAA 1997 (Cth) (ITAA 1997), 999-99.
 1 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1 of the ITAA 1997 ("the Act"), and 999-99.
 4 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1 *ITAA 1997*, 999-99.
-4 | unread s 97 ITAA36; unread 98; unread 999 | See s 97 ITAA36, 98 and 999.
-1 | ambiguous 97; unread 98; unread 999 | See s 97 of Schedule 1, 98 and 999.
-1 | ambiguous 97; unread 98; unread 999 | See s 97 in this Act, 98 and 999.
-1 | ambiguous 97; unread 98; unread 999 | See s 97 of the Trusts Bill, 98 and 999.
-1 | ambiguous 97; unread 999 | Trustees rely on s 97 of the old law and 999.
-4 | unread section 999 of the lease | The assignment effected under section 999 of the lease was a CGT event.
+4 | unread s 97; unread 98; unread 999 | See s 97 ITAA36, 98 and 999.
+4 | unread s 97; unread 1; unread 98; unread 999 | See s 97 of Schedule 1, 98 and 999.
+4 | unread s 97; unread 98; unread 999 | See s 97 in this Act, 98 and 999.
+4 | unread s 97; unread 98; unread 999 | See s 97 of the Trusts Bill, 98 and 999.
+4 | unread s 97; unread 999 | Trustees rely on s 97 of the old law and 999.
+4 | unread section 999 | The assignment effected under section 999 of the lease was a CGT event.
 3 | skipped section 999 of the lease | The assignment was under section 999 of the lease.
-3 | skipped Section 999 of the lease agreement | Section 999 of the lease agreement applies.
-4 | unread Section 999 of the lease | Section 999 of the lease incentive rules applies.
-3 | skipped Section 999 of our lease | Section 999 of our lease and the ITAA 1997 apply.
-4 | unread Section 999 of the policy | Section 999 of the policy document applies.
-0 | skipped Section 999 of this report; resolved 8-1 ITAA97 | Section 999 of this report and section 8-1 of the ITAA 1997 apply.
-4 | unread Section 999 of the contract | Section 999 of the contract law reforms applies.
+4 | unread Section 999 | Section 999 of the lease agreement applies.
+4 | unread Section 999 | Section 999 of the lease incentive rules applies.
+4 | unread Section 999 | Section 999 of our lease and the ITAA 1997 apply.
+4 | unread Section 999 | Section 999 of the policy document applies.
+4 | unread Section 999; resolved 8-1 ITAA97 | Section 999 of this report and section 8-1 of the ITAA 1997 apply.
+4 | unread Section 999 | Section 999 of the contract law reforms applies.
 3 | skipped Section 999 of the agenda | Section 999 of the agenda.
-3 | skipped Sections 999 and 998 of the lease | Sections 999 and 998 of the lease apply.
+4 | unread Sections 999; unread 998 | Sections 999 and 998 of the lease apply.
 3 | skipped paragraphs 4 to 6 of the deed | See paragraphs 4 to 6 of the deed.
-4 | unread item 999 of the ITAA 1997 | See agenda item 999 of the ITAA 1997.
+4 | unread item 999 | See agenda item 999 of the ITAA 1997.
 4 | unread clause 5 | Under the lease clause 5 applies.
-0 | resolved 8-1 ITAA97; skipped 5 clients | s 8-1 of ITAA 1997 to 5 clients
-4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 5 | See ITAA 1936 ss 97, 98 and 5 clients.
+4 | resolved 8-1 ITAA97; unread 5 | s 8-1 of ITAA 1997 to 5 clients
+0 | resolved 97 ITAA36; resolved 98 ITAA36; resolved 5 ITAA36 | See ITAA 1936 ss 97, 98 and 5 clients.
 0 | resolved 97 ITAA36; resolved 98 ITAA36; resolved 99A ITAA36; resolved 100A ITAA36 | See ITAA 1936 ss 97, 98, 99A and 100A apply.
 0 | resolved 97 ITAA36; resolved 98 ITAA36; resolved 99A ITAA36 | See ITAA 1936 ss 97, 98, and 99A.
 0 | resolved 97 ITAA36; resolved 98 ITAA36; resolved 99A ITAA36 | See ITAA 1936 ss 97 and 98, and 99A.
@@ -717,8 +722,8 @@
 1 | not_held 97-99A ITAA36 | See ITAA 1936 s 97-99A income.
 0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See ITAA 1997 ss 8-1, 8-5 deductions.
 0 | resolved 97 ITAA36; resolved 98 ITAA36 | See ITAA 1936 ss 97 and 98 income.
-4 | unread TR 2022/1; skipped 3 others | TR 2022/1 and 3 others.
-4 | unread TR 2022/1, 2022/2 | TR 2022/1, 2022/2 income
+4 | unread TR 2022/1; unread 3 | TR 2022/1 and 3 others.
+4 | unread TR 2022/1; unread 2022/2 | TR 2022/1, 2022/2 income
 4 | unread TR 2022/1-2; unread TR 97/23 | See TR 2022/1-2 and TR 97/23.
 4 | unread MT 2005/1; unread SGD 93/1 | See MT 2005/1 and SGD 93/1.
 4 | unread IT 2650; unread IT 2330 | See Income Tax Ruling IT 2650 and IT 2330.
@@ -726,69 +731,373 @@
 3 |  | Our statement 2024/25 is attached.
 3 |  | See Ruling 30/06/2026.
 4 | unread r 999 | r 999, Rules of the club
-4 | unread r. 999 and 998 | See Federal Court Rules 2011 r. 999 and 998.
-1 | ambiguous 8; skipped 9 p.m | Before s 8 and 9 p.m. we met.
-0 | resolved 8 ITAA97 | We met at 9 and s 8 of the ITAA 1997 came up.
-1 | ambiguous 97 | At 5 s 97 applies.
-1 | ambiguous 97; ambiguous 98 | Under s 97 and 98 the trustee pays.
+4 | unread r. 999; unread 998 | See Federal Court Rules 2011 r. 999 and 998.
+4 | unread s 8; skipped 9 p.m | Before s 8 and 9 p.m. we met.
+4 | unread 9; resolved 8 ITAA97 | We met at 9 and s 8 of the ITAA 1997 came up.
+4 | unread 5; unread s 97 | At 5 s 97 applies.
+4 | unread s 97; unread 98 | Under s 97 and 98 the trustee pays.
 4 | resolved 97 ITAA36; unread 98 | Under ITAA 1936 s 97 and 98 trust income is taxed.
-0 | resolved 8-1 ITAA97 | Section 8-1 of the ITAA 1997: 5 clients rely on it.
-0 | resolved 8-1 ITAA97 | Section 8-1 of the ITAA 1997. 5 clients rely on it.
-0 | resolved 8-1 ITAA97; skipped 2.; resolved 97 ITAA36 | 1. Section 8-1 of the ITAA 1997, and\n2. Section 97 of the ITAA 1936.
-0 | resolved 8-1 ITAA97; skipped 2) | 1) s 8-1 of the ITAA 1997,\n2) 5 clients
+4 | resolved 8-1 ITAA97; unread 5 | Section 8-1 of the ITAA 1997: 5 clients rely on it.
+4 | resolved 8-1 ITAA97; unread 5 | Section 8-1 of the ITAA 1997. 5 clients rely on it.
+0 | skipped 1.; resolved 8-1 ITAA97; skipped 2.; resolved 97 ITAA36 | 1. Section 8-1 of the ITAA 1997, and\n2. Section 97 of the ITAA 1936.
+4 | skipped 1); resolved 8-1 ITAA97; skipped 2); unread 5 | 1) s 8-1 of the ITAA 1997,\n2) 5 clients
 1 | resolved 97 ITAA36; resolved 98 ITAA36; not_held 99 ITAA36 | ITAA 1936 ss 97, 98,\n99. The next.
-1 | ambiguous 97; ambiguous 98; ambiguous 999 | See sections 97,\n98 and 999.\n\n1. One\n2. Two
+4 | unread sections 97; unread 98; unread 999 | See sections 97,\n98 and 999.\n\n1. One\n2. Two
 0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | Despite s 8-1 of the ITAA 1997, s 97 of the ITAA 1936 applies.
-1 | ambiguous 97; ambiguous 98 | Unlike ITAA 1936 s 97, s 98 of that Act applies.
-1 | resolved 97 ITAA36; ambiguous 98 | Not under ITAA 1936 s 97 but s 98.
-1 | ambiguous 97 | If the effect of ITAA 1936 s 97 is clear, tax is due.
+4 | unread s 97; unread s 98 | Unlike ITAA 1936 s 97, s 98 of that Act applies.
+4 | unread s 97; unread s 98 | Not under ITAA 1936 s 97 but s 98.
+0 | resolved 97 ITAA36 | If the effect of ITAA 1936 s 97 is clear, tax is due.
 0 | resolved 97 ITAA36 | When reading ITAA 1936 s 97 we note it.
-0 | resolved 97 ITAA36 | It is not in ITAA 1936 s 97 where you'd expect.
-0 | resolved 97 ITAA36 | Nothing under ITAA 1936 s 97 taxes this.
-0 | resolved 97 ITAA36 | No tax arises under ITAA 1936 s 97(1).
+4 | unread s 97 | It is not in ITAA 1936 s 97 where you'd expect.
+4 | unread s 97 | Nothing under ITAA 1936 s 97 taxes this.
+4 | unread s 97(1) | No tax arises under ITAA 1936 s 97(1).
 0 | resolved 97 ITAA36 | Subject to ITAA 1936 s 97 the gain is taxed.
-0 | resolved 97 ITAA36 | Except where ITAA 1936 s 97 applies, tax is due.
-1 | ambiguous 8 | The ITAA 1936 rather than ITAA 1997 s 8 governs.
+4 | unread s 97 | Except where ITAA 1936 s 97 applies, tax is due.
+4 | unread s 8 | The ITAA 1936 rather than ITAA 1997 s 8 governs.
 0 | resolved 97 ITAA36 | S. 97(1)(a) of the ITAA 1936.
 4 | unread para 5(a) | See 'para 5(a)' of the report.
 4 | unread paragraph 5(a) | As paragraph 5(a) above says, the fee is due.
 3 | skipped Paragraph 5 of the letter | Paragraph 5 of the letter is wrong.
 4 | unread paragraph 5 | The letter, paragraph 5, is wrong.
-1 | ambiguous 97 | See P.S.A. s 97 now.
-1 | resolved 97 ITAA36; ambiguous 98-99A | See s 97 of the ITAA 1936 and ss 98-99A.
-4 | resolved 97 ITAA36; unread s 98-s 99A | See s 97 of the ITAA 1936, s 98-s 99A.
-1 | ambiguous 97; multi_section 8-1 ITAA97 | Subs 97(1)-(3) and s 8-1/8-5 of the ITAA 1997.
+4 | unread s 97 | See P.S.A. s 97 now.
+4 | resolved 97 ITAA36; unread ss 98-99A | See s 97 of the ITAA 1936 and ss 98-99A.
+4 | resolved 97 ITAA36; unread s 98; unread s 99A | See s 97 of the ITAA 1936, s 98-s 99A.
+4 | unread Subs 97(1)-(3); unread s 8-1/8-5 | Subs 97(1)-(3) and s 8-1/8-5 of the ITAA 1997.
 1 | resolved 97 ITAA36; resolved 98 ITAA36; not_held 999 ITAA36 | See §§ 97(1), 98 & 999 of the ITAA 1936.
 0 | resolved 97 ITAA36; resolved 98 ITAA36 | See s 97 of the ITAA 1936 / s 98 of the ITAA 1936.
 4 | resolved 97 ITAA36; unread 98 | See s 97 of the ITAA 1936/98.
 4 | resolved 97 ITAA36; unread 98; unread 999 | See s 97 of the ITAA 1936 – 98 – 999.
-1 | resolved 97 ITAA36; not_held 999 ITAA36 | See s 97 (cf [98]) and 999 of the ITAA 1936.
-1 | resolved 97 ITAA36; not_held 999 ITAA36 | See s 97 (98 is similar) and 999 of the ITAA 1936.
-1 | resolved 97 ITAA36; not_held 999 ITAA36 | See s 97 (which, with 98, taxes trusts) and 999 of the ITAA 1936.
-4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 30 | See ITAA 1936 ss 97, 98 and 30 June.
+4 | unread s 97; skipped [98]; unread 999 | See s 97 (cf [98]) and 999 of the ITAA 1936.
+4 | unread s 97; unread 98; unread 999 | See s 97 (98 is similar) and 999 of the ITAA 1936.
+1 | resolved 97 ITAA36; not_held 999 ITAA36; unread 98 | See s 97 (which, with 98, taxes trusts) and 999 of the ITAA 1936.
+0 | resolved 97 ITAA36; resolved 98 ITAA36; skipped 30 June | See ITAA 1936 ss 97, 98 and 30 June.
 0 | resolved 97 ITAA36; resolved 98 ITAA36; skipped 30 June 2026 | See ITAA 1936 ss 97, 98 and 30 June 2026.
 0 | resolved 97 ITAA36; resolved 98 ITAA36; resolved 99A ITAA36 | See ITAA 1936 ss 97, 98 and 99A trusts.
 1 | resolved 97 ITAA36; resolved 98 ITAA36; not_held 100 ITAA36 | See ITAA 1936 ss 97, 98 and 100 deem income.
 1 | resolved 97 ITAA36; not_held 100 ITAA36 | See ITAA 1936 ss 97 and 100 deem income.
 1 | multi_section 97 ITAA36 | See ITAA 1936 ss 97 – 100 deem income.
-1 | ambiguous 8; skipped 9 pm | Before s 8 and 9 pm we met.
-1 | resolved 97 ITAA36; not_held 999 ITAA36 | See s 97 (2010) and 999 of the ITAA 1936.
-1 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; not_held 999-99 ITAA97 | See ss 8-1 (8-5) and 999-99 of the ITAA 1997.
-1 | ambiguous 97; unread regs 5 and 6 | See s 97 in regs 5 and 6.
-1 | ambiguous 97; ambiguous 98; unread 999 | See s 97 of the old s 98 rules, 999.
+4 | unread s 8; skipped 9 pm | Before s 8 and 9 pm we met.
+4 | unread s 97; unread 2010; unread 999 | See s 97 (2010) and 999 of the ITAA 1936.
+4 | unread ss 8-1; unread 8-5; unread 999-99 | See ss 8-1 (8-5) and 999-99 of the ITAA 1997.
+4 | unread s 97; unread regs 5; unread 6 | See s 97 in regs 5 and 6.
+4 | unread s 97; unread s 98; unread 999 | See s 97 of the old s 98 rules, 999.
 4 | unread TR 2022/1; unread 95 | TR 2022/1 of the ITAA 1936, 95 applies.
-4 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1 of the ITAA 1997, (2) and 999-99.
+4 | resolved 8-1 ITAA97; unread 2; unread 999-99 | See s 8-1 of the ITAA 1997, (2) and 999-99.
 4 | unread section. 97 | Refer to that section. 97 was unclear.
 4 | unread cll 97; unread 999 | See cll 97, 999 trusts.
-0 | resolved 97 ITAA36 | See s 97 of the ITAA 1936 in par 5.
+4 | resolved 97 ITAA36; unread 5 | See s 97 of the ITAA 1936 in par 5.
 1 | resolved 97 ITAA36; resolved 99A ITAA36; not_held 999 ITAA36; skipped s 98 of the lease | ITAA 1936 ss 97 (see s 98 of the lease), 99A and 999.
 4 | resolved 97 ITAA36; skipped 3 June; unread 99A | ITAA 1936 s 97 – see also the trust rules, 3 June and 99A.
-0 | resolved 8-1 ITAA97 | See s 8-1 of the ITAA 1997 for 2024 and 2025.
-0 | resolved 8-1 ITAA97; skipped 24 staff | We applied s 8-1 of the ITAA 1997 and 24 staff agreed.
+0 | resolved 8-1 ITAA97; skipped 2024; skipped 2025 | See s 8-1 of the ITAA 1997 for 2024 and 2025.
+4 | resolved 8-1 ITAA97; unread 24 | We applied s 8-1 of the ITAA 1997 and 24 staff agreed.
 0 | resolved 8-1 ITAA97; skipped 30% | The deduction under s 8-1 of the ITAA 1997, 30% of cost, is allowed.
 0 | resolved 100A ITAA36; skipped 1 July 2024; skipped 30 June 2025 | Section 100A of the ITAA 1936, 1 July 2024 to 30 June 2025.
 0 | skipped clause 5.2 of the lease; resolved 8-1 ITAA97 | See clause 5.2 of the lease and s 8-1 of the ITAA 1997.
 4 | resolved 97 ITAA36; unread 98 | Section 97 of the ITAA 1936 or 98 of the lease.
-1 | ambiguous 8-1; unread 999-99 | See s 8-1, ITAA 1997, and 999-99.
-1 | ambiguous 97; unread 98; unread 999 | See s 97, ITAA 1936, 98 and 999.
-1 | ambiguous 97; unread 98 | See s 97, Income Tax Assessment Act 1936; 98.
+4 | resolved 8-1 ITAA97; unread 999-99 | See s 8-1, ITAA 1997, and 999-99.
+4 | resolved 97 ITAA36; unread 98; unread 999 | See s 97, ITAA 1936, 98 and 999.
+4 | resolved 97 ITAA36; unread 98 | See s 97, Income Tax Assessment Act 1936; 98.
+## Shapes that are skipped
+0 | resolved 8-1 ITAA97; skipped $5,000 | Under s 8-1 of the ITAA 1997 the client claims $5,000.
+0 | resolved 8-1 ITAA97; skipped $1,250.50 | Under s 8-1 of the ITAA 1997 the client claims $1,250.50.
+0 | resolved 8-1 ITAA97; skipped €5 | Under s 8-1 of the ITAA 1997 the client claims €5.
+0 | resolved 8-1 ITAA97; skipped 30% | Under s 8-1 of the ITAA 1997 the client saves 30%.
+0 | resolved 8-1 ITAA97; skipped 30 per cent | Under s 8-1 of the ITAA 1997 the client saves 30 per cent.
+0 | resolved 8-1 ITAA97; skipped 2.5 percent | Under s 8-1 of the ITAA 1997 the client saves 2.5 percent.
+0 | resolved 8-1 ITAA97; skipped 30 June 2026 | Section 8-1 of the ITAA 1997 applied on 30 June 2026.
+0 | resolved 8-1 ITAA97; skipped 1st July | Section 8-1 of the ITAA 1997 applied from 1st July.
+0 | resolved 8-1 ITAA97; skipped 30, 2026 | Section 8-1 of the ITAA 1997 applied on June 30, 2026.
+0 | resolved 8-1 ITAA97; skipped 30/6/2026 | Section 8-1 of the ITAA 1997 applied on 30/6/2026.
+0 | resolved 8-1 ITAA97; skipped 2026-06-30 | Section 8-1 of the ITAA 1997 applied on 2026-06-30.
+0 | resolved 8-1 ITAA97; skipped 2024-25 | Section 8-1 of the ITAA 1997 applied in the 2024-25 income year.
+0 | resolved 8-1 ITAA97; skipped 2024/25 | Section 8-1 of the ITAA 1997 applied throughout 2024/25.
+0 | resolved 8-1 ITAA97; skipped 2025 income year | Section 8-1 of the ITAA 1997 applied to 2025 income year claims.
+0 | resolved 8-1 ITAA97; skipped 2025 | Section 8-1 of the ITAA 1997 applied in 2025.
+0 | resolved 8-1 ITAA97; skipped 9:30 am | We read s 8-1 of the ITAA 1997 at 9:30 am.
+0 | resolved 8-1 ITAA97; skipped 14:05 | We read s 8-1 of the ITAA 1997 at 14:05.
+0 | resolved 8-1 ITAA97; skipped 9 pm | We read s 8-1 of the ITAA 1997 at 9 pm.
+0 | skipped 1.; resolved 8-1 ITAA97 | 1. Section 8-1 of the ITAA 1997 applies.
+0 | skipped 2); resolved 8-1 ITAA97 | 2) Section 8-1 of the ITAA 1997 applies.
+0 | skipped 1.2; resolved 8-1 ITAA97 | 1.2 Section 8-1 of the ITAA 1997 applies.
+0 | resolved 8-1 ITAA97; skipped [45] | Section 8-1 of the ITAA 1997 was applied at [45].
+0 | resolved 8-1 ITAA97; skipped [2010]; skipped [45] | Section 8-1 of the ITAA 1997 was applied in Smith v Jones [2010] HCA at [45].
+0 | resolved 8-1 ITAA97; skipped clause 5 of the lease | Section 8-1 of the ITAA 1997 and clause 5 of the lease apply.
+0 | resolved 8-1 ITAA97; skipped page 5 of the trust deed | Section 8-1 of the ITAA 1997 is quoted on page 5 of the trust deed.
+0 | resolved 8-1 ITAA97; skipped s 8 of the lease | Section 8-1 of the ITAA 1997 applies to s 8 of the lease.
+## Near misses of a skipped shape
+4 | resolved 8-1 ITAA97; unread 5,000 | Under s 8-1 of the ITAA 1997 the client claims 5,000.
+4 | resolved 8-1 ITAA97; unread 5 | Under s 8-1 of the ITAA 1997 the client claims 5 dollars.
+4 | resolved 8-1 ITAA97; unread 30 | Under s 8-1 of the ITAA 1997 the client saves 30 points.
+4 | resolved 8-1 ITAA97; unread 32 | Section 8-1 of the ITAA 1997 applied on 32 June.
+4 | resolved 8-1 ITAA97; unread 30/6 | Section 8-1 of the ITAA 1997 applied on 30/6.
+4 | resolved 8-1 ITAA97; unread 2024-26 | Section 8-1 of the ITAA 1997 applied throughout 2024-26.
+4 | resolved 8-1 ITAA97; unread 2025 | Section 8-1 of the ITAA 1997 applied to 2025 claims.
+4 | resolved 8-1 ITAA97; unread 3025 | Section 8-1 of the ITAA 1997 applied in 3025.
+4 | resolved 8-1 ITAA97; unread 9.30 | We read s 8-1 of the ITAA 1997 at 9.30.
+4 | resolved 8-1 ITAA97; unread 9 | We read s 8-1 of the ITAA 1997 at 9.
+4 | resolved 8-1 ITAA97; unread 45 | Section 8-1 of the ITAA 1997 was applied at (45).
+4 | resolved 8-1 ITAA97; unread 45A | Section 8-1 of the ITAA 1997 was applied at [45A].
+4 | resolved 8-1 ITAA97; unread 1 | Section 8-1 of the ITAA 1997 has 1. Section head.
+4 | resolved 8-1 ITAA97; unread clause 5 | Section 8-1 of the ITAA 1997 and clause 5 of a lease apply.
+4 | resolved 8-1 ITAA97; unread clause 5 | Section 8-1 of the ITAA 1997 and clause 5 of the bylaws apply.
+4 | resolved 8-1 ITAA97; unread s 8-5 | Section 8-1 of the ITAA 1997 applies to s 8-5 of the lease.
+4 | resolved 8-1 ITAA97; unread s 8 | Section 8-1 of the ITAA 1997 applies to s 8 of the lease payments.
+4 | resolved 8-1 ITAA97; unread 5 | Section 8-1 of the ITAA 1997 was applied 5 times.
+4 | resolved 8-1 ITAA97; unread 5 | Section 8-1 of the ITAA 1997 applies to 5 sets of returns.
+4 | resolved 8-1 ITAA97; unread 5 | Section 8-1 of the ITAA 1997 applies to 5 clients.
+4 | resolved 8-1 ITAA97; unread 12 | Section 8-1 of the ITAA 1997 applies for 12 months.
+4 | resolved 8-1 ITAA97; unread 3rd | Section 8-1 of the ITAA 1997 applies to the 3rd claim.
+## Shapes that are judged
+0 | resolved 8-1 ITAA97 | Section 8-1 of the ITAA 1997 applies.
+0 | resolved 8-1 ITAA97 | See s 8-1 (ITAA 1997).
+0 | resolved 8-1 ITAA97 | See s 8-1 ITAA 1997.
+0 | resolved 8-1 ITAA97 | See ITAA 1997 s 8-1.
+1 | ambiguous 8 | The ITAA 1997 s 8 (ITAA 1936) applies.
+0 | resolved 8-1 ITAA97 | Section 8-1 in the ITAA 1997 applies.
+0 | resolved 8-1 ITAA97 | A claim made s 8-1 under the ITAA 1997 fails.
+0 | resolved 8-1 ITAA97 | See s 8-1, ITAA 1997.
+0 | resolved 8-1 ITAA97 | See ITAA 1997, s 8-1.
+0 | resolved 8-1 ITAA97 | See s 8-1 (general deductions) of the ITAA 1997.
+0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See ITAA 1997 ss 8-1 (general deductions) and 8-5.
+0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; resolved 10 ITAA97 | See ss 8-1, 8-5 and 10 of the ITAA 1997.
+0 | resolved 97 ITAA36; resolved 98 ITAA36 | See ITAA 1936 ss 97 and/or 98.
+1 | multi_section 97 ITAA36 | See ITAA 1936 ss 97 to 99A.
+1 | multi_section 97 ITAA36 | See ITAA 1936 ss 97–99A.
+0 | resolved 97 ITAA36; resolved 99A ITAA36 | See ITAA 1936 s 97 and 99A.
+0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See ITAA 1997 s 8-1 or 8-5.
+0 | resolved 97 ITAA36; resolved 98 ITAA36 | See s 97 and 98 of the ITAA 1936.
+1 | not_held 999 ITAA36 | ITAA 1936 s 999 sets the rate.
+1 | not_held 9 | See s 9 of the Fabricated Levy Act 2099.
+0 | resolved 97 ITAA36 | We read s 97 of the ITAA 1936 and Smith agreed.
+1 | ambiguous 8 | The ITAA 1997 s 8 of the ITAA 1936 applies.
+## Near misses of a judged shape
+4 | unread s 8-1; resolved 8-5 ITAA97 | See s 8-1 and s 8-5 of the ITAA 1997.
+4 | unread s 8-1 | See s 8-1 of the ITAA 1997 Amendment Act 2025.
+4 | unread s 8-1 | See s 8-1 for the ITAA 1997.
+4 | unread s 8-1 | See s 8-1 to the ITAA 1997.
+4 | unread s 8-1 | See s 8-1 as enacted in the ITAA 1997.
+4 | unread s 8-1 | The ITAA 1997 has s 8-1.
+4 | unread s 8-1 | See the ITAA 1997. Section text is in s 8-1.
+4 | unread s 8-1 | The ITAA 1997: s 8-1.
+4 | resolved 8-1 ITAA97; unread s 8-5 | See ITAA 1997 s 8-1 and s 8-5.
+4 | resolved 97 ITAA36; unread 98 | See ITAA 1936 s 97 and 98.
+4 | resolved 97 ITAA36; unread 98 | See ITAA 1936 s 97 to 98.
+4 | resolved 97 ITAA36; unread 98 | See ITAA 1936 ss 97 and possibly 98.
+4 | resolved 97 ITAA36; unread 98 | See ITAA 1936 ss 97 as well as 98.
+4 | resolved 97 ITAA36; unread 98 | See ITAA 1936 ss 97; 98.
+4 | resolved 97 ITAA36; unread 98 | See ITAA 1936 ss 97 up to 98.
+4 | resolved 97 ITAA36; unread 98 | See s 97 of the ITAA 1936 and 98.
+4 | unread 97 | The ITAA 1936 taxes trusts under 97.
+4 | unread s 97 | Not taxed under ITAA 1936 s 97.
+4 | unread s 97 | The client, unlike others, relies on ITAA 1936 s 97.
+4 | unread s 8 | As the ITAA 1997 and ITAA 1936 s 8 say, it is.
+4 | unread s 8-1 | See s 8-1 of the ITAA 1997 bill.
+4 | unread s 9 | See s 9 of the Fabricated Levy Act.
+4 | unread s 8-1/8-5 | See s 8-1/8-5 of the ITAA 1997.
+## Lists, dates, counts and contrasts
+1 | resolved 8-1 ITAA97; not_held 999 ITAA36 | Section 8-1 of the ITAA 1997 applies. ITAA 1936 s 999 sets the rate.
+1 | not_held 999 Corps | Corporations Act 2001 s 999 sets out the duties.
+1 | not_held 999 | SIS Act 1993 s 999 sets the standard.
+4 | skipped 2025; unread s 999 | In 2025 s 999 sets the rate.
+4 | skipped 30 June 2025; unread s 999 | For the year to 30 June 2025 s 999 sets the rate.
+1 | not_held 181 Corps | Under Corporations Act 2001 s 181 sets a duty of good faith.
+4 | unread s 8-1 | Interest is not deductible under ITAA 1997 s 8-1 as the loan is private.
+4 | unread s 8-1 | Interest is not deductible under ITAA 1997 s 8-1 (private expense).
+4 | unread s 8-1 | Interest is not deductible under ITAA 1997 s 8-1 – it is private.
+4 | unread s 97 | The trustee is not assessed under ITAA 1936 s 97 as no income was derived.
+0 | resolved 99A ITAA36 | If the trustee is assessed under ITAA 1936 s 99A then the top rate applies.
+4 | unread s 44 | The dividend is exempt under ITAA 1936 s 44 as it was paid from capital.
+0 | resolved 109D ITAA36; skipped 30 June | Where a loan is a dividend under ITAA 1936 s 109D on 30 June, tax is payable.
+4 | resolved 8-1 ITAA97; unread 5 | Under ITAA 1997 s 8-1, 5 or more clients are affected.
+4 | resolved 8-1 ITAA97; unread 5 | Under ITAA 1997 s 8-1, 5 were denied.
+4 | resolved 8-1 ITAA97; unread 10; unread 15 | Under ITAA 1997 s 8-1, 10 to 15 clients are affected.
+4 | resolved 8-1 ITAA97; unread 5 | Under ITAA 1997 s 8-1, 5 GST returns were amended.
+4 | resolved 97 ITAA36; unread 2 | Under ITAA 1936 s 97, 2 Australian trusts were assessed.
+4 | resolved 97 ITAA36; unread 3 | Under ITAA 1936 s 97, 3 of the beneficiaries are assessed.
+4 | resolved 8-1 ITAA97; unread 5 | Under ITAA 1997 s 8-1, 5 of the claims fail.
+0 | skipped 1.; resolved 97 ITAA36; skipped 2.; resolved 98 ITAA36 | 1. s 97 of the ITAA 1936\n2. s 98 of the ITAA 1936
+0 | skipped 1.; resolved 97 ITAA36 | 1. s 97 of the ITAA 1936\n2. Call the client.
+0 | resolved 97 ITAA36 | s 97 of the ITAA 1936\nThe trustee pays.
+0 | resolved 97 ITAA36; resolved 109D ITAA36 | Trust income: s 97 of the ITAA 1936\nCompany loans: s 109D of the ITAA 1936
+4 | unread s 97 | Aside from the ITAA 1936 s 97 governs trust income.
+4 | unread s 97 | As opposed to the ITAA 1936 s 97 governs trust income.
+4 | unread s 97 | As distinct from the ITAA 1936 s 97 governs trust income.
+4 | unread section 97 | Regardless of the ITAA 1936 section 97 taxes the income.
+4 | unread section 97 | Irrespective of the ITAA 1936 section 97 taxes the income.
+4 | unread s 8 | Different from the ITAA 1936 s 8 looks to residence.
+3 | skipped 2025-26; skipped $1,200 | Professional subs 2025-26 were $1,200.
+4 | unread subs 2025; skipped $300 | Dues and subs 2025: $300.
+3 | skipped 30 June 2026; skipped $5,000 | Div 30 June 2026: $5,000.
+3 | skipped 2025-26 | Final div 2025-26 was paid.
+3 | skipped 30 June 2026 | Reconciling items 30 June 2026.
+3 | skipped 2025-26 | Outstanding items 2025-26.
+3 | skipped 5 June | Open items 5 June.
+4 | unread items 1 to 4 | Agenda items 1 to 4.
+4 | unread items 1; unread 2; unread 3 | Agenda items 1, 2 and 3 were deferred.
+3 | skipped clauses 4; skipped 5 of the Deed | clauses 4 and 5 of the Deed
+0 | resolved 8-1 ITAA97; skipped 9:30 am | Reviewed ITAA 1997 s 8-1, 9:30 am.
+0 | resolved 8-1 ITAA97; skipped 10:15 | Reviewed ITAA 1997 s 8-1, 10:15.
+4 | resolved 97 ITAA36; unread 2026 | Note on ITAA 1936 s 97, 2026.
+4 | resolved 97 ITAA36; skipped [2010]; unread 10 | ITAA 1936 s 97; [2010] HCA 10
+0 | resolved 97 ITAA36 | s 97 of the ITAA 1936¹ applies.
+4 | unread s 5; unread s 97; resolved 8 ITAA36 | See s 5, ITAA 1997, s 97 and s 8, ITAA 1936.
+1 | not_held 40 ITAA97; unread 43 | The client claims ITAA 1997 Div 40 and 43 deductions.
+1 | not_held 40 ITAA97; unread 999 | ITAA 1997 Div 40 and 999 deductions
+1 | not_held 40 ITAA97; unread 43 | ITAA 1997 Div 40 and 43.
+4 | resolved 97 ITAA36; unread 98 | Under ITAA 1936 s 97 and 98 beneficiaries are taxed on their share.
+4 | resolved 97 ITAA36; unread 98 | The ITAA 1936 s 97 and 98 amounts are assessable.
+4 | resolved 97 ITAA36; unread 98; unread 999 | ITAA 1936 s 97, 98 and 999 trusts are reviewed.
+4 | resolved 97 ITAA36; unread 98 | Under s 97 of the ITAA 1936, 98 trustees pay.
+4 | resolved 104-10 ITAA97; unread 118 | ITAA 1997 s 104-10 and 118 exceptions.
+4 | resolved 5 Corps; unread 10 | Corporations Act 2001 s 5 and 10 directors are bound.
+1 | not_held 230 ITAA97; unread 250 | ITAA 1997 Division 230 and 250 transactions are excluded.
+4 | unread Div 40/43 | ITAA 1997 Div 40/43 deductions
+4 | unread s 97; unread 3 | Under s 97, 3 beneficiaries ...
+4 | resolved 97 ITAA36; unread 999A | ITAA 1936 ss 97 and, if the trustee is assessed, 999A apply.
+4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 999 | ITAA 1936 ss 97, 98 and perhaps 999 apply.
+4 | resolved 98 ITAA36; unread 99A | The trustee is assessed under ITAA 1936 ss 98 or, failing that, 99A.
+4 | resolved 97 ITAA36; unread 999 | ITAA 1936 s 97 or alternatively 999.
+4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 999 | ITAA 1936 ss 97, 98, including 999.
+4 | resolved 97 ITAA36; unread 98; unread 999 | See ITAA 1936 ss 97 for beneficiaries, 98 for trustees and 999 for minors.
+4 | resolved 97 ITAA36; unread 999 | See section 97 of the ITAA 1936, and possibly 999.
+4 | resolved 97 ITAA36; unread 99A | ITAA 1936 ss 97 up to 99A deal with trusts.
+4 | unread ss 97; unread 999 | ss 97 up to and including 999
+4 | unread ss 97; unread 999 | ss 97 to and including 999
+4 | unread ss 97; unread 999 | ss 97 through to 999
+4 | unread ss 97; unread 999 | ss 97 -- 999
+4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 999 | See ITAA 1936 ss 97, 98 ... and 999.
+4 | resolved 97 ITAA36; unread 8-1; unread 999-99 | See s 97 of the ITAA 1936, 8-1 of the ITAA 1997 and 999-99.
+4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 8-1; unread 5 | See ss 97, 98 of the ITAA 1936, 8-1 of the ITAA 1997 and 5 of the Corporations Act 2001.
+4 | resolved 97 ITAA36; unread 98; unread 999 | Section 97 of the ITAA 1936 as amended, 98 and 999.
+4 | unread Section 97; unread 999 | Section 97 of the same Act and 999.
+3 | skipped s 9 of the lease | the assignment under s 9 of the lease
+4 | unread s 104-10 | The assignment for the purposes of s 104-10 of the lease was a CGT event.
+4 | unread s 8-1 | The definition for the purposes of s 8-1 of the agreement was wide.
+4 | unread s 8-1 | The deduction within the meaning of s 8-1 of the policy, is denied.
+4 | unread s 104-10 | The gain in terms of s 104-10 of the contract is capital.
+4 | resolved 97 ITAA36; unread 999 | See s 97 (trust income) ITAA 1936, 999.
+4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 999 | See ss 97 (income) and 98 (trustees) ITAA 1936, and 999.
+4 | resolved 97 ITAA36; unread 999 | See s 97 (trust income) in the ITAA 1936 and 999.
+1 | resolved 97 ITAA36; resolved 98 ITAA36; not_held 999 ITAA36 | See ss 97,\n98\nand\n999 of the ITAA 1936.
+4 | resolved 97 ITAA36; unread 98; unread 999 | See ITAA 1936 ss 97,\n- 98\n- 999
+4 | unread ss 97; unread 999 | ITAA 1936 ss 97 et seq. and 999.
+4 | unread TRs 2022/1; unread 2023/9 | TRs 2022/1 and 2023/9
+4 | unread TR) 2022/1 | Taxation Ruling (TR) 2022/1 applies.
+4 | unread TR 2022/1; skipped [45]; unread 2023/9 | TR 2022/1 at [45] and 2023/9
+4 | unread r 999 | See r 999 SIS Regulations 1994.
+1 | resolved 8-1 ITAA97 | s 8-1 of the ITAA 1997 says “quoted words here” and more.
+4 | unread 617A | ITAA36/617A
+4 | unread s 97(1); unread 98 | See s 97(1)/98 of the ITAA 1936.
+4 | resolved 97 ITAA36; unread 1; unread 98 | See s 97 of the ITAA 1936 (1)/98.
+4 | unread s 902-9(1); unread 95 | s 902-9(1)/95 applies.
+## Letters and notes
+0 | resolved 8-1 ITAA97; skipped $4,250; skipped 12 March 2025; skipped 40%; resolved 97 ITAA36 | Dear Sam,\n\nWe have reviewed your 2024-25 return. Section 8-1 of the ITAA 1997 allows a deduction for the $4,250 you paid on 12 March 2025, which is 40% of the total. The claim falls in the 2024-25 income year.\n\nThe trust is taxed under s 97 of the ITAA 1936. We will call at 2:30 pm on Friday 5 December 2025.\n\nRegards
+0 | skipped $120,000; resolved 109D ITAA36 | Dear Sam,\n\nThank you for meeting us on 3 February 2026. The loan of $120,000 is a dividend under s 109D of the Income Tax Assessment Act 1936. You need to repay it by 30 June 2026.\n\n1. Sign the agreement.\n2. Pay $20,000 by 1 March 2026.\n3. Keep the records for the years ended 30 June 2025 and 30 June 2026.
+0 | skipped 2025; resolved 8-1 ITAA97 | In 2025, s 8-1 of the ITAA 1997 applied to rent.
+0 | resolved 8-1 ITAA97 | Under section 8-1 of the ITAA 1997, a loss or outgoing is deductible to the extent it is incurred in gaining assessable income.
+0 | resolved 8-1 ITAA97 | Section 8-1(1) and (2) of the ITAA 1997 apply.
+0 | resolved 8-1 ITAA97; skipped $5,000 | The deduction under s 8-1(1)(a) of the ITAA 1997 is $5,000.
+0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See ss 8-1 and 8-5 of the Income Tax Assessment Act 1997 (Cth).
+0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | See Income Tax Assessment Act 1997 (Cth) ss 8-1 and 8-5.
+0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97; resolved 10 ITAA97 | See ITAA 1997 (Cth), ss 8-1, 8-5 and 10.
+0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | Deductions: s 8-1 ITAA 1997, s 8-5 ITAA 1997.
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | See s 8-1 ITAA 1997; s 97 ITAA 1936.
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | See ITAA 1997 s 8-1; ITAA 1936 s 97.
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36; resolved 5 Corps | See ITAA 1997 s 8-1, ITAA 1936 s 97 and Corporations Act 2001 s 5.
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | See s 8-1 of the ITAA 1997 and s 97 of the ITAA 1936.
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36; resolved 5 Corps | See s 8-1 of the ITAA 1997, s 97 of the ITAA 1936 and s 5 of the Corporations Act 2001.
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | | Item | Law |\n| --- | --- |\n| Rent | s 8-1 ITAA 1997 |\n| Trust | s 97 ITAA 1936 |
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | - s 8-1 of the ITAA 1997\n- s 97 of the ITAA 1936\n- paid $500 on 1 July 2025
+0 | resolved 8-1 ITAA97 | Rent is deductible (s 8-1 of the ITAA 1997).
+0 | resolved 8-1 ITAA97 | Rent is deductible (ITAA 1997, s 8-1).
+0 | resolved 8-1 ITAA97 | Rent is deductible: ITAA 1997 s 8-1.
+0 | resolved 8-1 ITAA97 | The ITAA 1997, s 8-1, allows it.
+4 | unread s 8-1 | The ITAA 1997 (s 8-1) allows it.
+1 | resolved 8-1 ITAA97 | "Section 8-1 of the ITAA 1997 applies," he said.
+0 | resolved 8-1 ITAA97 | **Section 8-1** of the *ITAA 1997* applies.
+0 | resolved 8-1 ITAA97 | Does s 8-1 of the ITAA 1997 apply?
+4 | resolved 8-1 ITAA97; unread section 8-5 | Section 8-1 of the ITAA 1997 and section 8-5 of that Act apply.
+0 | resolved 97 ITAA36 | The Commissioner relied on s 97 of the ITAA 1936 and Smith appealed.
+4 | unread s 97 | The Commissioner relied on s 97 of the ITAA 1936 and the Trust Recoupment Tax Act 1985.
+0 | resolved 97 ITAA36 | The Commissioner relied on s 97 of the ITAA 1936 and the Tax Office agreed.
+4 | unread Section 97 | Section 97 of the ITAA 1936 Applies.
+4 | unread s 97 | Under s 97 ITAA 1936 Mr Smith pays.
+4 | resolved 8-1 ITAA97; unread 45 | See s 8-1 of the ITAA 1997 at p 45.
+0 | skipped $1.2; resolved 97 ITAA36 | The tax was $1.2 million under s 97 of the ITAA 1936.
+0 | skipped $1.2m; resolved 97 ITAA36 | The tax was $1.2m under s 97 of the ITAA 1936.
+0 | skipped 1.5%; resolved 97 ITAA36 | The tax was 1.5% under s 97 of the ITAA 1936.
+4 | unread 500; resolved 97 ITAA36 | The tax was AUD 500 under s 97 of the ITAA 1936.
+0 | skipped 1 July 2024; skipped 30 June 2025; resolved 97 ITAA36 | From 1 July 2024 to 30 June 2025, s 97 of the ITAA 1936 applied.
+0 | skipped 1; skipped 5; skipped 2024; resolved 97 ITAA36 | From 1–5 July 2024, s 97 of the ITAA 1936 applied.
+0 | skipped 5; skipped 6; skipped 2024; resolved 97 ITAA36 | On 5 and 6 July 2024, s 97 of the ITAA 1936 applied.
+0 | resolved 97 ITAA36 | For FY2025, s 97 of the ITAA 1936 applied.
+0 | skipped 2024; skipped 2025; resolved 97 ITAA36 | For the 2024 to 2025 years, s 97 of the ITAA 1936 applied.
+0 | skipped 2024; resolved 97 ITAA36 | In July 2024, s 97 of the ITAA 1936 applied.
+0 | skipped 1; resolved 97 ITAA36 | Since July 1 the rule in s 97 of the ITAA 1936 applied.
+4 | unread 02; unread 9999; unread 9999; resolved 97 ITAA36 | Call 02 9999 9999 about s 97 of the ITAA 1936.
+4 | resolved 97 ITAA36; skipped 2026; unread 5 | As noted in s 97 of the ITAA 1936, he may, in May 2026, sell 5 shares.
+0 | resolved 97 ITAA36 | See s 97 of the ITAA 1936.²
+4 | resolved 97 ITAA36; unread 3 | See s 97 of the ITAA 1936.3
+0 | resolved 97 ITAA36; skipped [3] | See s 97 of the ITAA 1936[3].
+0 | resolved 8-1 ITAA97 | No deduction is available. ITAA 1997 s 8-1 denies it.
+4 | unread s 8-1 | There is no dispute that ITAA 1997 s 8-1 applies.
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | The claim under s 8-1 of the ITAA 1997, not s 97 of the ITAA 1936, succeeds.
+0 | resolved 8-1 ITAA97; resolved 97 ITAA36 | Neither s 8-1 of the ITAA 1997 nor s 97 of the ITAA 1936 applies.
+4 | unread s 8-1 | The ITAA 1936 does not apply; ITAA 1997 s 8-1 does.
+4 | unread s 8-1 | See the ITAA 1997, s 8-1 of which applies.
+4 | unread s 97 | See the ITAA 1997 and the ITAA 1936, s 97.
+4 | unread s 97 | See s 97 of the ITAA 1936 or the ITAA 1997.
+4 | unread s 5 | See s 5 of the ITAA 1936 or ITAA 1997.
+4 | unread s 5 | See s 5 (ITAA 1936, ITAA 1997).
+1 | ambiguous 5 | ITAA 1997 s 5 of the Corporations Act 2001 applies.
+4 | unread s 97 | See s 97 of the ITAA 1936 of the Corporations Act 2001.
+4 | unread ss 97; unread 98; unread 5 | See ss 97, 98 and 5 clients of the ITAA 1936.
+4 | unread s 97; unread 5 | See s 97, 5 clients (ITAA 1936).
+0 | resolved 97 ITAA36; resolved 5 ITAA36 | ITAA 1936 ss 97 and 5 clients.
+4 | resolved 97 ITAA36; unread 10-year | ITAA 1936 s 97 and 10-year terms.
+1 | resolved 97 ITAA36; not_held 12B ITAA36 | ITAA 1936 s 97, 12B High St.
+1 | resolved 97 ITAA36; not_held 2-3 ITAA36 | ITAA 1936 s 97 and 2-3 weeks.
+4 | unread s 97; unread 10A | ITAA 1936 s 97 and 10A of the lease.
+1 | not_held 7A ITAA36 | See Div 7A of the ITAA 1936.
+4 | unread 3 | See Part 3 of the ITAA 1997.
+3 |  | See Schedule 1 to the TAA 1953.
+4 | skipped [2010]; unread 5; skipped [45]; resolved 97 ITAA36 | Smith v Jones [2010] HCA 5 at [45] and ITAA 1936 s 97.
+4 | unread 2010; unread 240; unread 45; resolved 97 ITAA36 | Smith v Jones (2010) 240 CLR 45 applied s 97 of the ITAA 1936.
+0 | resolved 97 ITAA36 | Email a1@example.invalid about s 97 of the ITAA 1936.
+4 | resolved 97 ITAA36; unread 2 | s 97 of the ITAA 1936 v1.2
+4 | unread 5/12; resolved 97 ITAA36 | Unit 5/12 High St: s 97 of the ITAA 1936.
+0 | resolved 8-1 ITAA97 | Section 8‑1 of the ITAA 1997 applies.
+0 | resolved 8-1 ITAA97; resolved 8-5 ITAA97 | Sections 8-1 & 8-5 of the ITAA 1997 apply.
+0 | resolved 97 ITAA36 | ITAA 1936 s 97\n\n98 trusts were reviewed.
+4 | resolved 97 ITAA36; unread 98 | ITAA 1936 s 97.\n98 trusts were reviewed.
+0 | resolved 97 ITAA36 | S.97 of the ITAA 1936
+0 | resolved 97 ITAA36 | s.97 of the ITAA 1936
+0 | resolved 97 ITAA36 | s 97(1)(a)(i) of the ITAA 1936
+0 | resolved 97 ITAA36; resolved 98 ITAA36 | ss.97 and 98 of the ITAA 1936
+4 | unread section 97; resolved 98 ITAA36 | section 97 and section 98 of the ITAA 1936
+0 | resolved 8-1 ITAA97 | See s 8-1 of the Income Tax Assessment Act 1997 (ITAA 1997).
+0 | resolved 8-1 ITAA97 | See s 8-1 of the ITAA 1997 (the ITAA 1997).
+4 | unread s 5 | See s 5 of the ITAA 1936 and the ITAA 1997.
+0 | skipped 5; skipped 6; resolved 97 ITAA36 | We met between 5 and 6 July and read s 97 of the ITAA 1936.
+0 | resolved 5 ITAA36; resolved 8 ITAA36; skipped 9 June | ITAA 1936 ss 5, 8 and 9 June.
+0 | resolved 8-1 ITAA97; skipped 1; skipped 5; skipped 2026 | The deduction in ITAA 1997 s 8-1 was claimed from 1 to 5 March 2026.
+4 | unread clause 4; unread 5 | The lease in clause 4 and 5 of July.
+0 | resolved 97 ITAA36 | A gain is assessed under s 97 of the ITAA 1936. In 2024-25 it was $1,000, or 5% more than in 2023-24.
+4 | unread para 8 | See ITAA 1997 para 8.
+0 | resolved 8-1 ITAA97 | See ITAA 1997 para 8-1(1)(a).
+0 | resolved 8-1 ITAA97 | ITAA 1997 s 8-1 (ITAA 1997) applies.
+1 | not_held 40-B ITAA97 | See ITAA 1997 Subdiv 40-B.
+4 | unread Subdiv 40 | See Subdiv 40 of the ITAA 1997.
+4 | unread Div 40-B | See Div 40-B of the ITAA 1997.
+1 | ambiguous 5 | See s 5 of the Sample Twin Act 2099.
+4 | resolved 97 ITAA36; unread 98 | ITAA 1936 s 97 and 98 trustees agreed.
+1 | resolved 97 ITAA36; not_held 2-3 ITAA36 | In ITAA 1936 s 97 and 2-3 weeks.
+4 | unread s 9 | The assignment under s 9 of the lease was a CGT event.
+0 | skipped 2010; resolved 97 ITAA36 | As amended in 2010, s 97 of the ITAA 1936 applies.
+4 | unread 3; unread s 97 | See Part 3 of the ITAA 1936 and s 97.
+0 | resolved 5 ITAA36 | See para 5 of the ITAA 1936.
+4 | unread 5; unread 7; resolved 97 ITAA36 | Pages 5 to 7 of the report discuss s 97 of the ITAA 1936.
+4 | resolved 97 ITAA36; resolved 98 ITAA36; unread 3 | ITAA 1936 ss 97 (see note 3) and 98.
+4 | unread ss 97 (note) (more); unread 98 | ITAA 1936 ss 97 (note) (more) and 98 of it.
+1 | resolved 8-1 ITAA97 | Section 8-1 of the ITAA 1997 says "5 clients paid $3".
+4 | unread s 8-1; unread 5; skipped $3 | It is in s 8-1 that "5 clients paid $3".

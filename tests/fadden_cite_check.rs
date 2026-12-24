@@ -1,17 +1,18 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! `search cite-check`: the verdict on each draft of a table, and that nothing with the
-//! shape of a citation is left out of the report. Every draft is fabricated.
+//! `search cite-check`: the verdict on each draft of a table, and that every number of a
+//! sentence that cites anything is in 1 entry of the report. Every draft is fabricated.
 #[path = "support/cite_index.rs"]
 mod cite_index;
+#[path = "support/cite_numbers.rs"]
+mod cite_numbers;
 
 use std::process::Command;
-use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use cite_index::{Index, TITLES};
-use regex::Regex;
+use cite_numbers::{accounted, field, miscounted};
 use serde_json::Value;
 
 /// A section of the table, an exit code, what the report lists and the draft.
@@ -39,10 +40,6 @@ fn table() -> Vec<Row> {
         }
     }
     rows
-}
-
-fn field<'a>(entry: &'a Value, name: &str) -> &'a str {
-    entry[name].as_str().unwrap_or_default()
 }
 
 /// An entry as the table writes it: `resolved 8-1 ITAA97` or `unread s 4.2`.
@@ -78,115 +75,50 @@ fn every_draft_of_the_table_gets_its_verdicts() {
     };
     assert!(count("Correct drafts", 0) >= 30);
     assert!(count("Prose with no citation", 3) >= 30);
-    assert!(count("A negative or a contrast before the Act", 1) >= 10);
-    assert!(rows.len() >= 200);
-}
-
-/// The broad pattern, written apart from the scanner's: a provision word or an ATO ruling
-/// prefix, then a digit. `r` needs a decimal number, and a prefix such as `TD` a year and a
-/// slash, as BUILD.md says. The regex crate has no look-behind, so `candidates` checks what
-/// stands before it.
-static CANDIDATE: LazyLock<Regex> = LazyLock::new(|| {
-    let words = "(?:sub-?)*(?:sections?|sects?|sctns?|secs?|ss?|paragraphs?|paras?|divisions?|divs?|clauses?|cls?|cll|items?|regulations?|regs?)|§§?";
-    let rulings = r"(?:PS ?LA|GSTR|GSTD|GSTB|LCTD|FTD|SMSFR|SMSFD|PCG|LCG|WETR|TR)";
-    let gap = r#"\.?(?:\s*(?i:nos?|numbers?)\b\.?)?\s*[(\["“'‘]?"#;
-    let narrow = r"(?i:MT|CR|PR|ER|TA|ID|TD|LCR|SGD)\s?(?P<year>(?:19|20)\d\d/\d)|IT (?:No\.? )?(?P<it>\d{3})|(?i:rr?)\.?\s(?P<rule>\d+\.\d)";
-    let pattern = format!(r"(?:(?i:{words}){gap}|{rulings}\s?)(?P<number>\d)|{narrow}");
-    Regex::new(&pattern).unwrap()
-});
-static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^\d[0-9A-Za-z¹]*(?:[-.‐‑/][0-9A-Za-z¹]+)*(?P<parts>(?:\([0-9A-Za-z]{1,6}\))*)")
-        .unwrap()
-});
-/// A joiner and the start of a number, after any bracketed parts joined to the last one, a
-/// title and notes in brackets.
-static JOINED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(?:(?:,|;| and| to|–|-) ?\([0-9A-Za-z]{1,6}\))*(?: (?:of )?(?:the )?(?:ITAA|TAA) \d{4})?(?: [(\[][^()\[\]\n]*[)\]]){0,2}(?:\s*(?:,|;|&|\+)\s*(?:(?:and/or|and|or|&)\s+)?|\s+(?:and/or|and|or|to)\s+|\s*[–—]\s*)\d")
-        .unwrap()
-});
-
-/// Each number in `draft` that the broad pattern finds, with every number joined to it.
-fn candidates(draft: &str) -> Vec<&str> {
-    let mut found = Vec::new();
-    for candidate in CANDIDATE.captures_iter(draft) {
-        let start = candidate.get(0).unwrap().start();
-        let mut before = draft[..start].chars().rev();
-        let last = before.next();
-        let after_letter = before.next().is_some_and(char::is_alphanumeric);
-        let in_word = last.is_some_and(char::is_alphanumeric)
-            || (matches!(last, Some('\'' | '’')) && after_letter)
-            || draft[..start].ends_with("U.")
-            || draft[..start].ends_with("P.");
-        if in_word || candidate[0].matches('\n').count() > 1 {
-            continue;
-        }
-        let number = ["number", "year", "it", "rule"].iter();
-        let number = number.flat_map(|name| candidate.name(name)).next();
-        let mut at = number.unwrap().start();
-        loop {
-            let number = NUMBER.captures(&draft[at..]).unwrap();
-            let parts = number.name("parts").unwrap();
-            found.push(&draft[at..at + parts.start()]);
-            at += parts.end();
-            match JOINED.find(&draft[at..]) {
-                Some(joined) if joined.as_str().matches('\n').count() < 2 => at += joined.end() - 1,
-                _ => break,
-            }
-        }
+    assert!(count("A negative or a contrast before the Act", 4) >= 10);
+    // The 2 closed lists of BUILD.md, and drafts 1 step outside each.
+    assert!(count("Shapes that are skipped", 0) >= 20);
+    for section in [
+        "Near misses of a skipped shape",
+        "Near misses of a judged shape",
+    ] {
+        assert!(count(section, 4) >= 20);
+        let mut rows = rows.iter().filter(|r| r.section == section);
+        assert!(
+            rows.all(|r| r.listed.contains("unread") && !r.listed.contains("skipped")),
+            "{section}"
+        );
     }
-    found
-}
-
-/// Whether `text` holds `number` whole. A provision word may touch it, as in `s8-1`.
-fn holds(text: &str, number: &str) -> bool {
-    let link = |c: char| matches!(c, '-' | '/');
-    text.match_indices(number).any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        let after = &text[at + number.len()..];
-        let more = after.trim_start_matches(link);
-        !before.is_some_and(|c| c.is_numeric() || link(c))
-            && !more.starts_with(char::is_alphanumeric)
-    })
-}
-
-/// The candidates of `draft` that no entry accounts for: a citation by its key, by its
-/// range, a bracketed part or the name of its title, and unread or skipped text by what it
-/// quotes.
-fn unaccounted<'d>(draft: &'d str, entries: &[Value]) -> Vec<&'d str> {
-    let accounts = |entry: &Value, number: &str| {
-        let quoted = holds(field(entry, "citation"), number);
-        let part = field(entry, "citation").contains(&format!("({number})"));
-        let year = holds(field(entry, "cited_act"), number);
-        match field(entry, "outcome") {
-            "unread" | "skipped" | "multi_section" => quoted,
-            _ => field(entry, "key") == number || part || year,
-        }
-    };
-    let mut numbers = candidates(draft);
-    numbers.retain(|number| !entries.iter().any(|entry| accounts(entry, number)));
-    numbers
+    let mut judged = rows
+        .iter()
+        .filter(|r| r.section == "Shapes that are judged");
+    assert!(judged.clone().count() >= 20);
+    assert!(judged.all(|r| r.code < 2 && !r.listed.contains("unread")));
 }
 
 #[test]
-fn nothing_in_the_table_that_looks_like_a_citation_is_left_out() {
+fn every_number_of_a_citing_sentence_in_the_table_is_in_one_entry() {
     let index = Index::new();
-    let (mut found, mut lost) = (0, Vec::new());
+    let (mut found, mut wrong) = (0, Vec::new());
     for row in table() {
         let entries = index.entries(&row.draft).1;
-        let numbers = unaccounted(&row.draft, &entries);
+        let numbers = miscounted(&row.draft, &entries);
         if !numbers.is_empty() {
-            lost.push(format!("{:?} loses {numbers:?}", row.draft));
+            wrong.push(format!("{:?} miscounts {numbers:?}", row.draft));
         }
-        found += candidates(&row.draft).len();
+        found += entries.iter().flat_map(accounted).count();
     }
-    assert!(lost.is_empty(), "{}", lost.join("\n"));
-    assert!(found > 300, "{found}");
-    // The check itself fails when the report lacks one.
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(found > 1_500, "{found}");
+    // The check itself fails when the report lacks an entry or has 1 twice.
     let draft = "ITAA 1997 ss 8-1; 999-99 and reg 5";
-    assert_eq!(candidates(draft), ["8-1", "999-99", "5"]);
     let mut entries = index.entries(draft).1;
+    assert_eq!(miscounted(draft, &entries), [""; 0]);
+    entries.push(entries[0].clone());
+    assert_eq!(miscounted(draft, &entries), ["8"]);
     entries.remove(1);
-    assert_eq!(unaccounted(draft, &entries), ["999-99"]);
+    entries.pop();
+    assert_eq!(miscounted(draft, &entries), ["999"]);
 }
 
 /// The parts of the generated drafts.
@@ -217,7 +149,7 @@ const WORDS: [&str; 16] = [
     "s '",
 ];
 const NUMBERS: [&str; 4] = ["901", "902-9(1)", "903.4", "904GZZZZH"];
-const JOINERS: [&str; 15] = [
+const JOINERS: [&str; 23] = [
     "",
     ", 95",
     "; 95-1",
@@ -233,6 +165,14 @@ const JOINERS: [&str; 15] = [
     " of the ITAA 1936, 95 and 95A",
     " of the ITAA 1936 (Cth); 95",
     ", 2019-20 and 95",
+    " and possibly 95",
+    " up to and including 95",
+    " -- 95",
+    " … and 95",
+    "/95",
+    ",\n- 95\n- 95A",
+    " of the same Act, 95",
+    " of the ITAA 1936 as amended, 95 and 8-1 of the ITAA 1997, 95A",
 ];
 const ENDS: [&str; 6] = [
     " applies.",
@@ -244,9 +184,9 @@ const ENDS: [&str; 6] = [
 ];
 
 #[test]
-fn nothing_in_generated_drafts_that_looks_like_a_citation_is_left_out() {
+fn every_number_of_a_citing_sentence_in_generated_drafts_is_in_one_entry() {
     let index = Index::new();
-    let (mut drafts, mut lost) = (0, Vec::new());
+    let (mut drafts, mut wrong) = (0, Vec::new());
     for (i, lead) in LEADS.iter().enumerate() {
         for (j, word) in WORDS.iter().enumerate() {
             for (k, number) in NUMBERS.iter().enumerate() {
@@ -256,9 +196,9 @@ fn nothing_in_generated_drafts_that_looks_like_a_citation_is_left_out() {
                     for (_, end) in ends.filter(|(m, _)| (i + j + k + l + m) % 4 == 0) {
                         let draft = format!("{lead}{word}{number}{joiner}{end}");
                         let entries = index.entries(&draft).1;
-                        let numbers = unaccounted(&draft, &entries);
+                        let numbers = miscounted(&draft, &entries);
                         if !numbers.is_empty() {
-                            lost.push(format!("{draft:?} loses {numbers:?}"));
+                            wrong.push(format!("{draft:?} miscounts {numbers:?}"));
                         }
                         drafts += 1;
                     }
@@ -267,8 +207,8 @@ fn nothing_in_generated_drafts_that_looks_like_a_citation_is_left_out() {
         }
     }
     assert!(drafts >= 5_000, "{drafts}");
-    lost.truncate(40);
-    assert!(lost.is_empty(), "{}", lost.join("\n"));
+    wrong.truncate(40);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]
@@ -349,17 +289,13 @@ fn a_title_given_stands_in_only_for_a_citation_that_names_no_source() {
             0,
             "assumed 8-1 ITAA97; assumed 8-5 ITAA97",
         ),
-        ("See s 8-1 of the former Act.", 1, "ambiguous 8-1"),
+        ("See s 8-1 of the former Act.", 4, "unread s 8-1"),
         (
             "Unless taxed under the ITAA 1936, s 8 applies.",
-            1,
-            "ambiguous 8",
-        ),
-        (
-            "Under s. 109ZZZ ITAA36 it is taxed.",
             4,
-            "unread s. 109ZZZ ITAA36",
+            "unread s 8",
         ),
+        ("Under s. 109ZZZ ITAA36 it is taxed.", 4, "unread s. 109ZZZ"),
         ("See para 5 above.", 4, "unread para 5"),
         (
             "As paragraph 5(a) above says, it is due.",
@@ -367,7 +303,7 @@ fn a_title_given_stands_in_only_for_a_citation_that_names_no_source() {
             "unread paragraph 5(a)",
         ),
         (
-            "Under s 8 of the lease it is due.",
+            "It is due under s 8 of the lease.",
             3,
             "skipped s 8 of the lease",
         ),
@@ -408,12 +344,17 @@ fn a_report_quotes_the_draft_as_it_is_written() {
     // The text looked back over can start inside a character.
     let accented = format!("{} and ITAA 1997 s 8-1.", "é".repeat(200));
     assert_eq!(index.check(&accented, &[]).0, 0);
+    // So can the end of the text looked ahead over.
+    for lead in ["", "a "] {
+        let accented = format!("{lead}ITAA 1997 s 8-1 {}", "é".repeat(300));
+        assert_eq!(index.check(&accented, &[]).0, 0);
+    }
     // A lead longer than the scanner looks back over does not start the draft.
     let long = format!(
         "{}. Taxed under the ITAA 1936, s 8 applies.",
         "word ".repeat(300)
     );
-    assert_eq!(index.check(&long, &[]).0, 1);
+    assert_eq!(index.check(&long, &[]).0, 0);
 }
 
 #[test]
@@ -425,15 +366,15 @@ fn a_long_draft_is_read_in_time_that_grows_with_its_length() {
     let shared = format!("{}s 8-1 of the ITAA 1997", "s 8-1 and ".repeat(50));
     let noted = format!("ITAA 1997 ss {}8-5.", "8-1 (see s 8), ".repeat(500));
     for (draft, count, code) in [
-        ("s 8 and ".repeat(10_000), 10_000, 1),
-        ("s 8 é and ".repeat(10_000), 10_000, 1),
-        ("section 8 and ".repeat(5_000), 5_000, 1),
+        ("s 8 and ".repeat(10_000), 10_000, 4),
+        ("s 8 é and ".repeat(10_000), 10_000, 4),
+        ("section 8 and ".repeat(5_000), 5_000, 4),
         ("TR 2022/1, ".repeat(5_000), 5_000, 4),
-        ("subsection (1) of ".repeat(5_000), 1, 4),
+        ("subsection (1) of ".repeat(5_000), 1_250, 4),
         (digits, 1, 1),
         (list, 1_000, 1),
-        (shared, 51, 1),
-        (noted, 1_001, 1),
+        (shared, 51, 4),
+        (noted, 1_001, 4),
     ] {
         let start = Instant::now();
         let (got, entries) = index.entries(&draft);
