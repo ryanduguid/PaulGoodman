@@ -708,14 +708,13 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   for byte what an earlier build wrote and `refs --json` has no `cited_by_rulings`
   field. So the schema version stays the same: a reader finds the ruling tables in the
   index or does without them.
-- `cite-check` reads a UTF-8 draft 1 sentence at a time and gives 4 guarantees about every
-  sentence that cites anything:
+- `cite-check` judges the citations it recognises, in the forms listed here, and says how
+  many it read. It can miss others, so a person still reads the draft. It reads a UTF-8
+  draft 1 sentence at a time, and:
 
-  1. Nothing is silent. Every number in the sentence is in 1 entry: a citation with an
-     outcome, `unread` or `skipped`.
-  2. `skipped` is a closed list of shapes that are not citations, set out below.
-  3. A section is judged only in a closed list of shapes, set out below.
-  4. Doubt is `unread`. If a negative, a contrast or a second Act leaves it open whose
+  1. `skipped` is a closed list of shapes that are not citations, set out below.
+  2. A section is judged only in a closed list of shapes, set out below.
+  3. Doubt is `unread`. If a negative, a contrast or a second Act leaves it open whose
      section it is, the section is not judged.
 
   `unread` means 'check this by hand'. It does not say that the draft is wrong.
@@ -755,7 +754,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   | Money, after `$`, `€` or `£` | `$5,000`, `€5`, `$5,000-$10,000`, `$5-10` |
   | A percentage | `30%`, `2.5 per cent` |
   | A date | `30 June 2026`, `1 July`, `June 30, 2026`, `30/6/2026`, `30/6/26`, `30.6.2026`, `2026-06-30`, and after a word such as `on` or `from`, `1 to 5 March` |
-  | An income year, or a year | `2024-25`, `2024/25`, `2025 income year`, the year in `the 1936 Act`, and a lone year after `in`, `since`, `from`, `until`, `till`, `before`, `after`, `between`, `during`, `for`, `up to`, `year`, `ended`, `ending`, `calendar`, `early`, `mid` or `late` |
+  | An income year, or a year | `2024-25`, `2024/25`, `2025 income year`, the years in `the 1936 and 1997 Acts`, and a lone year after `in`, `since`, `from`, `until`, `till`, `before`, `after`, `between`, `during`, `for`, `up to`, `year`, `ended`, `ending`, `calendar`, `early`, `mid` or `late` |
   | A clock time | `9:30 am`, `14:05`, `9 pm` |
   | A list item's own number | `1.`, `2)` or `1.2` at the start of a line |
   | A number alone in square brackets | `[45]`, `[2010]` |
@@ -800,6 +799,10 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   - the Act comes first with a comma after it, and other words stand before it, as in
     `Subject to the ITAA 1936, s 8-1 allows it` or `It is taxed under the ITAA 1936, s 97`.
     Leave out the comma, or write `s 97 of the ITAA 1936`;
+  - the Act comes after a comma and does not end its clause, unless the section starts the
+    clause or follows only `see`, as in `Despite s 8-1, ITAA 1936 applies to old losses`;
+  - a year that may name another Act is joined to the Act or its section, as in
+    `s 8-1 of the ITAA 1936 or 1997`;
   - the Act comes first and `of`, another document or `ff` follows the section;
   - the next Act that the sentence names has no section of its own and no semicolon stands
     before it, as in `s 5 of the ITAA 1936 or the ITAA 1997`. The words between are not read,
@@ -808,9 +811,10 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
     evenly between 2 sections; or
   - the Act's name goes on, as in `s 8-1 of the ITAA 1997 Amendment Act 2025`.
 
-  It reports every citation with its line, one outcome and the rows it reached. `--json`
+  It reports each citation it reads with its line, one outcome and the rows it reached. `--json`
   prints one object per citation, unread number and skipped number, all with the same
-  fields: `outcome` says which it is, and `reason` says why an item was not checked. A
+  fields: `outcome` says which it is, and `reason` says why an item was not checked. The
+  count of citations read then goes to stderr. A
   citation has the title's compilation, its `sections.jsonl` digest and the digest of
   `sources.json`, which pin the result to this build, and `retrieved`, the day the build
   obtained the title's EPUB. `superseded` and the

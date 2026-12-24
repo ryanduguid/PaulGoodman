@@ -99,7 +99,7 @@ pub(super) fn after_month() -> String {
 }
 
 /// Years, and days of 1 month, that the word before them shows are dates, as in `for 2024 and
-/// 2025`, `the 1936 Act` and `on 5 and 6 July`.
+/// 2025`, `the 1936 and 1997 Acts` and `on 5 and 6 July`.
 pub(super) fn years() -> String {
     let year = format!(r"{YEAR}(?![-‐‑–/.]\d)");
     let join = r"(?:\s*[,–-]\s*|\s*,?\s+(?:and|or|to)\s+)";

@@ -157,20 +157,13 @@ fn joiner(link: &str) -> Option<pyre::Caps<'_>> {
     whole(static_re!(patterns::JOINER, 0), link)
 }
 
-/// `text` with `_` for each digit of an Act's own name, as those are no numbers of its. A
-/// year that opens a bracket in a name that is not known, or that starts the name, as in
-/// `the 1936 Act`, stays a number.
+/// `text` with `_` for each digit of an Act's own name, as those are no numbers of its.
 fn masked(text: &str, acts: &[Act]) -> String {
     let mut masked = text.as_bytes().to_vec();
     for act in acts {
-        let mut stays = !act.known;
-        for byte in &mut masked[act.start..act.end] {
-            if !byte.is_ascii_digit() {
-                stays = *byte == b'(' && !act.known;
-            } else if !stays {
-                *byte = b'_';
-            }
-        }
+        let name = masked[act.start..act.end].iter_mut();
+        name.filter(|byte| byte.is_ascii_digit())
+            .for_each(|byte| *byte = b'_');
     }
     String::from_utf8(masked).expect("only digits changed")
 }

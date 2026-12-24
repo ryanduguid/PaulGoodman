@@ -24,7 +24,10 @@ fn fadden(cwd: &Path, args: &[&str]) -> (i32, String) {
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout).replace("\r\n", "\n");
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.is_empty() || out.status.code() != Some(0), "{err}");
+    // `cite-check --json` puts its count on stderr, as stdout holds only the entries.
+    let count = err.lines().count() == 1 && err.contains(" citations: ");
+    let clean = err.is_empty() || (count && args.contains(&"cite-check"));
+    assert!(clean || out.status.code() != Some(0), "{err}");
     (out.status.code().unwrap(), text)
 }
 

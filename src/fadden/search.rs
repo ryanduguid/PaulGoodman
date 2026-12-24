@@ -2883,8 +2883,17 @@ are fairly quoted, authorised text or the law at any date. Distinct means no oth
     };
 }
 
+/// What `cite-check` promises, in its help and after every report.
+macro_rules! cite_check_scope {
+    () => {
+        "cite-check judges the citations it recognises, in the forms BUILD.md lists, and can \
+miss others, so a person still reads the draft."
+    };
+}
+
 const CITE_CHECK_NOTICE: &str = concat!(
-    "A resolved citation names its Act and a provision this build holds. An \
+    cite_check_scope!(),
+    " A resolved citation names its Act and a provision this build holds. An \
 assumed citation names no Act in its sentence, so it shows only that --title holds the \
 provision, not that the author meant that title. Neither shows \
 that the provision says what the draft claims or applied at any date. A quotation is read \
@@ -3560,7 +3569,7 @@ fn query_arguments(parser: Parser) -> Parser {
 /// Apart from `parser`, whose usage line is frozen by the Python parity fixtures.
 fn cite_check_parser() -> Parser {
     Parser::new("python -m fadden search cite-check")
-        .description("Report how each citation in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached. Exits 0 when every read citation and quotation is clean, 1 on any unresolved citation, bad quotation, date refusal or input error, 2 on usage error, 3 when no citation is read and nothing is unread, and 4 when anything is unread, which means it needs checking by hand (precedence: 1, 4, 3, 0). A number that is not a citation, such as a date or an amount, is listed as skipped and does not change the exit code.")
+        .description(concat!("Report how each citation read in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached. ", cite_check_scope!(), " Exits 0 when every read citation and quotation is clean, 1 on any unresolved citation, bad quotation, date refusal or input error, 2 on usage error, 3 when no citation is read and nothing is unread, and 4 when anything is unread, which means it needs checking by hand (precedence: 1, 4, 3, 0). A number that is not a citation, such as a date or an amount, is listed as skipped and does not change the exit code."))
         .arg(Action::positional("index"))
         .arg(Action::positional("draft"))
         .arg(Action::option("--title").help("register id to check a citation naming no Act against; it is reported as assumed, never resolved"))
@@ -3748,6 +3757,24 @@ fn print_citation(item: &Json, run: &mut Run) {
     }
 }
 
+/// How many entries of a report have each outcome, apart from the skipped ones.
+fn citation_totals(report: &[Json]) -> String {
+    let outcomes: Vec<String> = report.iter().map(outcome_of).collect();
+    let count = |name: &str| outcomes.iter().filter(|outcome| *outcome == name).count();
+    let counted: Vec<String> = OUTCOMES
+        .iter()
+        .map(|name| (count(name), name))
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, name)| format!("{count} {name}"))
+        .collect();
+    let summary = if counted.is_empty() {
+        "no citations read".to_string()
+    } else {
+        counted.join(", ")
+    };
+    format!("{} citations: {summary}.", report.len() - count(SKIPPED))
+}
+
 fn print_citations(report: &[Json], connection: &Connection, run: &mut Run) -> Result<(), Exc> {
     let (skipped, read): (Vec<&Json>, Vec<&Json>) =
         report.iter().partition(|item| outcome_of(item) == SKIPPED);
@@ -3756,23 +3783,7 @@ fn print_citations(report: &[Json], connection: &Connection, run: &mut Run) -> R
     }
     print_skipped(&skipped, run);
     print_quotation_totals(report, run);
-    let counted: Vec<String> = OUTCOMES
-        .iter()
-        .map(|name| {
-            let count = read.iter().filter(|i| outcome_of(i) == *name).count();
-            format!("{count} {name}")
-        })
-        .filter(|part| !part.starts_with("0 "))
-        .collect();
-    let summary = if read.is_empty() {
-        "no citations read".to_string()
-    } else {
-        counted.join(", ")
-    };
-    run.print(&format!(
-        "{} citations: {summary}. {CITE_CHECK_NOTICE}",
-        read.len()
-    ));
+    run.print(&format!("{} {CITE_CHECK_NOTICE}", citation_totals(report)));
     if report.iter().any(|item| item.get("as_at").is_some()) {
         run.print(as_at::CAPTURED_MEANS);
     }
@@ -3796,6 +3807,9 @@ fn execute_cite_check(args: &crate::argparse::Namespace, run: &mut Run) -> Resul
         for item in &report {
             run.print_points(&dumps_line(item, false))?;
         }
+        // Stdout holds only the entries.
+        let totals = citation_totals(&report);
+        run.eprint(&format!("{totals} {}", cite_check_scope!()));
     } else {
         print_citations(&report, &connection, run)?;
     }

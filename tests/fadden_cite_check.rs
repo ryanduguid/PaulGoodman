@@ -1,19 +1,21 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! `search cite-check`: the verdict on each draft of a table, and that every number of a
-//! sentence that cites anything is in 1 entry of the report. Every draft is fabricated.
+//! `search cite-check`: the verdict on each draft of a table, and what holds for any draft.
+//! Every draft is fabricated.
 #[path = "support/cite_index.rs"]
 mod cite_index;
-#[path = "support/cite_numbers.rs"]
-mod cite_numbers;
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
 use cite_index::{Index, TITLES};
-use cite_numbers::{accounted, field, miscounted};
 use serde_json::Value;
+
+fn field<'a>(entry: &'a Value, name: &str) -> &'a str {
+    entry[name].as_str().unwrap_or_default()
+}
 
 /// A section of the table, an exit code, what the report lists and the draft.
 struct Row {
@@ -96,34 +98,8 @@ fn every_draft_of_the_table_gets_its_verdicts() {
     assert!(judged.all(|r| r.code < 2 && !r.listed.contains("unread")));
 }
 
-#[test]
-fn every_number_of_a_citing_sentence_in_the_table_is_in_one_entry() {
-    let index = Index::new();
-    let (mut found, mut wrong) = (0, Vec::new());
-    for row in table() {
-        let entries = index.entries(&row.draft).1;
-        let numbers = miscounted(&row.draft, &entries);
-        if !numbers.is_empty() {
-            wrong.push(format!("{:?} miscounts {numbers:?}", row.draft));
-        }
-        found += entries.iter().flat_map(accounted).count();
-    }
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert!(found > 1_500, "{found}");
-    // The check itself fails when the report lacks an entry or has 1 twice.
-    let draft = "ITAA 1997 ss 8-1; 999-99 and reg 5";
-    let mut entries = index.entries(draft).1;
-    assert_eq!(miscounted(draft, &entries), [""; 0]);
-    entries.push(entries[0].clone());
-    assert_eq!(miscounted(draft, &entries), ["8"]);
-    entries.remove(1);
-    entries.pop();
-    assert_eq!(miscounted(draft, &entries), ["999"]);
-}
-
-/// The parts of the generated drafts.
-const LEADS: [&str; 8] = [
-    "",
+/// Parts of the generated drafts: citations, what may stand between them and odd text.
+const PARTS: [&str; 83] = [
     "See ",
     "ITAA 1997 ",
     "Under the ITAA 1936, ",
@@ -131,8 +107,6 @@ const LEADS: [&str; 8] = [
     "At step 2 ",
     "Since 2025 Regulation of losses (50) and Trusts Act 2099, ",
     "As S. 2020 Regs ",
-];
-const WORDS: [&str; 16] = [
     "s ",
     "ss ",
     "S",
@@ -149,10 +123,11 @@ const WORDS: [&str; 16] = [
     "subsection (",
     "TR ",
     "s '",
-];
-const NUMBERS: [&str; 5] = ["901", "902-9(1)", "903.4.12", "904GZZZZH", "1983"];
-const JOINERS: [&str; 29] = [
-    "",
+    "901",
+    "902-9(1)",
+    "903.4.12",
+    "904GZZZZH",
+    "1983",
     ", 95",
     "; 95-1",
     " and 95",
@@ -181,8 +156,6 @@ const JOINERS: [&str; 29] = [
     " (ITAA 1936 s 95(1)) or the 1936 Act, 95",
     " of the same Act, 95",
     " of the ITAA 1936 as amended, 95 and 8-1 of the ITAA 1997, 95A",
-];
-const ENDS: [&str; 8] = [
     " applies.",
     " of the former Act.",
     " of the ITAA 1997 contracts are taxed.",
@@ -191,34 +164,72 @@ const ENDS: [&str; 8] = [
     " May 2026.",
     " of Corporations Regulations 2001.",
     " of Sample Trusts (1997 Act) Act 2099.",
+    "Schedule 1 to the Taxation Administration Act",
+    " and the Corporations Act, Schedule 2",
+    " or 1997",
+    "/1997",
+    "\n\n1. ",
+    "\n2) ",
+    "the 1936 Act",
+    "é",
+    "\u{a0}",
+    "\u{200b}",
+    "٣",
+    "₂",
+    "𝟗",
+    "😀",
+    "\r\n",
+    "_",
+    "**",
+    "“s 8-1”",
+    "|",
+];
+/// The closed list in BUILD.md, as a report words it.
+const SKIPS: [&str; 7] = [
+    "a date",
+    "numbers an item of the draft's own list",
+    "an amount of money",
+    "a percentage",
+    "a time",
+    "a pinpoint or the year of a case",
+    "of a document that is not legislation",
 ];
 
+/// What is wrong with the report on `draft`, if anything.
+fn broken_promise(index: &Index, draft: &str) -> Option<String> {
+    let report = catch_unwind(AssertUnwindSafe(|| index.entries(draft)));
+    let Ok((_, entries)) = report else {
+        return Some(format!("{draft:?} panics"));
+    };
+    let kept = |entry: &Value| match field(entry, "outcome") {
+        "unread" => true,
+        "skipped" => SKIPS.contains(&field(entry, "reason")),
+        _ => !field(entry, "cited_act").is_empty(),
+    };
+    let wrong = entries.iter().find(|entry| !kept(entry))?;
+    Some(format!("{draft:?} has {wrong}"))
+}
+
 #[test]
-fn every_number_of_a_citing_sentence_in_generated_drafts_is_in_one_entry() {
+fn a_generated_draft_never_panics_or_breaks_a_closed_list() {
     let index = Index::new();
-    let (mut drafts, mut wrong) = (0, Vec::new());
-    for (i, lead) in LEADS.iter().enumerate() {
-        for (j, word) in WORDS.iter().enumerate() {
-            for (k, number) in NUMBERS.iter().enumerate() {
-                for (l, joiner) in JOINERS.iter().enumerate() {
-                    // Every pair of parts, with every eighth combination of the endings.
-                    let ends = ENDS.iter().enumerate();
-                    for (_, end) in ends.filter(|(m, _)| (i + j + k + l + m) % 8 == 0) {
-                        let draft = format!("{lead}{word}{number}{joiner}{end}");
-                        let entries = index.entries(&draft).1;
-                        let numbers = miscounted(&draft, &entries);
-                        if !numbers.is_empty() {
-                            wrong.push(format!("{draft:?} miscounts {numbers:?}"));
-                        }
-                        drafts += 1;
-                    }
-                }
-            }
-        }
-    }
-    assert!(drafts >= 5_000, "{drafts}");
-    wrong.truncate(40);
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // A fixed linear congruential sequence, so that a failure repeats.
+    let mut seed = 1_u64;
+    let mut next = |below: usize| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        usize::try_from(seed >> 33).unwrap() % below
+    };
+    let drafts = (0..5_000).map(|_| {
+        let parts = (0..=next(8)).map(|_| PARTS[next(PARTS.len())]);
+        parts.collect::<String>()
+    });
+    let drafts: Vec<String> = drafts.collect();
+    let broken: Vec<String> = drafts
+        .iter()
+        .filter_map(|draft| broken_promise(&index, draft))
+        .take(20)
+        .collect();
+    assert!(broken.is_empty(), "{}", broken.join("\n"));
 }
 
 #[test]
@@ -285,6 +296,19 @@ fn a_failure_outranks_unread_text_and_unread_text_a_clean_report() {
     let help = String::from_utf8(run(&["--help"]).stdout).unwrap();
     let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(help.contains("is listed as skipped and does not change the exit code"));
+    // The help, the text report and `--json`, on stderr, make the same promise.
+    let promise = "cite-check judges the citations it recognises, in the forms BUILD.md lists, \
+        and can miss others, so a person still reads the draft.";
+    assert!(help.contains(promise));
+    let draft = "See s 8-1 of the ITAA 1997. TR 9999/1 agrees. See clause 5 of the lease.";
+    let (_, out) = index.check(draft, &[]);
+    let totals = format!("2 citations: 1 resolved, 1 unread. {promise}");
+    assert!(out.contains(&totals), "{out}");
+    let paths = ["index.sqlite", "draft.md"].map(|name| index.path(name));
+    let [built, draft] = paths.each_ref().map(|path| path.to_str().unwrap());
+    let json = run(&[built, draft, "--json"]);
+    assert_eq!(String::from_utf8(json.stderr).unwrap().trim_end(), totals);
+    assert_eq!(String::from_utf8(json.stdout).unwrap().lines().count(), 3);
 }
 
 #[test]

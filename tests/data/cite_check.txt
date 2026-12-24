@@ -201,7 +201,7 @@
 1 | ambiguous 8 | The ITAA 1997 s 8 _ITAA 1936_ applies.
 4 | unread s 8 | Unlike the ITAA 1997, s 8 of the SISA applies.
 4 | unread section 8 | Unlike the ITAA 1997, section 8 of the SISA applies.
-4 | unread s 8; skipped 1936 | Unlike the ITAA 1997, s 8 of the 1936 Act applies.
+4 | unread s 8 | Unlike the ITAA 1997, s 8 of the 1936 Act applies.
 4 | unread s 8 | Unlike the ITAA 1997, s 8 of that Act applies.
 4 | unread s 8 | Under the ITAA 1997, s 8 of that Act applies.
 1 | ambiguous 8 | Under the ITAA 1997, s 8, Corporations Act 2001 applies.
@@ -251,7 +251,7 @@
 4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the same.
 4 | resolved 8-1 ITAA97; unread reg 999.13 | Section 8-1 of the ITAA 1997 applies. See reg 999.13 of the former SIS Regulations 1994.
 4 | resolved 8-1 ITAA97; unread s 8-5; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 8-5 and s 999-99 of the current Act.
-4 | resolved 8-1 ITAA97; unread s 999-99; skipped 1997 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the 1997 Act.
+4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the 1997 Act.
 4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the Act.
 4 | resolved 8-1 ITAA97; unread s 999-99; unread 1997 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the income tax assessment act 1997.
 4 | resolved 8-1 ITAA97; unread s 999-99 | Section 8-1 of the ITAA 1997 applies. See s 999-99 of the goods and services tax legislation.
@@ -648,7 +648,7 @@
 4 | unread Compliance Guideline 2022/2 | The Tax Office’s Practical Compliance Guideline 2022/2 applies.
 4 | unread TR 2022/1; skipped 10/05/2022 | TR 2022/1, 10/05/2022
 3 |  | See rules 5 and 6 of the club.
-4 | unread 1997; unread r 999 | See Income Tax Assessment (1997 Act) Regulation 2021 r 999.
+4 | unread r 999 | See Income Tax Assessment (1997 Act) Regulation 2021 r 999.
 4 | unread r 999 | See _SIS Regulations 1994_ (Cth), r 999.
 4 | unread r 5 | In r 5, Smith said the Regulations were void.
 0 | skipped 1.; resolved 8-1 ITAA97; skipped 2.; resolved 97 ITAA36 | 1. s 8-1 of the ITAA 1997;\n2. s 97 of the ITAA 1936.
@@ -660,7 +660,7 @@
 4 | resolved 97 ITAA36; unread 5 | Under ITAA 1936 s 97 and 5\nclients
 4 | resolved 97 ITAA36; unread 98; unread 999 | s 97 ITAA 1936 and 98 and 999
 4 | unread s 97; unread 98; unread 999 | See s 97 of that Act, 98 and 999.
-4 | unread s 97; skipped 1936; unread 98 | See s 97 of the 1936 Act; 98.
+4 | unread s 97; unread 98 | See s 97 of the 1936 Act; 98.
 4 | skipped clause 5 of the lease; unread 6; unread 7 | See clause 5 of the lease, 6 and 7.
 1 | unread Div 40; not_held 999 ITAA97 | See Div 40 (Capital allowances) and Div 999 of the ITAA 1997.
 1 | multi_section 8-1 ITAA97 | See ss 8-1 (General deductions) to 8-5 (Other) of the ITAA 1997.
@@ -1104,15 +1104,15 @@
 4 | unread 50; resolved 97 ITAA36 | Losses (50) and Superannuation Act 2099, with s 97 of the ITAA 1936.
 4 | unread sections 810; unread S46; unread Regulations 2001 | See sections 810-S46 of Corporations Regulations 2001.
 0 | resolved 97 ITAA36 | See S97 ITAA 1936.
-4 | unread Section (2001) | Section (2001) of Superannuation Act 2099 applies.
-4 | unread 1997; resolved 97 ITAA36 | The Income Tax Assessment (1997 Act) Regulation 2021 and s 97 of the ITAA 1936 apply.
+3 |  | Section (2001) of Superannuation Act 2099 applies.
+0 | resolved 97 ITAA36 | The Income Tax Assessment (1997 Act) Regulation 2021 and s 97 of the ITAA 1936 apply.
 4 | unread s 1997; unread Regs 5; unread 6 | See s 1997\nRegs 5 and 6 apply.
 4 | unread S. 2020; unread Regs 1214 | As S. 2020 Regs 1214 say, it is.
 0 | skipped 2025; resolved 97 ITAA36 | Since 2025 Regulation of trusts under s 97 of the ITAA 1936 is strict.
 0 | skipped 2025; resolved 97 ITAA36 | Fees in 2025 Rules and s 97 of the ITAA 1936.
 4 | unread Regulations 1997; resolved 97 ITAA36 | Under the Regulations 1997 and s 97 of the ITAA 1936 it is taxed.
 4 | unread 284-75; resolved 97 ITAA36 | See TAA 284-75 and s 97 of the ITAA 1936.
-0 | resolved 97 ITAA36; skipped 1936 | Section 97 of the ITAA 1936 (the 1936 Act) applies.
+0 | resolved 97 ITAA36 | Section 97 of the ITAA 1936 (the 1936 Act) applies.
 1 | multi_section 97 ITAA36; unread 98 | ss 97 (but not 98) to 99 of the ITAA 1936 apply.
 1 | multi_section 97 ITAA36; unread 50 | ss 97 (about 50 trusts) to 99 of the ITAA 1936 apply.
 1 | resolved 97 ITAA36; not_held 99 ITAA36; unread 50 | ss 97 (about 50 trusts) and 99 of the ITAA 1936 apply.
@@ -1183,14 +1183,14 @@
 4 | resolved 97 ITAA36; unread 2000 | s 97 of the ITAA 1936 taxes the 2000 clients.
 4 | resolved 97 ITAA36; unread 2000 | s 97 of the ITAA 1936 was read by 2000 clients.
 ## An Act named by its initials or its year
-4 | unread Section 8-1; skipped 1997 | Section 8-1 of the ITAA 1936 or the 1997 Act allows it.
+4 | unread Section 8-1 | Section 8-1 of the ITAA 1936 or the 1997 Act allows it.
 4 | unread Section 8-1 | Section 8-1 of the ITAA 1936 or ITAA97 allows it.
-4 | unread s 8-1; skipped 1997 | ITAA 1936 s 8-1 or the 1997 Act allows it.
+4 | unread s 8-1 | ITAA 1936 s 8-1 or the 1997 Act allows it.
 0 | resolved 97 ITAA36 | See s 97 of the ITAA 1936 (ITAA36).
-4 | unread s 97; skipped 1936 | ITAA 1936 s 97 (the 1936 Act) applies.
-0 | resolved 97 ITAA36; skipped 1936 | ITAA 1936 s 97 in what follows is of the 1936 Act.
-4 | skipped 1936; skipped 1997; unread s 97 | The 1936 Act or the 1997 Act s 97 applies.
-4 | unread s 5; skipped 1999 | See s 5 of the Corporations Act 2001 or the 1999 Act.
+4 | unread s 97 | ITAA 1936 s 97 (the 1936 Act) applies.
+0 | resolved 97 ITAA36 | ITAA 1936 s 97 in what follows is of the 1936 Act.
+4 | unread s 97 | The 1936 Act or the 1997 Act s 97 applies.
+4 | unread s 5 | See s 5 of the Corporations Act 2001 or the 1999 Act.
 4 | unread s 97 | See s 97 of the ITAA 1936 or the Imaginary Levy Act.
 4 | unread rr 5/6/17; unread 5/6/18 | See rr 5/6/17 and 5/6/18.
 0 | resolved 97 ITAA36; skipped 2024; skipped 2025 | Section 97 of the ITAA 1936 applied for the 2024 and 2025 income years.
@@ -1225,3 +1225,5 @@
 4 | unread rr5; unread 6; resolved 97 ITAA36 | The trust must comply with rr5 and 6 of the Tax Rules under s 97 of the ITAA 1936.
 0 | resolved 97 ITAA36 | The file r2d2 is kept under s 97 of the ITAA 1936.
 0 | resolved 97 ITAA36 | Form R5 is lodged under s 97 of the ITAA 1936.
+## The years of 2 Acts
+4 | unread s 97; skipped 1936; skipped 1997 | See s 97 of the 1936 and 1997 Acts.
