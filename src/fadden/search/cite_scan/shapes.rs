@@ -50,8 +50,11 @@ impl Class {
     }
 }
 
-/// The kind and key of a provision, if `label` is one that its word can have.
+/// The kind and key of a provision, if `label`, up to any part of it, is one that its word
+/// can have.
 pub(super) fn provision(class: Class, word: &str, label: &str) -> Option<(&'static str, String)> {
+    let parts = |c: char| c.is_whitespace() || "(‒–—―".contains(c);
+    let label = label.split(parts).next()?;
     if !pyre::fullmatch(LABEL, 0, label) {
         return None;
     }
@@ -100,8 +103,9 @@ impl Number<'_> {
 
 impl Sentence<'_> {
     /// What the closed list of shapes says number `i` is, and where the words that show it
-    /// start and end. Only a date is read straight after a provision word.
-    pub(super) fn shape(&self, i: usize) -> Option<(Span, &'static str)> {
+    /// start and end. Only a date is read straight after a provision word, and there, or
+    /// `in_list` with a provision's numbers, not one that such a number may look like.
+    pub(super) fn shape(&self, i: usize, in_list: bool) -> Option<(Span, &'static str)> {
         let number = &self.numbers[i];
         let (start, end) = number.at;
         let (lead, rest) = (before(self.text, start), after(self.text, start));
@@ -109,7 +113,10 @@ impl Sentence<'_> {
         if number.ruling {
             return None;
         }
-        if let Some(to) = self.date(start, lead, rest) {
+        let short = static_re!(patterns::SHORT_DATE, 0);
+        let short = matched(short, rest).filter(|_| number.word.is_empty() && !in_list);
+        let short = short.map(|to| start + to);
+        if let Some(to) = self.date(start, lead, rest).or(short) {
             return Some(((start, to.max(end)), "a date"));
         }
         if !number.word.is_empty() {

@@ -720,13 +720,20 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 
   `unread` means 'check this by hand'. It does not say that the draft is wrong.
 
-  A sentence cites something if it holds a provision word with a number, the name or listed
-  abbreviation of an Act, or an ATO ruling's prefix with a number. It ends at a full stop,
+  A sentence cites something if it holds a provision word with a number, the name of an Act
+  in the index, a listed abbreviation such as `ITAA 1997` or `ITAA97`, or an ATO ruling's
+  prefix with a number. The name of any other Act does not count, so `Under the Trusts Act
+  2001, 50 trusts failed` cites nothing. A sentence ends at a full stop,
   `!` or `?` before a capital or an opening bracket, at a blank line, at the bar of a table cell or where a list
   item starts, but a list of sections may go on over the items below it. A number is a run
   that starts with a digit, with the letters, hyphens, full stops, slashes and bracketed
-  parts attached to it (`999A`, `8-1(1)(a)`, `2022/1`). A number in the name of an Act or
-  a regulation, or of an Act's Schedule beside it, is part of that name. One in a quotation that a citation
+  parts attached to it (`999A`, `8-1(1)(a)`, `2022/1`). These numbers are part of a name and
+  have no entry: any in the name of an Act in the index, the year that ends the name of
+  another Act or of regulations or rules, and the number of an Act's Schedule beside its
+  name. Every other number near a name has its own entry, such as 1997 in `Income Tax
+  Assessment (1997 Act) Regulation 2021`. Regulations or rules with only 1 word before that
+  word, as in `the Corporations Regulations 2001`, are not read as a name: `Regulations 2001`
+  is `unread`, as it could be a regulation's number. A number in a quotation that a citation
   lists is covered by the quotation. A number in a sentence that cites nothing is not listed.
 
   The provision words are `section`, `paragraph`, `division`, `clause`, `item` and
@@ -745,30 +752,37 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 
   | Shape | Examples |
   | --- | --- |
-  | Money, after `$`, `€` or `£` | `$5,000`, `€5` |
+  | Money, after `$`, `€` or `£` | `$5,000`, `€5`, `$5,000-$10,000`, `$5-10` |
   | A percentage | `30%`, `2.5 per cent` |
-  | A date | `30 June 2026`, `1 July`, `June 30, 2026`, `30/6/2026`, `2026-06-30`, and after a word such as `on` or `from`, `1 to 5 March` |
-  | An income year, or a year | `2024-25`, `2024/25`, `2025 income year`, and a lone year after a word such as `in`, `for` or `since` |
+  | A date | `30 June 2026`, `1 July`, `June 30, 2026`, `30/6/2026`, `30/6/26`, `30.6.2026`, `2026-06-30`, and after a word such as `on` or `from`, `1 to 5 March` |
+  | An income year, or a year | `2024-25`, `2024/25`, `2025 income year`, the year in `the 1936 Act`, and a lone year after `in`, `since`, `from`, `until`, `till`, `before`, `after`, `between`, `during`, `for`, `up to`, `year`, `ended`, `ending`, `calendar`, `early`, `mid` or `late` |
   | A clock time | `9:30 am`, `14:05`, `9 pm` |
   | A list item's own number | `1.`, `2)` or `1.2` at the start of a line |
   | A number alone in square brackets | `[45]`, `[2010]` |
   | A provision of another document | A word and a number, then `of the` and `lease`, `sublease`, `contract`, `agreement`, `deed`, `trust deed`, `policy`, `handbook`, `manual`, `guide`, `memorandum`, `report`, `submission`, `judgment`, `agenda`, `minutes`, `invoice`, `letter`, `email` or `memo`, as in `clause 5 of the lease` |
 
   Only a date, an income year or a provision of another document is `skipped` straight after
-  a provision word. A section or Division of another document is `skipped` only where the
-  document ends its clause, and a number with a hyphen never is, as `the assignment under s 9
-  of the lease was a CGT event` may cite an Act. Every other number is `unread`: a count
+  a provision word or in its list. There, a number with full stops (`reg 7.9.11`), or with
+  slashes and a 2-digit year (`ss 97/98/99`), is never a date. A section or Division of another
+  document is `skipped` only where the document ends its clause, as `the assignment under s 9
+  of the lease was a CGT event` may cite an Act. A list with a hyphen in any of its numbers
+  (`ss 97 and 8-5 of the lease`) is not `skipped`. Every other number is `unread`: a count
   (`5 clients`), an ordinal, a page, the volume or the number of a law report, a number in a
-  link's address, and a year that nothing marks as a date.
+  link's address, and a year that nothing marks as a date. A count from 1800 to 2099 with no
+  comma is taken as a year after the words above, as in `for 2000 shares`.
 
   A section, paragraph, Division or Subdivision is judged in these shapes, and no others:
 
   | Shape | Examples |
   | --- | --- |
-  | The provision word and its numbers, then `of`, `in`, `under`, a comma, an opening bracket or a space, then the Act | `s 8-1 of the ITAA 1997`, `s 8-1, ITAA 1997`, `ss 8-1 and 8-5 (ITAA 1997)` |
-  | The Act, a comma or a space, then the provision word and its numbers | `ITAA 1997 s 8-1`, `Under the ITAA 1997, ss 8-1 and 8-5` |
+  | The provision word and its numbers, then `of`, `in`, `under`, a comma or a space, then the Act | `s 8-1 of the ITAA 1997`, `s 8-1, ITAA 1997` |
+  | The provision word and its numbers, then the Act alone in brackets | `ss 8-1 and 8-5 (ITAA 1997)` |
+  | The Act, a space, then the provision word and its numbers | `ITAA 1997 s 8-1` |
+  | The same with a comma, where the Act starts its sentence, its bracket or the clause after a semicolon or a colon, or follows `under`, `in` or `see` there | `ITAA 1997, s 8-1`, `Under the ITAA 1997, ss 8-1 and 8-5` |
 
-  A note in brackets may follow a number (`s 8-1 (general deductions) of the ITAA 1997`). The
+  A note in brackets may follow a number (`s 8-1 (general deductions) of the ITAA 1997`). A
+  bracket that holds more than the Act is a note, and a section in it is read on its own:
+  `ITAA 1997 s 8-1 (ITAA 1936 s 6)` cites 2 sections. A number in a note has its own entry. The
   numbers of a list are joined by a comma, `and`, `or`, `and/or`, `&`, `to` or a dash, with
   nothing else between them. After a singular word (`s`, `Div`), and after the `and` or `or`
   that ends a list, a further number belongs only if it has a hyphen or a letter after its
@@ -783,12 +797,15 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 
   - the Act comes first and a negative or a contrast, such as `not`, `unless`, `except`,
     `unlike`, `despite`, `rather` or `amended`, stands anywhere before it in the sentence;
-  - the Act comes first with a comma after it, and a word such as `if`, `where`, `as` or
-    `when` stands before it, as in `Where a trust has income, it is taxed under the ITAA 1936,
-    s 97`;
+  - the Act comes first with a comma after it, and other words stand before it, as in
+    `Subject to the ITAA 1936, s 8-1 allows it` or `It is taxed under the ITAA 1936, s 97`.
+    Leave out the comma, or write `s 97 of the ITAA 1936`;
   - the Act comes first and `of`, another document or `ff` follows the section;
-  - another Act beside the first has no section of its own, as in `s 5 of the ITAA 1936 or the
-    ITAA 1997`, or 1 Act stands evenly between 2 sections; or
+  - the next Act that the sentence names has no section of its own and no semicolon stands
+    before it, as in `s 5 of the ITAA 1936 or the ITAA 1997`. The words between are not read,
+    so `s 97 of the ITAA 1936 applies, but the TAA 1953 does not` also leaves 97 `unread`;
+  - the Act comes first and another Act before it has no section of its own, or 1 Act stands
+    evenly between 2 sections; or
   - the Act's name goes on, as in `s 8-1 of the ITAA 1997 Amendment Act 2025`.
 
   It reports every citation with its line, one outcome and the rows it reached. `--json`

@@ -34,7 +34,8 @@ fn act_at(text: &str, names: &BTreeMap<String, String>, end: usize) -> Option<Ac
         let start = start_of_last(lead, name.chars().filter(|c| !c.is_whitespace()).count());
         // A capitalised word before it, other than one that starts the sentence, makes it
         // the end of another name, as in `the New Income Tax Assessment Act 1997`.
-        let longer = static_re!(r"[\w,)]\s+[A-Z][\w'’)]*\s+\Z", 0).is_match(&lead[..start]);
+        let longer = static_re!(r"[\w,)]\s+[A-Z](?:[^\W\d]|['’)])*\s+\Z", 0);
+        let longer = longer.is_match(&lead[..start]);
         return Some(Act {
             start: end - lead.len() + start,
             end,
@@ -42,7 +43,15 @@ fn act_at(text: &str, names: &BTreeMap<String, String>, end: usize) -> Option<Ac
             known: true,
         });
     }
-    let found = static_re!(&patterns::act_name(), 0).search(lead)?;
+    let Some(found) = static_re!(&patterns::act_name(), 0).search(lead) else {
+        let found = static_re!(&patterns::short_name(), 0).search(lead)?;
+        return Some(Act {
+            start: end - found[0].len(),
+            end,
+            name: None,
+            known: found.name("initials").is_some(),
+        });
+    };
     let name = &found[0];
     let the = static_re!(r"\A.*\b[Tt]he\s+(?=[A-Z(])", pyre::S);
     let start = found.get(0)?.start() + matched(the, name).unwrap_or(0);
@@ -97,26 +106,33 @@ impl Sentence<'_> {
 
     /// The Act named straight after a list that ends at `end`, or after its notes.
     pub(super) fn act_after(&self, end: usize) -> Option<(usize, u8)> {
-        let i = self.acts.partition_point(|act| act.start < end);
-        let act = self.acts.get(i)?;
-        let link = |from: usize| {
-            let link = self.text.get(from..act.start)?;
-            whole(static_re!(patterns::ACT_AFTER, 0), link)
+        let beside = |from: usize| {
+            let i = self.acts.partition_point(|act| act.start < from);
+            let act = self.acts.get(i)?;
+            let link = whole(
+                static_re!(patterns::ACT_AFTER, 0),
+                &self.text[from..act.start],
+            )?;
+            // `(ITAA 1936 s 8)` is a note, and `(ITAA 1936)` names the Act.
+            let closes = static_re!(r"[*]*\s*\)", 0);
+            if link.name("bracket").is_some() {
+                matched(closes, after(self.text, act.end))?;
+            }
+            let rank = match (link.name("word"), link.name("space")) {
+                (Some(_), _) => 3,
+                (_, Some(_)) => 2,
+                _ => 1,
+            };
+            Some((i, rank))
         };
-        let link = link(end).or_else(|| link(end + self.notes(end)))?;
-        let rank = match (link.name("word"), link.name("space")) {
-            (Some(_), _) => 3,
-            (_, Some(_)) => 2,
-            _ => 1,
-        };
-        Some((i, rank))
+        beside(end).or_else(|| beside(end + self.notes(end)))
     }
 
     /// The Act of group `g`, or why it is open. An Act between 2 provisions belongs to the
     /// one it is tied to more closely.
     pub(super) fn source(&self, g: usize) -> Result<Cited, &'static str> {
         let (groups, group) = (&self.groups, &self.groups[g]);
-        let first = &self.numbers[group.first];
+        let first = &self.numbers[group.numbers[0].0];
         let class = Class::of(first.word);
         match class {
             Class::Clause => return Err(CLAUSE),
@@ -145,12 +161,13 @@ impl Sentence<'_> {
             (None, None) => Ok(Cited::Unnamed),
             (Some((i, own, _)), None) => self.act_first(g, i, own),
             (Some((i, own, _)), Some((_, other, _))) if own > other => self.act_first(g, i, own),
-            (Some((i, own, _)), Some((j, other, _))) if own == other.min(2) => {
-                let same = self
-                    .full_name(i)
-                    .is_some_and(|name| self.full_name(j) == Some(name));
-                if same {
+            (Some((i, own, _)), Some((j, other, _)))
+                if own == other.min(2) && (own == 2 || self.opens(i)) =>
+            {
+                if self.is_same(j, i) {
                     self.act_last(j)
+                } else if self.contrast <= self.acts[i].start {
+                    Err(OPEN_ACT)
                 } else {
                     Ok(Cited::Two)
                 }
@@ -163,12 +180,8 @@ impl Sentence<'_> {
     /// leave it open.
     fn act_last(&self, i: usize) -> Result<Cited, &'static str> {
         let act = &self.acts[i];
-        // `s 5 of the ITAA 1936 or the ITAA 1997` may be of either.
-        if self.is_stray(i + 1, i) {
-            let link = &self.text[act.end..self.acts[i + 1].start];
-            if whole(static_re!(patterns::ACT_BESIDE, 0), link).is_some() {
-                return Err(OPEN_ACT);
-            }
+        if self.another_after(i) {
+            return Err(OPEN_ACT);
         }
         let rest = after(self.text, act.end);
         let ends = ends_name(rest, 0, |name| self.names.get(name).cloned())
@@ -183,37 +196,76 @@ impl Sentence<'_> {
     fn act_first(&self, g: usize, i: usize, rank: u8) -> Result<Cited, &'static str> {
         let (group, act) = (&self.groups[g], &self.acts[i]);
         let comma = rank == 1;
-        // `s 8 – Corporations Act 2001 –` after an Act may be of either.
-        let beside = |j: usize| {
-            let link = self.text.get(group.end..self.acts[j].start);
-            link.is_some_and(|link| !link.contains(char::is_alphanumeric))
-        };
-        let second = i.checked_sub(1).is_some_and(|j| self.is_stray(j, i))
-            || (self.is_stray(i + 1, i) && beside(i + 1));
+        let second = i.checked_sub(1).is_some_and(|j| self.is_stray(j, i)) || self.another_after(i);
         let next = comma
             && self
                 .groups
                 .get(g + 1)
                 .is_some_and(|next| next.before.is_none() && next.after.is_some());
         let other = static_re!(&patterns::other_source(), 0);
+        let other = matched(other, after(self.text, group.end));
+        // The ITAA 1936 in `ITAA 1997 s 8-1 (ITAA 1936 s 8)` is the source of s 8 alone.
+        let cited = |to: usize| {
+            let next = self.acts.get(i + 1);
+            next.is_some_and(|next| next.start < group.end + to) && self.taken[i + 1]
+        };
         if second
             || next
             || self.contrast <= act.start
-            || (comma && self.condition <= act.start)
-            || matched(other, after(self.text, group.end)).is_some()
+            || (comma && !self.opens(i))
+            || other.is_some_and(|to| !cited(to))
         {
             return Err(OPEN_ACT);
         }
-        let label = &self.text[group.numbers[0].0.0..group.end];
-        if Class::of(self.numbers[group.first].word) == Class::Paragraph && !label.contains('(') {
+        let first = &self.numbers[group.numbers[0].0];
+        let label = &self.text[first.at.0..group.end];
+        if Class::of(first.word) == Class::Paragraph && !label.contains('(') {
             return Err(PARAGRAPH);
         }
         act.name.clone().map(Cited::Named).ok_or(NO_ACT)
     }
 
+    /// Whether Act `i` opens its sentence, its bracket or the clause after a semicolon or a
+    /// colon, or follows `under`, `in` or `see` there. A comma after it ties it to the
+    /// section that follows only then: `Subject to the ITAA 1936, s 8 applies` does not say
+    /// whose section it is.
+    pub(super) fn opens(&self, i: usize) -> bool {
+        let start = self.acts[i].start;
+        let lead = before(self.text, start);
+        let clause = lead.rfind([';', ':', '(', '[']);
+        let marker = self.marker.map_or(0, |marker| marker.1);
+        let from = clause.map_or(marker, |at| start - lead.len() + at + 1);
+        whole(static_re!(patterns::ACT_OPENS, 0), &self.text[from..start]).is_some()
+    }
+
+    /// Whether the next Act after `i` that is not the same one has no provision beside it and
+    /// is in the same clause, which a semicolon ends. `s 5 of the ITAA 1936 or the ITAA 1997`
+    /// may be of either.
+    fn another_after(&self, i: usize) -> bool {
+        let same = |j: &usize| !self.taken[*j] && !self.is_stray(*j, i);
+        let next = (i + 1..self.acts.len()).find(|j| !same(j));
+        next.is_some_and(|j| {
+            self.is_stray(j, i) && !self.text[self.acts[i].end..self.acts[j].start].contains(';')
+        })
+    }
+
     /// Whether Act `j` is another Act than `i` and beside no provision.
     fn is_stray(&self, j: usize, i: usize) -> bool {
-        self.taken.get(j) == Some(&false) && self.full_name(j) != self.full_name(i)
+        self.taken.get(j) == Some(&false) && !self.is_same(j, i)
+    }
+
+    /// Whether Acts `j` and `i` have 1 name, or the year of `i` is all that names `j`, as in
+    /// `the ITAA 1936 (the 1936 Act)`.
+    fn is_same(&self, j: usize, i: usize) -> bool {
+        if let Some(name) = self.full_name(j) {
+            return self.full_name(i) == Some(name);
+        }
+        let digits = |c: char| !c.is_ascii_digit();
+        let mut text = self.text[self.acts[j].start..self.acts[j].end].split(digits);
+        let year = text.find(|part| !part.is_empty()).unwrap_or("no year");
+        // `36` in `ITAA36` is 1936.
+        let year = &year[year.len() - 2..];
+        self.full_name(i).is_some_and(|name| name.ends_with(year))
     }
 
     /// The name of Act `i`, with a listed abbreviation written out.

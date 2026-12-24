@@ -20,7 +20,7 @@ pub const TITLES: [(&str, &str, &str, &str); 6] = [
         "C2099A00010",
         "ITAA36",
         "Income Tax Assessment Act 1936",
-        "5 8 10 97 98 99A 100A 109D",
+        "5 6 8 10 51 97 98 99A 100A 109D",
     ),
     (
         "C2099A00009",
@@ -28,7 +28,12 @@ pub const TITLES: [(&str, &str, &str, &str); 6] = [
         "Taxation Administration Act 1953",
         "8AAB 8-1 284-75",
     ),
-    ("C2099A00011", "Corps", "Corporations Act 2001", "5 8 10"),
+    (
+        "C2099A00011",
+        "Corps",
+        "Corporations Act 2001",
+        "5 8 10 180",
+    ),
     ("C2099A00020", "Twin", "Sample Twin Act 2099", "5"),
     ("C2099A00021", "Twin 2", "Sample Twin Act 2099", "5"),
 ];

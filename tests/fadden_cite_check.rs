@@ -122,13 +122,15 @@ fn every_number_of_a_citing_sentence_in_the_table_is_in_one_entry() {
 }
 
 /// The parts of the generated drafts.
-const LEADS: [&str; 6] = [
+const LEADS: [&str; 8] = [
     "",
     "See ",
     "ITAA 1997 ",
     "Under the ITAA 1936, ",
     "It is not taxed under the ITAA 1936, ",
     "At step 2 ",
+    "Since 2025 Regulation of losses (50) and Trusts Act 2099, ",
+    "As S. 2020 Regs ",
 ];
 const WORDS: [&str; 16] = [
     "s ",
@@ -148,8 +150,8 @@ const WORDS: [&str; 16] = [
     "TR ",
     "s '",
 ];
-const NUMBERS: [&str; 4] = ["901", "902-9(1)", "903.4", "904GZZZZH"];
-const JOINERS: [&str; 23] = [
+const NUMBERS: [&str; 5] = ["901", "902-9(1)", "903.4.12", "904GZZZZH", "1983"];
+const JOINERS: [&str; 29] = [
     "",
     ", 95",
     "; 95-1",
@@ -171,16 +173,24 @@ const JOINERS: [&str; 23] = [
     " … and 95",
     "/95",
     ",\n- 95\n- 95A",
+    " (but not 96) to 95",
+    " (about 96 trusts)-95 (or $7,000-$9,000)",
+    "-S95",
+    " and S95 of Superannuation Industry (Supervision) Act 2093 or 95",
+    "\nRegs 95 and 1.10.15",
+    " (ITAA 1936 s 95(1)) or the 1936 Act, 95",
     " of the same Act, 95",
     " of the ITAA 1936 as amended, 95 and 8-1 of the ITAA 1997, 95A",
 ];
-const ENDS: [&str; 6] = [
+const ENDS: [&str; 8] = [
     " applies.",
     " of the former Act.",
     " of the ITAA 1997 contracts are taxed.",
     " of the lease.",
     " returns were lodged.",
     " May 2026.",
+    " of Corporations Regulations 2001.",
+    " of Sample Trusts (1997 Act) Act 2099.",
 ];
 
 #[test]
@@ -191,9 +201,9 @@ fn every_number_of_a_citing_sentence_in_generated_drafts_is_in_one_entry() {
         for (j, word) in WORDS.iter().enumerate() {
             for (k, number) in NUMBERS.iter().enumerate() {
                 for (l, joiner) in JOINERS.iter().enumerate() {
-                    // Every pair of parts, with every fourth combination of the endings.
+                    // Every pair of parts, with every eighth combination of the endings.
                     let ends = ENDS.iter().enumerate();
-                    for (_, end) in ends.filter(|(m, _)| (i + j + k + l + m) % 4 == 0) {
+                    for (_, end) in ends.filter(|(m, _)| (i + j + k + l + m) % 8 == 0) {
                         let draft = format!("{lead}{word}{number}{joiner}{end}");
                         let entries = index.entries(&draft).1;
                         let numbers = miscounted(&draft, &entries);
@@ -349,12 +359,9 @@ fn a_report_quotes_the_draft_as_it_is_written() {
         let accented = format!("{lead}ITAA 1997 s 8-1 {}", "é".repeat(300));
         assert_eq!(index.check(&accented, &[]).0, 0);
     }
-    // A lead longer than the scanner looks back over does not start the draft.
-    let long = format!(
-        "{}. Taxed under the ITAA 1936, s 8 applies.",
-        "word ".repeat(300)
-    );
-    assert_eq!(index.check(&long, &[]).0, 0);
+    // The Act after a lead longer than the scanner looks back over does not open its sentence.
+    let long = format!("{}under the ITAA 1936, s 8 applies.", "word ".repeat(300));
+    assert_eq!(index.check(&long, &[]).0, 4);
 }
 
 #[test]

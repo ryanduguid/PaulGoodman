@@ -32,6 +32,13 @@ fn runs(text: &str) -> Vec<(usize, usize)> {
             continue;
         }
         let start = i;
+        // `810-S46` is 2 numbers, and so is `5,000-10,000`.
+        let thousands = start > 1 && at(start - 1) == ',' && at(start - 2).is_ascii_digit();
+        let parts = |i: usize| {
+            let next = |n: usize| at(i + n).is_ascii_digit();
+            let amount = (2..5).any(|n| (1..n).all(next) && at(i + n) == ',' && next(n + 1));
+            (matches!(at(i + 1), 's' | 'S') && next(2)) || (thousands && i == start + 3 && amount)
+        };
         loop {
             while at(i).is_alphanumeric() {
                 i += 1;
@@ -39,7 +46,10 @@ fn runs(text: &str) -> Vec<(usize, usize)> {
             let part = (1..8).find(|n| at(i) == '(' && !at(i + n).is_alphanumeric());
             if part.is_some_and(|n| n > 1 && at(i + n) == ')') {
                 i += part.unwrap() + 1;
-            } else if at(i - 1) != ')' && "-‐‑−./".contains(at(i)) && at(i + 1).is_alphanumeric()
+            } else if at(i - 1) != ')'
+                && "-‐‑−./".contains(at(i))
+                && at(i + 1).is_alphanumeric()
+                && !parts(i)
             {
                 i += 1;
             } else {
@@ -89,9 +99,9 @@ static KNOWN: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(?:ITAA ?(?:19)?(?:36|97)|TAA 1953|GST Act|Corporations Act 2001|Income Tax Assessment Act 19\d\d)\b")
         .unwrap()
 });
-/// A year in an instrument's name, the name `the 1936 Act` and an Act's Schedule.
+/// A year that ends an instrument's name and an Act's Schedule.
 static NAMED: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:Act|Regulations?|Regs?|Rules?|ITAA|TAA|FBTAA|SIS)\s?(?:\d{2}|\d{4})\b|\b\d{4} Act\b|\bSch(?:edule)? \d+\w*")
+    Regex::new(r"\b(?:Act|Regulations?|Regs?|Rules?)\s(?:18|19|20)\d\d(?:$|[^\w/])|\b(?:ITAA|TAA)\s?(?:19)?(?:36|53|97)\b|\bSch(?:edule)? \d+\w*")
         .unwrap()
 });
 
@@ -110,11 +120,10 @@ pub fn accounted(entry: &Value) -> Vec<String> {
     let mut numbers = vec![digits(field(entry, "key"))];
     let first = runs.iter().position(|run| of(run) == numbers[0]);
     let first = first.expect("a citation quotes its number");
-    if let Some(last) = runs.get(first + 1)
-        && RANGE.is_match(&text[runs[first].1..last.0])
-    {
-        numbers.push(of(last));
-    }
+    // A number in a note between the 2, as in `ss 97 (but not 98) to 99`, is no end of it.
+    let mut later = runs[first + 1..].iter();
+    let last = later.find(|last| RANGE.is_match(&text[runs[first].1..last.0]));
+    numbers.extend(last.map(of));
     numbers
 }
 

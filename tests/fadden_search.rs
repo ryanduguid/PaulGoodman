@@ -2458,6 +2458,7 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
         "See section 2-1 of this report.",
         "See section 2-1 of this agreement.",
         "Paragraph 2-1 of the judgment.",
+        "See section 2-1 of no. 38 of 1936.",
     ];
     let assumed = [
         "See section 2-1.",
@@ -2472,11 +2473,8 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
         "Corporations Act 2001 section 2-1.",
         "See section 2-1 of the _ITAA 1936_.",
     ];
-    // The last entry of each: a year, and a clause of a document.
-    let skipped = [
-        "See section 2-1 of no. 38 of 1936.",
-        "See section 2-1 and clause 2 of the agreement.",
-    ];
+    // The last entry is a clause of a document.
+    let skipped = ["See section 2-1 and clause 2 of the agreement."];
     let named = [
         "See section 2-1 of the Sample Levy Act 2099.",
         "See section 2-1 of the Income Tax Assessment Act 1997.",

@@ -24,21 +24,21 @@ const DOCUMENTS: &str = r"(?:sub)?lease|contract|agreement|(?:trust\s+)?deed|pol
 /// What may join 2 numbers of a list. `range` is a dash or `to`, and `last` a word that
 /// comes before a list's last number.
 pub(super) const JOINER: &str = r"[*]*(?:\s*(?P<range>[‒–—―-])\s*|\s+(?P<to>to)\s+|\s*,?\s*(?P<last>&\s*|\b(?:and/or|and|or)\s+)|\s*,\s*)[*]*\Z";
-/// Notes after a number, such as `(general deductions)`.
-pub(super) const NOTES: &str = r#"(?:\s*[(\[](?=["'“‘]?[A-Za-z])[^()\[\]]{0,200}[)\]]){1,2}"#;
+/// Notes after a number, such as `(general deductions)` or `(ITAA 1936 s 8(1))`.
+pub(super) const NOTES: &str =
+    r#"(?:\s*[(\[](?=["'“‘]?[A-Za-z])(?:[^()\[\]]|\([^()\[\]]*\)){0,200}[)\]]){1,2}"#;
 /// A label with a letter after its digits, or a hyphen.
 pub(super) const SHAPED: &str = r"\d+(?:[A-Z]+|[A-Z]*[-‐‑]\w+)(?!\w)";
 
 /// Between a provision and an Act named after it.
-pub(super) const ACT_AFTER: &str = r"[*]*(?:(?P<word>\s+(?:of|in|under)\s+(?:the\s+)?|\s*\((?:the\s+)?)|(?P<space>[ \t]+)|\s*,\s+)[*]*\Z";
+pub(super) const ACT_AFTER: &str = r"[*]*(?:(?P<word>\s+(?:of|in|under)\s+(?:the\s+)?|\s*(?P<bracket>\()(?:the\s+)?)|(?P<space>[ \t]+)|\s*,\s+)[*]*\Z";
 /// Between an Act named first and its provision.
 pub(super) const ACT_BEFORE: &str = r"(?P<comma>,)?\s+\Z";
 /// After an Act's name and still part of its citation.
 pub(super) const ACT_TAIL: &str =
     r"[*]*(?:\s*\(Cth\))?[*]*(?:,?\s+Sch(?:edule|\.)?\s+\d+[A-Z]?\b)?";
-/// Between 2 Acts that a section before them may both be of.
-pub(super) const ACT_BESIDE: &str =
-    r"[*]*(?:\s*[,(])?\s*(?:(?:and/or|and|or|of|in|under)\s+)?(?:the\s+)?[*]*\Z";
+/// From the start of a clause to an Act that opens it, as in `Under the ITAA 1936, s 8`.
+pub(super) const ACT_OPENS: &str = r"[^\w)\]]*(?:(?i:under|in|see)\s+)?(?:(?i:the)\s+)?[^\w)\]]*\Z";
 /// Before an Act's name, as in `Schedule 1 to the TAA 1953`.
 pub(super) const ACT_LEAD: &str = r"\bSch(?:edule|\.)?\s+\d+[A-Z]?\s+(?:to|of)\s+(?:the\s+)?[*]*\Z";
 const OTHER_SOURCE: &str = r"[*]*(?:[\s,(]*\bof\b|[\s,(]*\b(?:in|under)\s+(?:(?:the|this|that|an?|its|our)\s+)?(?:[\w'’-]+\s+){0,2}?(?i:acts?|bill|regulations?|rules?|schedule|code|ordinance|{DOCUMENTS})\b|[ \t(]*(?:(?:in|under)\s+(?:the\s+)?)?(?!FY)(?:[A-Z]{2,}\s?\d{2,4}|[A-Z]{2,}A)\b(?!/)|\s*(?:ff\b|et\s+seq\b|and\s+following\b))";
@@ -46,9 +46,6 @@ const OTHER_SOURCE: &str = r"[*]*(?:[\s,(]*\bof\b|[\s,(]*\b(?:in|under)\s+(?:(?:
 /// A negative or a contrast, or a document about an Act. Before an Act and its section it
 /// leaves open whose section it is.
 pub(super) const CONTRAST: &str = r"\b(?i:not|no|nor|never|neither|none|nothing|cannot|without|unless|except(?:ing|s)?|exclud(?:e|es|ed|ing)|exempt|unlike|contrary|contrast|compared|despite|notwithstanding|instead|rather|than|apart|aside|outside|beyond|opposed|distinct|different(?:ly)?|differs?|regardless|irrespective|ignoring|prevails?|overrides?|amend(?:s|ed|ing)|repeal(?:s|ed|ing)|replac(?:es|ed|ing)|guide|commentary|handbook|manual|memorandum)\b|\w+n['’]t\b";
-/// A word that may open a clause that ends at the comma after an Act.
-pub(super) const CONDITION: &str =
-    r"\b(?i:as|if|where|when|while|whilst|whereas|although|though|before|after|once|even)\b";
 
 pub(super) const PERCENT: &str = r"\s*(?:%|per\s?cent\b)";
 pub(super) const MONEY: &str = r"[$€£]\s?\Z";
@@ -62,8 +59,11 @@ pub(super) const CLAUSE_END: &str = r#"[*"”’')\]]*\s*(?:[.,;:!?)\]]|\Z)"#;
 /// A word before `N of the lease`.
 pub(super) const ANY_WORD: &str =
     r"(?<![\w'’-])(?!(?i:and|or|to|of|in|by|for|than|all|the|with|from|at)\b)[A-Za-z]+\s+\Z";
-/// The initials of a listed Act.
-pub(super) const TAA_YEAR: &str = r"TAA\s?\d{2,4}(?!\w)";
+/// The initials of a listed Act with its year, short or whole, as in `ITAA36`.
+const INITIALS: &str =
+    r"\b(?:ITAA\s?(?:19)?(?:36|97)|TAA\s?(?:19)?53|FBTAA\s?(?:19)?86)(?![\w(]|[-‐‑.]\d)";
+/// A date in digits that a provision's number may look like, as `7.9.11` and `97/98/99` do.
+pub(super) const SHORT_DATE: &str = r"(?:\d{1,2}/\d{1,2}/\d{2}|\d{1,2}\.\d{1,2}\.\d{4})(?!\w)";
 
 /// After a section, a source other than the Act before it, or `ff`.
 pub(super) fn other_source() -> String {
@@ -73,7 +73,7 @@ pub(super) fn other_source() -> String {
 /// A date that starts with its number.
 pub(super) fn date() -> String {
     format!(
-        r"(?:{DAY}\s+{MONTH}(?!\w)(?:,?\s+{YEAR})?|\d{{1,2}}[/.]\d{{1,2}}[/.](?:\d{{4}}|\d{{2}})(?!\w)|\d{{1,2}}-\d{{1,2}}-\d{{4}}(?!\w)|\d{{4}}-\d{{2}}-\d{{2}}(?!\w)|{YEAR}\s+(?:(?:income|financial|tax|calendar)\s+)?years?\b)"
+        r"(?:{DAY}\s+{MONTH}(?!\w)(?:,?\s+{YEAR})?|\d{{1,2}}/\d{{1,2}}/\d{{4}}(?!\w)|\d{{1,2}}-\d{{1,2}}-\d{{4}}(?!\w)|\d{{4}}-\d{{2}}-\d{{2}}(?!\w)|{YEAR}\s+(?:(?:income|financial|tax|calendar)\s+)?years?\b)"
     )
 }
 
@@ -87,12 +87,14 @@ pub(super) fn after_month() -> String {
 }
 
 /// Years, and days of 1 month, that the word before them shows are dates, as in `for 2024 and
-/// 2025` and `on 5 and 6 July`.
+/// 2025`, `the 1936 Act` and `on 5 and 6 July`.
 pub(super) fn years() -> String {
     let year = format!(r"{YEAR}(?![-‐‑–/.]\d)");
     let join = r"(?:\s*[,–-]\s*|\s*,?\s+(?:and|or|to)\s+)";
+    let years = format!("{year}(?:{join}{year})*");
+    let days = format!(r"{DAY}(?:{join}{DAY})+\s+{MONTH}(?!\w)(?:\s+{YEAR})?");
     format!(
-        r"\b(?i:in|on|of|since|from|by|until|till|before|after|between|during|for|the|years?|ended|ending|calendar|early|late|mid|up\s+to)\s+(?P<years>{year}(?:{join}{year})*|{DAY}(?:{join}{DAY})+\s+{MONTH}(?!\w)(?:\s+{YEAR})?)"
+        r"\b(?:(?i:in|since|from|until|till|before|after|between|during|for|years?|ended|ending|calendar|early|late|mid|up\s+to)\s+(?={YEAR})|(?i:the)\s+(?={years}\s+(?:Acts?|(?:(?:income|financial|tax|calendar)\s+)?years?)\b)|(?i:on|of|from|by|until|till|before|after|between|for|the)\s+(?={days}))(?P<years>{years}|{days})"
     )
 }
 
@@ -113,25 +115,27 @@ pub(super) fn name_end() -> String {
 /// Where an Act's name or a listed abbreviation may end.
 pub(super) fn act_end() -> String {
     format!(
-        r"\b(?:{INSTRUMENT}\b(?:\s+{YEAR})?|[A-Z]{{2,}}\s+{YEAR})(?P<state>\s+\([A-Z][A-Za-z]{{1,3}}\))?"
+        r"\b(?:{INSTRUMENT}\b(?:\s+{YEAR})?|[A-Z]{{2,}}\s+{YEAR}|{INITIALS})(?P<state>\s+\([A-Z][A-Za-z]{{1,3}}\))?"
     )
 }
 
-/// A run of capitalised words that ends as an instrument's name does.
+/// A run of capitalised words that ends as an instrument's name does. The only number in it
+/// is a year that opens a bracket, as in `(1997 Act)`, so that no citation is read as a name.
 pub(super) fn act_name() -> String {
+    let word = r"(?:[A-Z]|\((?:(?:18|19|20)\d{2})?)(?:[^\W\d]|['’()-])*";
     format!(
-        r"[A-Z][\w'’]*(?:\s+(?:of|and|the|for|to|on|[A-Z(][\w'’()-]*)){{0,20}}?\s+{INSTRUMENT}(?P<year>\s+{YEAR})?\Z"
+        r"[A-Z](?:[^\W\d]|['’])*(?:\s+(?:of|and|the|for|to|on|{word})){{0,20}}?\s+{INSTRUMENT}(?P<year>\s+{YEAR})?\Z"
     )
 }
 
-/// `Regulation 1994` after 1 capitalised word, which may only start the sentence.
-pub(super) fn no_name() -> String {
-    format!(r"(?![A-Z]{{2,}}\s)\S+\s+(?:Regulations?|Regs?|Rules?)\s+{YEAR}\Z")
+/// An Act named by its initials and year, or only by its year, as in `the 1936 Act`.
+pub(super) fn short_name() -> String {
+    format!(r"(?:(?P<initials>{INITIALS})|\b{YEAR}\s+Act)\Z")
 }
 
-/// The words that name an Act by its year, as in `the 1936 Act`.
-pub(super) fn named_by_year() -> String {
-    format!(r"{YEAR}\s+{INSTRUMENT}\b|{TAA_YEAR}")
+/// `Regulation 1994` alone, or after 1 capitalised word, which may only start the sentence.
+pub(super) fn no_name() -> String {
+    format!(r"(?:(?![A-Z]{{2,}}\s)\S+\s+)?(?:Regulations?|Regs?|Rules?)\s+{YEAR}\Z")
 }
 
 /// An ATO ruling's prefix, or its name in words, up to its number. A prefix that is also an
@@ -158,8 +162,12 @@ pub(super) fn number() -> String {
     let label = format!(
         r"\d\w*(?:(?:[-./‐‑−]+(?!{WORDS}[\s.]*\d)|[-‐‑]\n[ \t]*(?=\d))[^\W_]+)*(?:{parts})?"
     );
+    let amount = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?[A-Za-z]{0,2}";
+    let money = format!(r"(?:(?<=[$€£])|(?<=[$€£]\s)){amount}(?:[-‐‑–]{amount})?(?!\w|[-‐‑]\d)");
+    // The hyphen in `5,000-10,000` joins 2 amounts, and that in `97,104-10` does not.
+    let thousands = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\w|[-‐‑]\d(?!\d{0,2},\d{3}))";
     format!(
-        r"(?:{WORD_START}(?:(?P<ruling>{})|{lead}(?P<word>{WORDS})(?P<gap>{gap}))|(?<!\w))(?P<number>\d{{1,2}}:[0-5]\d(?!\d)|\d{{1,3}}(?:,\d{{3}})+(?:\.\d+)?(?![\w-])|{label})",
+        r"(?:{WORD_START}(?:(?P<ruling>{})|{lead}(?P<word>{WORDS})(?P<gap>{gap}))|(?<!\w))(?P<number>\d{{1,2}}:[0-5]\d(?!\d)|{money}|{thousands}|{label})",
         ruling()
     )
 }

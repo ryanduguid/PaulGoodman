@@ -80,9 +80,8 @@ pub(super) enum Cited {
 /// A provision word and the numbers of its list. How closely an Act beside it is tied to it
 /// is a rank: 3 for `of`, `in`, `under` or a bracket, 2 for a space and 1 for a comma.
 struct Group {
-    /// Each number, or range, and whether it is a range.
-    numbers: Vec<(Span, bool)>,
-    first: usize,
+    /// The place in the sentence's numbers of each number, and of the last one of its range.
+    numbers: Vec<(usize, Option<usize>)>,
     end: usize,
     before: Option<(usize, u8)>,
     after: Option<(usize, u8)>,
@@ -97,11 +96,10 @@ struct Sentence<'a> {
     numbers: Vec<Number<'a>>,
     /// Years that the words before them show are dates.
     years: Vec<Span>,
-    /// Where the first negative or contrast ends, and the first word such as `if`.
+    /// Where the first negative or contrast ends.
     contrast: usize,
-    condition: usize,
     groups: Vec<Group>,
-    /// Whether each Act is beside a provision.
+    /// Whether each Act is tied to a provision beside it.
     taken: Vec<bool>,
 }
 
@@ -159,16 +157,20 @@ fn joiner(link: &str) -> Option<pyre::Caps<'_>> {
     whole(static_re!(patterns::JOINER, 0), link)
 }
 
-/// `text` with `_` for each digit of an Act's own name, as those are no numbers of its.
+/// `text` with `_` for each digit of an Act's own name, as those are no numbers of its. A
+/// year that opens a bracket in a name that is not known, or that starts the name, as in
+/// `the 1936 Act`, stays a number.
 fn masked(text: &str, acts: &[Act]) -> String {
     let mut masked = text.as_bytes().to_vec();
-    let by_year = static_re!(&patterns::named_by_year(), 0).captures_iter(text);
-    let by_year = by_year.filter_map(|found| found.get(0).map(|f| (f.start(), f.end())));
-    for (start, end) in by_year.chain(acts.iter().map(|act| (act.start, act.end))) {
-        let digits = masked[start..end].iter_mut();
-        digits
-            .filter(|b| b.is_ascii_digit())
-            .for_each(|b| *b = b'_');
+    for act in acts {
+        let mut stays = !act.known;
+        for byte in &mut masked[act.start..act.end] {
+            if !byte.is_ascii_digit() {
+                stays = *byte == b'(' && !act.known;
+            } else if !stays {
+                *byte = b'_';
+            }
+        }
     }
     String::from_utf8(masked).expect("only digits changed")
 }
@@ -219,17 +221,14 @@ impl<'a> Sentence<'a> {
         let numbers = numbers(text, &masked);
         let cites = goes_on
             || numbers.iter().any(|n| n.ruling || !n.word.is_empty())
-            || acts.iter().any(|act| act.known)
-            || static_re!(patterns::TAA_YEAR, 0).is_match(text);
+            || acts.iter().any(|act| act.known);
         if !cites {
             return None;
         }
         let years = static_re!(&patterns::years(), 0).captures_iter(&masked);
         let years = years.filter_map(|found| found.name("years").map(|f| (f.start(), f.end())));
-        let first = |pattern: &pyre::Re| {
-            let found = pattern.search(text).and_then(|found| found.get(0));
-            found.map_or(usize::MAX, |found| found.end())
-        };
+        let contrast = static_re!(patterns::CONTRAST, 0).search(text);
+        let contrast = contrast.and_then(|found| found.get(0));
         let mut sentence = Sentence {
             text,
             names,
@@ -238,15 +237,17 @@ impl<'a> Sentence<'a> {
             acts,
             numbers,
             years: years.collect(),
-            contrast: first(static_re!(patterns::CONTRAST, 0)),
-            condition: first(static_re!(patterns::CONDITION, 0)),
+            contrast: contrast.map_or(usize::MAX, |found| found.end()),
             groups: Vec::new(),
         };
-        let sections = (0..sentence.numbers.len())
-            .filter(|&i| !sentence.numbers[i].word.is_empty() && sentence.shape(i).is_none());
+        let sections = (0..sentence.numbers.len()).filter(|&i| {
+            !sentence.numbers[i].word.is_empty() && sentence.shape(i, false).is_none()
+        });
         sentence.groups = sections.map(|i| sentence.group(i)).collect();
         for group in &sentence.groups {
-            for (act, _) in [group.before, group.after].into_iter().flatten() {
+            let before = group.before;
+            let before = before.filter(|&(act, rank)| rank > 1 || sentence.opens(act));
+            for (act, _) in [before, group.after].into_iter().flatten() {
                 sentence.taken[act] = true;
             }
         }
@@ -260,8 +261,7 @@ impl<'a> Sentence<'a> {
         let word = self.numbers[first].word;
         let mut open = is_plural(word);
         let mut group = Group {
-            numbers: vec![(self.numbers[first].at, false)],
-            first,
+            numbers: vec![(first, None)],
             end: self.numbers[first].at.1,
             before: self.act_before(self.numbers[first].start),
             after: self.act_after(self.numbers[first].at.1),
@@ -284,14 +284,16 @@ impl<'a> Sentence<'a> {
             let act = self.act_after(at.1);
             let shaped = matched(static_re!(patterns::SHAPED, 0), label).is_some();
             let belongs = open || shaped || (act.is_some() && group.before.is_none());
-            if !belongs || self.shape(next).is_some() {
+            let range = link.name("range").or_else(|| link.name("to")).is_some();
+            let last = group.numbers.last_mut().expect("a group has a number");
+            // `5 to 8 to 10` is not 1 range.
+            if !belongs || self.shape(next, true).is_some() || (range && last.1.is_some()) {
                 break;
             }
-            if link.name("range").or_else(|| link.name("to")).is_some() {
-                let last = group.numbers.last_mut().expect("a group has a number");
-                *last = ((last.0.0, at.1), true);
+            if range {
+                last.1 = Some(next);
             } else {
-                group.numbers.push((at, false));
+                group.numbers.push((next, None));
             }
             open &= link.name("last").is_none();
             (group.end, group.after) = (at.1, act);
@@ -308,17 +310,18 @@ impl<'a> Sentence<'a> {
     /// Every number's entry: the provisions first, then whatever they leave.
     fn entries(&self) -> Vec<Scanned> {
         let mut out = Vec::new();
+        let mut listed = vec![false; self.numbers.len()];
         for g in 0..self.groups.len() {
-            self.provisions(g, &mut out);
+            self.provisions(g, &mut out, &mut listed);
         }
-        self.rest(&mut out);
+        self.rest(&mut out, &listed);
         out
     }
 
-    /// An entry for each number of group `g`.
-    fn provisions(&self, g: usize, out: &mut Vec<Scanned>) {
+    /// An entry for each number of group `g`, which marks as `listed` the numbers it is for.
+    fn provisions(&self, g: usize, out: &mut Vec<Scanned>, listed: &mut [bool]) {
         let group = &self.groups[g];
-        let first = &self.numbers[group.first];
+        let first = &self.numbers[group.numbers[0].0];
         let class = Class::of(first.word);
         let document = self.of_document(class, group);
         let source = self.source(g);
@@ -326,12 +329,19 @@ impl<'a> Sentence<'a> {
         let start = group
             .before
             .map_or(first.start, |(act, _)| self.acts[act].start);
-        for (i, &(at, in_range)) in group.numbers.iter().enumerate() {
-            let own = if i == 0 { (first.start, at.1) } else { at };
-            let label = self.text[at.0..at.1]
-                .split(|c: char| c.is_whitespace() || "(‒–—―".contains(c))
-                .next();
-            let provision = provision(class, first.word, label.unwrap_or_default());
+        let named = matches!(source, Ok(Cited::Named(_) | Cited::Two));
+        for &(n, last) in &group.numbers {
+            let number = &self.numbers[n];
+            let label = &self.text[number.at.0..number.at.1];
+            let provision = provision(class, first.word, label);
+            // An entry that quotes only a range leaves out its last number if a note between
+            // the 2 holds another, which has its own entry.
+            let judged = named && provision.is_some();
+            let quoted = last.filter(|&last| last == n + 1 || judged);
+            listed[n] = true;
+            quoted.into_iter().for_each(|last| listed[last] = true);
+            let to = quoted.map_or(number.at.1, |last| self.numbers[last].at.1);
+            let own = (number.start, to);
             let found = match (&source, provision) {
                 _ if document.is_some() => Found::Skipped(DOCUMENT),
                 (Err(reason), _) => Found::Unread(reason),
@@ -340,14 +350,14 @@ impl<'a> Sentence<'a> {
                     kind,
                     key,
                     source: source.clone(),
-                    in_range,
+                    in_range: last.is_some(),
                     end,
                     own,
                 }),
             };
             let (start, end) = match (&found, document) {
                 (Found::Section(_), _) if end - start <= MAX_QUOTED => (start, end),
-                (Found::Skipped(_), Some(to)) if at.1 == group.end => (own.0, own.1 + to),
+                (Found::Skipped(_), Some(to)) if own.1 == group.end => (own.0, own.1 + to),
                 _ => own,
             };
             let bare = false;
@@ -361,34 +371,32 @@ impl<'a> Sentence<'a> {
     }
 
     /// Where `of the lease` after group `group` ends. The Act may be named elsewhere if one
-    /// stands before the group, if its number has a hyphen, or if words go on after a section,
+    /// stands before the group, if a number of it has a hyphen, or if words go on after a section,
     /// as in `the assignment under s 97 of the lease was taxed`.
     fn of_document(&self, class: Class, group: &Group) -> Option<usize> {
-        let (start, end) = group.numbers[0].0;
+        let numbers = group.numbers.iter();
+        let mut numbers = numbers.flat_map(|&(n, last)| [Some(n), last].into_iter().flatten());
+        let hyphened = |n: usize| {
+            let (start, end) = self.numbers[n].at;
+            self.text[start..end].contains(['-', '‐', '‑'])
+        };
         let rest = after(self.text, group.end);
         let to = matched(static_re!(&patterns::of_document(), 0), rest)?;
         let ends = matched(static_re!(patterns::CLAUSE_END, 0), &rest[to..]).is_some();
         let whole = ends || !matches!(class, Class::Section | Class::Division);
-        let open = group.before.is_some() || self.text[start..end].contains('-');
+        let open = group.before.is_some() || numbers.any(hyphened);
         (whole && !open).then_some(to)
     }
 
-    /// An entry for each number that is in no group, so that none is left out.
-    fn rest(&self, out: &mut Vec<Scanned>) {
-        let listed = self.groups.iter().flat_map(|group| &group.numbers);
-        let mut listed: Vec<Span> = listed.map(|number| number.0).collect();
-        // `98` in `ss 97 (see s 98) and 999` is in a later group.
-        listed.sort_unstable();
-        let mut listed = listed.into_iter().peekable();
+    /// An entry for each number that is not `listed` yet, so that none is left out.
+    fn rest(&self, out: &mut Vec<Scanned>, listed: &[bool]) {
         // Where the last entry here ends: `10 May 2026` is 1 entry.
         let mut covered = 0;
         for (i, number) in self.numbers.iter().enumerate() {
-            while listed.next_if(|span| span.1 < number.at.1).is_some() {}
-            let in_group = listed.peek().is_some_and(|span| span.0 <= number.at.0);
-            if in_group || number.at.1 <= covered {
+            if listed[i] || number.at.1 <= covered {
                 continue;
             }
-            let ((start, end), found) = match self.shape(i) {
+            let ((start, end), found) = match self.shape(i, false) {
                 Some((span, reason)) => (span, Found::Skipped(reason)),
                 None => ((number.start, number.at.1), Found::Unread(number.unread())),
             };
