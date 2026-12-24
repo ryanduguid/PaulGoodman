@@ -858,7 +858,13 @@ fn cite_check(dir: &Path, draft: &str, extra: &[&str]) -> (i32, String) {
     let mut args = vec!["search", "cite-check", "index.sqlite", "draft.md"];
     args.extend(extra);
     let (code, out, err) = fadden(&args, dir);
-    assert!(err.is_empty(), "{err}");
+    // `--json` puts its count on stderr, as stdout holds only the entries.
+    if extra.contains(&"--json") {
+        assert!(err.contains(" citations: "), "{err}");
+        assert_eq!(err.lines().count(), 1, "{err}");
+    } else {
+        assert!(err.is_empty(), "{err}");
+    }
     (code, out)
 }
 

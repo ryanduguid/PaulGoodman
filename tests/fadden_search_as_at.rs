@@ -702,8 +702,8 @@ fn cite_check_refuses_a_named_title_even_with_no_citation() {
     let (code, out, _) = dated(Some(SUPERSEDED), true);
     assert_eq!(code, 1, "{out}");
     assert_eq!(json_lines(&out)[0]["refused"], true);
-    assert_eq!(dated(Some(CURRENT), false).0, 0);
-    assert_eq!(dated(None, false).0, 0);
+    assert_eq!(dated(Some(CURRENT), false).0, 3);
+    assert_eq!(dated(None, false).0, 3);
 }
 
 #[test]

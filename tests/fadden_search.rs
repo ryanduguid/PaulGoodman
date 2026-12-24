@@ -2057,7 +2057,7 @@ fn cite_check_gives_each_citation_one_outcome_against_the_build() {
             (4, "5", "superseded"),
             (5, "9", "not_held"),
             (6, "9", "not_held"),
-            (7, "2-1", "ambiguous"),
+            (7, "", "unread"),
             (8, "2-1", "multi_section"),
             (9, "2-1", "resolved"),
             (9, "3-1", "resolved"),
@@ -2093,7 +2093,7 @@ See section 2-1.\nAnd see section 2-1";
         found,
         [
             (1, "assumed", ""),
-            (2, "ambiguous", "its sentence may name another source"),
+            (2, "unread", "its sentence may name another source"),
             (4, "assumed", ""),
             (5, "assumed", ""),
         ]
@@ -2105,7 +2105,7 @@ fn cite_check_pins_each_result_to_the_build() {
     let c = case();
     let connection = built(&c);
     let report = search::cite_check(&connection, "See section 2-1 of the ITAA 1997 Act.", None);
-    assert_eq!(values(report.unwrap())[0]["outcome"], "not_held");
+    assert_eq!(values(report.unwrap())[0]["outcome"], "unread");
     let report = search::cite_check(
         &connection,
         "See section 2-1 of the Sample Levy Act 2099.",
@@ -2151,8 +2151,8 @@ fn cite_check_exits_1_on_anything_unresolved_and_refuses_bad_input() {
     assert!(out.contains("not a check today"));
     assert!(out.contains(search::NOTICE));
     let (code, out, _) = check(&["empty.md"]);
-    assert_eq!(code, 0);
-    assert!(out.contains("0 citations"));
+    assert_eq!(code, 3);
+    assert!(out.contains("0 citations: no citations read."));
     let (code, out, _) = check(&["bad.md", "--title", ACT, "--json"]);
     assert_eq!(code, 1);
     let item: Value = serde_json::from_str(out.trim()).unwrap();
@@ -2212,14 +2212,7 @@ fn cite_check_does_not_give_a_name_it_cannot_read_to_the_title_flag() {
         .collect();
     assert_eq!(
         outcomes,
-        [
-            "ambiguous",
-            "ambiguous",
-            "ambiguous",
-            "ambiguous",
-            "assumed",
-            "assumed"
-        ]
+        ["unread", "unread", "unread", "unread", "assumed", "assumed"]
     );
     let inside = checked(&connection, "See section 2-1 in Division 2.", Some(ACT));
     assert_eq!(inside[0].2, "assumed");
@@ -2246,7 +2239,7 @@ fn cite_check_fails_closed_on_any_source_after_a_citation() {
         "See section 1 in Schedule 1 to the regulations.",
     ] {
         let report = checked(&connection, draft, Some(ACT));
-        assert_eq!(report[0].2, "ambiguous", "{draft}");
+        assert_eq!(report[0].2, "unread", "{draft}");
         assert!(report[0].3.is_empty(), "{draft}");
     }
     for draft in [
@@ -2274,7 +2267,7 @@ fn cite_check_gives_the_title_flag_only_this_act_or_its_provisions() {
     ] {
         assert_eq!(
             checked(&connection, draft, Some(ACT))[0].2,
-            "ambiguous",
+            "unread",
             "{draft}"
         );
     }
@@ -2317,7 +2310,7 @@ fn cite_check_keeps_a_purpose_phrase_with_the_title_flag() {
     ] {
         assert_eq!(
             checked(&connection, draft, Some(ACT))[0].2,
-            "ambiguous",
+            "unread",
             "{draft}"
         );
     }
@@ -2327,7 +2320,7 @@ fn cite_check_keeps_a_purpose_phrase_with_the_title_flag() {
 fn cite_check_reads_the_whole_sentence_before_trusting_the_title_flag() {
     let c = case();
     let connection = built(&c);
-    let ambiguous = [
+    let unread = [
         // Names the citation pattern does not read.
         "See section 2-1 of the Sample Levy Ordinance.",
         "See section 2-1 under the Fabricated Code.",
@@ -2375,7 +2368,7 @@ fn cite_check_reads_the_whole_sentence_before_trusting_the_title_flag() {
         "See section 2-1 of the other act.",
         "See section 2-1 under the tax laws.",
         "See section 2-1 under the by-law.",
-        // Harmless, and ambiguous all the same: the safe failure.
+        // Harmless, and unread all the same: the safe failure.
         "See section 2-1 as the Commissioner allows.",
         "See section 2-1 in order to deduct.",
         "See section 2-1, the general rule.",
@@ -2400,9 +2393,9 @@ fn cite_check_reads_the_whole_sentence_before_trusting_the_title_flag() {
         "See section 2-1. The Sample Levy Ordinance differs.",
         "See section 2-1\n\nSample Levy Ordinance",
     ];
-    let wrong: Vec<(&str, String)> = ambiguous
+    let wrong: Vec<(&str, String)> = unread
         .iter()
-        .map(|draft| (*draft, "ambiguous"))
+        .map(|draft| (*draft, "unread"))
         .chain(assumed.iter().map(|draft| (*draft, "assumed")))
         .filter_map(|(draft, want)| {
             let got = checked(&connection, draft, Some(ACT)).remove(0).2;
@@ -2434,13 +2427,10 @@ fn cited_corpus(c: &Case) -> rusqlite::Connection {
 fn cite_check_never_resolves_a_citation_that_names_no_act() {
     let c = case();
     let connection = cited_corpus(&c);
-    let ambiguous = [
+    let unread = [
         "See section 2-1 of the regs.",
         "See section 2-1 of the bill.",
         "See section 2-1 of the constitution.",
-        "See section 2-1 of this report.",
-        "See section 2-1 of this agreement.",
-        "Paragraph 2-1 of the judgment.",
         "See Division 2 of the regs.",
         "See section 2-1; cf. Sample Levy Ordinance 2000.",
         "See section 2-1 (cf. Smith v Jones).",
@@ -2449,26 +2439,9 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
         "See section 2-1, viz. Sample Levy Ordinance 2000.",
         "See section 2-1, etc. Sample Levy Ordinance 2000.",
         "See section 2-1 at reg. Sample Levy Ordinance 2000.",
-        "ITAA 1936 section 2-1.",
-        "Corporations Act 2001 section 2-1.",
         "See section 5 of the Other Sample Act 2099 and section 2-1.",
         "See section 2-1 of the ITAA 1997 and section 3-1.",
-        "See section 2-1 of the _ITAA 1936_.",
-        "See section 2-1 of the _Regulations_.",
-        "See section 2-1 of the _Income Tax Assessment Act 1997_ regulations.",
-        "See section 2-1 of the _ITAA 1997_ bill.",
         "Section 2-1 allows a deduction for GST.",
-    ];
-    let assumed = [
-        "See section 2-1.",
-        "See section 2-1 of this Act.",
-        "See Division 2.",
-        "- See section 2-1.",
-        "See section 2-1 of no. 38 of 1936.",
-        "See section 2-1 of \u{c9}ire.",
-        "See section 2-1\n\nof the regulations.",
-    ];
-    let not_held = [
         "See section 2-1 of the Income Tax Assessment Act 1997 Regulations.",
         "See section 2-1 of the Income Tax Assessment Act 1997 Amendment Act 2100.",
         "See section 2-1 of the Sample Levy Act 2099 Rules.",
@@ -2479,7 +2452,29 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
         "See section 2-1 of the *Income Tax Assessment Act 1997* Regulations.",
         "See section 2-1 of the Income Tax Assessment Act 1997 bill.",
         "See section 2-1 of the Sample Levy Act 2099 ruling.",
+        "See section 2-1 of the _Regulations_.",
+        "See section 2-1 of the _Income Tax Assessment Act 1997_ regulations.",
+        "See section 2-1 of the _ITAA 1997_ bill.",
+        "See section 2-1 of this report.",
+        "See section 2-1 of this agreement.",
+        "Paragraph 2-1 of the judgment.",
+        "See section 2-1 of no. 38 of 1936.",
     ];
+    let assumed = [
+        "See section 2-1.",
+        "See section 2-1 of this Act.",
+        "See Division 2.",
+        "- See section 2-1.",
+        "See section 2-1 of \u{c9}ire.",
+        "See section 2-1\n\nof the regulations.",
+    ];
+    let not_held = [
+        "ITAA 1936 section 2-1.",
+        "Corporations Act 2001 section 2-1.",
+        "See section 2-1 of the _ITAA 1936_.",
+    ];
+    // The last entry is a clause of a document.
+    let skipped = ["See section 2-1 and clause 2 of the agreement."];
     let named = [
         "See section 2-1 of the Sample Levy Act 2099.",
         "See section 2-1 of the Income Tax Assessment Act 1997.",
@@ -2487,9 +2482,10 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
         "See section 2-1 of the *Income Tax Assessment Act 1997*.",
     ];
     let wrong: Vec<(&str, String)> = [
-        (&ambiguous[..], "ambiguous"),
+        (&unread[..], "unread"),
         (&assumed[..], "assumed"),
         (&not_held[..], "not_held"),
+        (&skipped[..], "skipped"),
         (&named[..], "resolved"),
     ]
     .into_iter()
@@ -2500,11 +2496,14 @@ fn cite_check_never_resolves_a_citation_that_names_no_act() {
     })
     .collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
-    let report = values(search::cite_check(&connection, ambiguous[8], Some(ACT)).unwrap());
+    let report = values(search::cite_check(&connection, unread[5], Some(ACT)).unwrap());
     assert_eq!(report[0]["reason"], "its sentence may name another source");
     let report = values(search::cite_check(&connection, "See section 2-1.", None).unwrap());
-    assert_eq!(report[0]["outcome"], "ambiguous");
-    assert_eq!(report[0]["reason"], "no title is named");
+    assert_eq!(report[0]["outcome"], "unread");
+    assert_eq!(
+        report[0]["reason"],
+        "the text does not clearly give it an Act"
+    );
     let draft = "See section 1 of the Sample Levy Act 2099.";
     let report = values(search::cite_check(&connection, draft, None).unwrap());
     assert_eq!(report[0]["outcome"], "ambiguous");

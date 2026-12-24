@@ -33,6 +33,10 @@ use crate::pypath::PyPath;
 use crate::pyre::{self, S as DOTALL};
 use crate::pyvalue::{self, dumps_line, py_eq, repr, str_for_stderr, type_name};
 
+mod cite_patterns;
+mod cite_scan;
+use cite_scan::{Cited, Found, NO_ACT, Scanned, Section};
+
 const SCHEMA: &str = "5";
 pub const STEM_NOTICE: &str = "Word-form matches are not quotation matches.";
 
@@ -2775,7 +2779,7 @@ fn holds_rulings(connection: &Connection) -> Result<bool, Exc> {
 }
 
 /// What `cite-check` calls a citation, in the order its summary lists them.
-const OUTCOMES: [&str; 7] = [
+const OUTCOMES: [&str; 8] = [
     "resolved",
     "assumed",
     "container_level",
@@ -2783,7 +2787,11 @@ const OUTCOMES: [&str; 7] = [
     "multi_section",
     "not_held",
     "superseded",
+    "unread",
 ];
+/// What `cite-check` calls text with the shape of a citation that the words beside it
+/// show is something else. It has no effect on the exit code.
+const SKIPPED: &str = "skipped";
 /// The 3 that let `cite-check` exit 0.
 const CLEAN_OUTCOMES: [&str; 3] = ["resolved", "assumed", "container_level"];
 /// What a quotation is graded, in the order the summary lists them. A quotation not
@@ -2855,12 +2863,10 @@ impl Breaks {
     }
 }
 
-/// Whether the sentence around a citation ending at `end` may name a source, so that
+/// Whether the sentence around a citation may name a source, so that
 /// `--title` cannot stand in for the Act. A sentence's own capitalised first word does
 /// not count, but `ITAA 1936 section 8-1` opens with a name and does.
-fn sentence_names_a_source(draft: &str, breaks: &Breaks, end: usize) -> bool {
-    let (start, stop) = breaks.sentence_around(end);
-    let sentence = &draft[start..stop];
+fn sentence_names_a_source(sentence: &str) -> bool {
     let opening = pyre::re(r"\W*[A-Z]?[a-z]*\b", 0)
         .match_at(sentence, 0)
         .map_or(0, |found| found.get(0).expect("group 0").end());
@@ -2877,8 +2883,17 @@ are fairly quoted, authorised text or the law at any date. Distinct means no oth
     };
 }
 
+/// What `cite-check` promises, in its help and after every report.
+macro_rules! cite_check_scope {
+    () => {
+        "cite-check judges the citations it recognises, in the forms BUILD.md lists, and can \
+miss others, so a person still reads the draft."
+    };
+}
+
 const CITE_CHECK_NOTICE: &str = concat!(
-    "A resolved citation names its Act and a provision this build holds. An \
+    cite_check_scope!(),
+    " A resolved citation names its Act and a provision this build holds. An \
 assumed citation names no Act in its sentence, so it shows only that --title holds the \
 provision, not that the author meant that title. Neither shows \
 that the provision says what the draft claims or applied at any date. A quotation is read \
@@ -2887,8 +2902,9 @@ section. ",
     grade_meaning!(),
     " Current and \
 superseded are this build's record from the Register, not a check today; a later amendment can \
-outdate them. Forms refs does \
-not read, such as s 8-1, are not counted."
+outdate them. Unread means check this by hand: the number was not checked against \
+section rows. Skipped numbers, such as dates and amounts, are not citations. Exit codes: 0 clean, \
+1 unresolved or quote/date failure, 2 usage error, 3 no citations read, 4 unread items present."
 );
 
 const QUOTE_NOTICE: &str = concat!(
@@ -2933,30 +2949,30 @@ fn title_names(connection: &Connection) -> Result<BTreeMap<String, String>, Exc>
     Ok(names)
 }
 
-/// The title a citation reaches and, when it cannot reach one, why that is `ambiguous`.
-/// A bare citation reaches `own` only if nothing in its sentence may name a source. A
-/// named title must end where the name does. A name that is not held has no reason.
+struct CiteContext<'a> {
+    connection: &'a Connection,
+    own: Option<&'a str>,
+    names: &'a BTreeMap<String, String>,
+    commonwealth_titles: bool,
+    digest: &'a Json,
+    quotes: &'a DraftQuotes,
+}
+
+/// The title a citation reaches and, when it cannot reach one, why that is `ambiguous`. A
+/// name that is not held has no reason.
 fn citation_target(
-    draft: &str,
-    breaks: &Breaks,
-    end: usize,
-    act: Option<&str>,
-    own: Option<&str>,
-    names: &BTreeMap<String, String>,
+    ctx: &CiteContext<'_>,
+    source: &Cited,
 ) -> (Option<String>, Option<&'static str>) {
-    let lookup = |name: &str| names.get(name).cloned();
-    if act.is_some() {
-        if !ends_name(draft, end, lookup) {
-            return (None, None);
+    match source {
+        Cited::Two => (None, Some("the text names 2 Acts for it")),
+        Cited::Unnamed => (ctx.own.map(str::to_string), None),
+        Cited::Named(name) => {
+            match resolve_candidate_title(name, ctx.names, ctx.commonwealth_titles) {
+                Ok(target) => (target, None),
+                Err(reason) => (None, Some(reason)),
+            }
         }
-    } else if own.is_none() {
-        return (None, Some("no title is named"));
-    } else if sentence_names_a_source(draft, breaks, end) {
-        return (None, Some("its sentence may name another source"));
-    }
-    match cited_title(draft, end, act, own, lookup) {
-        Some(rid) if rid == SHARED_NAME => (None, Some("2 titles share this name")),
-        target => (target, None),
     }
 }
 
@@ -3052,9 +3068,6 @@ const TITLE_FIELDS: [&str; 6] = [
     "register_page",
     "source_url",
 ];
-
-/// One citation found in a draft: kind, key, the Act it names, its text and where it ends.
-type FoundCitation = (String, String, Option<String>, String, usize);
 
 /// How many rows other than `row_id` hold all of `quote`. FTS finds the rows with its
 /// words in order, reading the NFKC quotation with the tokeniser that read each row, so a
@@ -3203,6 +3216,15 @@ struct DraftQuotes {
     breaks: Breaks,
 }
 
+impl DraftQuotes {
+    /// Whether the text at `at` is in a quotation that a citation's entry lists.
+    fn lists(&self, at: usize) -> bool {
+        let holds = |q: &&Quotation| q.start < at && at < q.end;
+        let beside = |q: &Quotation| self.citations.iter().any(|c| q.in_sentence(c.1));
+        self.all.iter().find(holds).is_some_and(beside)
+    }
+}
+
 /// Each quotation in the sentence around a citation ending at `end`, compared with `row`
 /// if there is one. A citation inside a quotation is what is quoted, not its source, so
 /// it does not answer for that quotation if another citation beside it can; if none can,
@@ -3228,30 +3250,57 @@ fn sentence_quotations(
     Ok(Json::Array(reports.collect::<Result<_, _>>()?))
 }
 
-/// The report object for one citation: the outcome, then the rows and build behind it.
-fn citation_report(
-    connection: &Connection,
-    draft: &str,
-    item: FoundCitation,
-    own: Option<&str>,
-    names: &BTreeMap<String, String>,
-    digest: &Json,
-    quotes: &DraftQuotes,
-) -> Result<Json, Exc> {
-    let (kind, key, act, citation, end) = item;
-    let breaks = &quotes.breaks;
-    let (target, reason) = citation_target(draft, breaks, end, act.as_deref(), own, names);
+/// The report object for citation-like text that was `unread` or `skipped`, in a
+/// citation's fields.
+fn unchecked_report(line: usize, text: &str, outcome: &str, reason: &str, digest: &Json) -> Json {
+    let mut fields = vec![
+        ("line".into(), Json::Int(line.into())),
+        ("citation".into(), Json::str(text)),
+        ("kind".into(), Json::str(outcome)),
+        ("key".into(), Json::str("")),
+        ("cited_act".into(), Json::Null),
+        ("outcome".into(), Json::str(outcome)),
+        ("reason".into(), Json::str(reason)),
+        ("register_id".into(), Json::Null),
+        ("rows".into(), Json::Array(Vec::new())),
+        ("text".into(), Json::Null),
+        ("nearest".into(), Json::Null),
+        ("quotations".into(), Json::Array(Vec::new())),
+    ];
+    fields.extend(build_fields(None, digest));
+    object(fields)
+}
+
+/// The fields that every entry of the report ends with: the build of the title it reached.
+fn build_fields(title: Option<&[(String, Json)]>, digest: &Json) -> Vec<(String, Json)> {
+    let from_title = |name| title.map_or(Json::Null, |title| field(title, name).clone());
+    let mut fields: Vec<_> = TITLE_FIELDS
+        .iter()
+        .map(|name| (name.to_string(), from_title(name)))
+        .collect();
+    fields.push(("sources_sha256".into(), digest.clone()));
+    fields
+}
+
+/// The report object for one citation: the outcome, then the rows and build behind it. It
+/// has the verbatim text of the one row that a section reached.
+fn citation_report(ctx: &CiteContext<'_>, section: Section, citation: &str) -> Result<Json, Exc> {
+    let (kind, key, end) = (section.kind, section.key, section.end);
+    let act = match &section.source {
+        Cited::Named(name) => Some(name.clone()),
+        _ => None,
+    };
+    let (target, reason) = citation_target(ctx, &section.source);
     let (rows, held) = match &target {
-        Some(rid) => cited_rows(connection, rid, &kind, &key)?,
+        Some(rid) => cited_rows(ctx.connection, rid, kind, &key)?,
         None => (Vec::new(), None),
     };
-    let from_title = |name: &str| held.as_ref().map_or(Json::Null, |t| field(t, name).clone());
-    let range = pyre::re(&format!(r"\s+to\s+(?:{LABEL})"), 0);
+    let current = |title: &[(String, Json)]| field(title, "version_is_current").truthy();
     let outcome = citation_outcome(
-        range.match_at(draft, end).is_some(),
+        section.in_range,
         reason.is_some(),
         rows.len(),
-        from_title("version_is_current").truthy(),
+        held.as_deref().is_some_and(current),
         kind == "section",
         act.is_none(),
     );
@@ -3259,22 +3308,19 @@ fn citation_report(
     let row_ids: Vec<Json> = rows.iter().map(|r| field(r, "row_id").clone()).collect();
     let graded = matches!(outcome, "resolved" | "assumed") && kind == "section";
     let row = row_ids.first().filter(|_| graded);
-    let quotations = sentence_quotations(connection, end, quotes, row)?;
-    // The verbatim text of the one row a section citation reached.
-    let text = rows
-        .first()
-        .filter(|_| graded)
-        .map_or(Json::Null, |r| field(r, "text").clone());
+    let quotations = sentence_quotations(ctx.connection, end, ctx.quotes, row)?;
+    let one = rows.first().filter(|_| graded);
+    let text = one.map_or(Json::Null, |r| field(r, "text").clone());
     let nearest = match &target {
         Some(rid) if outcome == "not_held" && kind == "section" => {
-            Json::Array(nearest_sections(connection, rid, &key)?)
+            Json::Array(nearest_sections(ctx.connection, rid, &key)?)
         }
         _ => Json::Null,
     };
     let mut fields = vec![
-        ("line".into(), Json::Int(breaks.line(end).into())),
-        ("citation".into(), Json::str(&citation)),
-        ("kind".into(), Json::str(&kind)),
+        ("line".into(), Json::Int(ctx.quotes.breaks.line(end).into())),
+        ("citation".into(), Json::str(citation)),
+        ("kind".into(), Json::str(kind)),
         ("key".into(), Json::str(&key)),
         ("cited_act".into(), text_or_null(act)),
         ("outcome".into(), Json::str(outcome)),
@@ -3285,10 +3331,7 @@ fn citation_report(
         ("nearest".into(), nearest),
         ("quotations".into(), quotations),
     ];
-    for name in TITLE_FIELDS {
-        fields.push((name.into(), from_title(name)));
-    }
-    fields.push(("sources_sha256".into(), digest.clone()));
+    fields.extend(build_fields(held.as_deref(), ctx.digest));
     Ok(object(fields))
 }
 
@@ -3301,25 +3344,73 @@ pub fn cite_check(
     title: Option<&str>,
 ) -> Result<Vec<Json>, Exc> {
     let own = given_title(connection, title)?;
+    let commonwealth_titles = index_source(connection)?.is_none();
     let names = title_names(connection)?;
     let digest = sources_digest(connection)?;
-    let found = citations(draft);
+    let read = cite_scan::marked(draft);
+    let mut scanned = cite_scan::scan(&read, &names);
     let all = quotes::quotations(draft);
     let breaks = Breaks::new(draft);
-    let spans = |item: &FoundCitation| (item.4, breaks.sentence_around(item.4));
-    let spans = found.iter().filter(|_| !all.is_empty()).map(spans);
+    settle(&mut scanned, &read, &breaks, own.is_some());
+    let ends = scanned.iter().filter_map(|entry| match &entry.found {
+        Found::Section(section) if !all.is_empty() => Some(section.end),
+        _ => None,
+    });
     let draft_quotes = DraftQuotes {
-        citations: spans.collect(),
+        citations: ends.map(|end| (end, breaks.sentence_around(end))).collect(),
         all,
         breaks,
     };
-    found
-        .into_iter()
-        .map(|item| {
-            let own = own.as_deref();
-            citation_report(connection, draft, item, own, &names, &digest, &draft_quotes)
-        })
-        .collect()
+    // A quotation is listed under its citation, with any numbers it holds.
+    scanned.retain(|entry| !entry.bare || !draft_quotes.lists(entry.start));
+    let ctx = CiteContext {
+        connection,
+        own: own.as_deref(),
+        names: &names,
+        commonwealth_titles,
+        digest: &digest,
+        quotes: &draft_quotes,
+    };
+    let report = |entry: Scanned| {
+        let citation = cite_scan::single_spaced(&draft[entry.start..entry.end]);
+        let line = draft_quotes.breaks.line(entry.end);
+        match entry.found {
+            Found::Section(section) => citation_report(&ctx, section, &citation),
+            Found::Unread(why) => Ok(unchecked_report(line, &citation, "unread", why, &digest)),
+            Found::Skipped(why) => Ok(unchecked_report(line, &citation, SKIPPED, why, &digest)),
+        }
+    };
+    scanned.into_iter().map(report).collect()
+}
+
+/// Make each section that has no Act `unread`, unless `--title` gives 1 (`titled`) and
+/// nothing in its sentence may name another source.
+fn settle(scanned: &mut [Scanned], draft: &str, breaks: &Breaks, titled: bool) {
+    // The last sentence looked up, so that a sentence of many citations is read once.
+    let mut last = ((0, 0), false);
+    for entry in scanned {
+        let Found::Section(Section {
+            source: Cited::Unnamed,
+            end,
+            own,
+            ..
+        }) = &entry.found
+        else {
+            continue;
+        };
+        let (own, around) = (*own, breaks.sentence_around(*end));
+        if titled && around != last.0 {
+            last = (around, sentence_names_a_source(&draft[around.0..around.1]));
+        }
+        let why = match (titled, last.1) {
+            (false, _) => NO_ACT,
+            (true, true) => "its sentence may name another source",
+            (true, false) => continue,
+        };
+        // Each number of its list has its own entry.
+        (entry.start, entry.end) = own;
+        entry.found = Found::Unread(why);
+    }
 }
 
 fn source_line(connection: &Connection) -> Result<String, Exc> {
@@ -3478,7 +3569,7 @@ fn query_arguments(parser: Parser) -> Parser {
 /// Apart from `parser`, whose usage line is frozen by the Python parity fixtures.
 fn cite_check_parser() -> Parser {
     Parser::new("python -m fadden search cite-check")
-        .description("Report how each citation in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached.")
+        .description(concat!("Report how each citation read in a UTF-8 draft resolves against an index, and how any quotation in its sentence compares with the row reached. ", cite_check_scope!(), " Exits 0 when every read citation and quotation is clean, 1 on any unresolved citation, bad quotation, date refusal or input error, 2 on usage error, 3 when no citation is read and nothing is unread, and 4 when anything is unread, which means it needs checking by hand (precedence: 1, 4, 3, 0). A number in one of the shapes that BUILD.md lists as no citation, such as a date or an amount, is listed as skipped and does not change the exit code; any other number it reads is unread."))
         .arg(Action::positional("index"))
         .arg(Action::positional("draft"))
         .arg(Action::option("--title").help("register id to check a citation naming no Act against; it is reported as assumed, never resolved"))
@@ -3487,7 +3578,7 @@ fn cite_check_parser() -> Parser {
                 .metavar("DATE")
                 .help("report each cited title's status on this YYYY-MM-DD; any status but captured exits 1"),
         )
-        .arg(Action::flag("--json").help("print one object per citation"))
+        .arg(Action::flag("--json").help("print one object per citation, unread item and skipped item; outcome says which"))
 }
 
 /// Apart from `parser` for the same reason as `cite_check_parser`.
@@ -3540,7 +3631,12 @@ fn outcome_of(item: &Json) -> String {
 
 /// A citation's quotations.
 fn quotations_of(item: &Json) -> &[Json] {
-    match item.at("quotations") {
+    list_of(item, "quotations")
+}
+
+/// The array `name` of a report entry, or nothing if it is null.
+fn list_of<'a>(item: &'a Json, name: &str) -> &'a [Json] {
+    match item.at(name) {
         Json::Array(found) => found,
         _ => &[],
     }
@@ -3621,51 +3717,83 @@ fn print_quotation_totals(report: &[Json], run: &mut Run) {
     ));
 }
 
-fn print_citations(report: &[Json], connection: &Connection, run: &mut Run) -> Result<(), Exc> {
-    for item in report {
-        let s = |k: &str| pyvalue::py_str(item.at(k));
-        let why = item.at("reason").as_str().unwrap_or_default();
-        let rows = match item.at("rows") {
-            Json::Array(ids) => ids
-                .iter()
-                .map(|id| object(vec![("row_id".into(), id.clone())]))
-                .collect(),
-            _ => Vec::new(),
-        };
-        run.print(&format!(
-            "line {}: {}: {}: {}",
-            s("line"),
-            s("outcome"),
-            s("citation"),
-            format!("{} {why}", shown_rows(&rows)).trim()
-        ));
-        if let Json::Array(nearest) = item.at("nearest")
-            && !nearest.is_empty()
-        {
-            let held: Vec<String> = nearest.iter().map(pyvalue::py_str).collect();
-            run.print(&format!("  nearest held sections: {}", held.join(", ")));
-        }
-        if let Some(line) = standing_line(item.at("as_at")) {
-            run.print(&line);
-        }
-        for quotation in quotations_of(item) {
-            print_quotation(quotation, run);
-        }
+/// The skipped entries of a report, under their own heading.
+fn print_skipped(skipped: &[&Json], run: &mut Run) {
+    if skipped.is_empty() {
+        return;
     }
-    print_quotation_totals(report, run);
+    run.print("Skipped, as the text beside each shows it is not a citation of legislation:");
+    for item in skipped {
+        let s = |k: &str| pyvalue::py_str(item.at(k));
+        let (line, citation) = (s("line"), s("citation"));
+        run.print(&format!("line {line}: {citation}: {}", s("reason")));
+    }
+}
+
+/// One entry of a report other than a skipped one, with its title's standing and its
+/// quotations.
+fn print_citation(item: &Json, run: &mut Run) {
+    let s = |k: &str| pyvalue::py_str(item.at(k));
+    let why = item.at("reason").as_str().unwrap_or_default();
+    let row = |id: &Json| object(vec![("row_id".into(), id.clone())]);
+    let rows: Vec<Json> = list_of(item, "rows").iter().map(row).collect();
+    run.print(&format!(
+        "line {}: {}: {}: {}",
+        s("line"),
+        s("outcome"),
+        s("citation"),
+        format!("{} {why}", shown_rows(&rows)).trim()
+    ));
+    let nearest = list_of(item, "nearest");
+    if !nearest.is_empty() {
+        let held: Vec<String> = nearest.iter().map(pyvalue::py_str).collect();
+        run.print(&format!("  nearest held sections: {}", held.join(", ")));
+    }
+    if let Some(line) = standing_line(item.at("as_at")) {
+        run.print(&line);
+    }
+    for quotation in quotations_of(item) {
+        print_quotation(quotation, run);
+    }
+}
+
+/// How many citations were read, by outcome. An unread number with no provision word, such as
+/// the 5 of `5 clients`, is counted apart.
+fn citation_totals(report: &[Json]) -> String {
+    let (numbers, read): (Vec<&Json>, Vec<&Json>) = report
+        .iter()
+        .partition(|item| item.at("reason").as_str() == Some(cite_scan::NO_WORD));
+    let numbers = numbers.len();
+    let outcomes: Vec<String> = read.into_iter().map(outcome_of).collect();
+    let count = |name: &str| outcomes.iter().filter(|outcome| *outcome == name).count();
     let counted: Vec<String> = OUTCOMES
         .iter()
-        .map(|name| {
-            let count = report.iter().filter(|i| outcome_of(i) == *name).count();
-            format!("{count} {name}")
-        })
-        .filter(|part| !part.starts_with("0 "))
+        .map(|name| (count(name), name))
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, name)| format!("{count} {name}"))
         .collect();
-    run.print(&format!(
-        "{} citations: {}. {CITE_CHECK_NOTICE}",
-        report.len(),
+    let summary = if counted.is_empty() {
+        "no citations read".to_string()
+    } else {
         counted.join(", ")
-    ));
+    };
+    let citations = report.len() - count(SKIPPED) - numbers;
+    let numbers = match numbers {
+        0 => String::new(),
+        numbers => format!(" Other numbers unread: {numbers}."),
+    };
+    format!("{citations} citations: {summary}.{numbers}")
+}
+
+fn print_citations(report: &[Json], connection: &Connection, run: &mut Run) -> Result<(), Exc> {
+    let (skipped, read): (Vec<&Json>, Vec<&Json>) =
+        report.iter().partition(|item| outcome_of(item) == SKIPPED);
+    for item in &read {
+        print_citation(item, run);
+    }
+    print_skipped(&skipped, run);
+    print_quotation_totals(report, run);
+    run.print(&format!("{} {CITE_CHECK_NOTICE}", citation_totals(report)));
     if report.iter().any(|item| item.get("as_at").is_some()) {
         run.print(as_at::CAPTURED_MEANS);
     }
@@ -3689,22 +3817,46 @@ fn execute_cite_check(args: &crate::argparse::Namespace, run: &mut Run) -> Resul
         for item in &report {
             run.print_points(&dumps_line(item, false))?;
         }
+        // Stdout holds only the entries.
+        let totals = citation_totals(&report);
+        run.eprint(&format!("{totals} {}", cite_check_scope!()));
     } else {
         print_citations(&report, &connection, run)?;
     }
     print_refusals(&refusals, args.flag("json"), run)?;
-    let clean = report.iter().all(|item| {
+    Ok(cite_check_code(&report, !refusals.is_empty()))
+}
+
+/// The exit code of a report: 1 for a failure, or else 4 for unread text, 3 for no
+/// citation and 0. Skipped entries do not count.
+fn cite_check_code(report: &[Json], refused: bool) -> i32 {
+    let fails = |item: &Json| {
         let standing = item.at("as_at");
         let unheld = !matches!(standing, Json::Null)
             && standing.at("status").as_str() != Some(as_at::CAPTURED);
-        !unheld
-            && CLEAN_OUTCOMES.contains(&outcome_of(item).as_str())
-            && quotations_of(item).iter().all(|quotation| {
-                let grade = quotation.at("grade").as_str();
-                grade.is_some_and(|grade| CLEAN_GRADES.contains(&grade))
-            })
-    });
-    Ok(i32::from(!clean || !refusals.is_empty()))
+        let bad_quote = quotations_of(item).iter().any(|quotation| {
+            let grade = quotation.at("grade").as_str();
+            !grade.is_some_and(|grade| CLEAN_GRADES.contains(&grade))
+        });
+        unheld || !CLEAN_OUTCOMES.contains(&outcome_of(item).as_str()) || bad_quote
+    };
+    let (mut read, mut unread, mut failed) = (false, false, refused);
+    for item in report {
+        match outcome_of(item).as_str() {
+            SKIPPED => {}
+            "unread" => unread = true,
+            _ => {
+                read = true;
+                failed |= fails(item);
+            }
+        }
+    }
+    match (failed, unread, read) {
+        (true, ..) => 1,
+        (_, true, _) => 4,
+        (.., false) => 3,
+        _ => 0,
+    }
 }
 
 /// Exits 0 only if the row holds the quotation, `exact` or `normalised`.
