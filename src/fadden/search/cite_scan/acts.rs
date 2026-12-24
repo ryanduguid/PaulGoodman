@@ -172,8 +172,18 @@ impl Sentence<'_> {
                     Ok(Cited::Two)
                 }
             }
+            (_, Some((j, 1, _))) if self.may_start_clause(j, first.start) => Err(OPEN_ACT),
             (_, Some((j, ..))) => self.act_last(j),
         }
+    }
+
+    /// Whether Act `i`, after a comma, may start a clause of its own and not belong to the
+    /// provision at `start`, as in `Despite s 8-1, ITAA 1936 applies`. It does belong if it
+    /// ends its clause or if the provision opens one.
+    fn may_start_clause(&self, i: usize, start: usize) -> bool {
+        let rest = after(self.text, self.acts[i].end);
+        matched(static_re!(patterns::CLAUSE_END, 0), rest).is_none()
+            && !self.opens_clause(start, static_re!(patterns::PROVISION_OPENS, 0))
     }
 
     /// Act `i` as the source of a section before it. Words that may go on with its name
@@ -210,6 +220,7 @@ impl Sentence<'_> {
             next.is_some_and(|next| next.start < group.end + to) && self.taken[i + 1]
         };
         if second
+            || self.another_year(group.end)
             || next
             || self.contrast <= act.start
             || (comma && !self.opens(i))
@@ -230,23 +241,37 @@ impl Sentence<'_> {
     /// section that follows only then: `Subject to the ITAA 1936, s 8 applies` does not say
     /// whose section it is.
     pub(super) fn opens(&self, i: usize) -> bool {
-        let start = self.acts[i].start;
+        self.opens_clause(self.acts[i].start, static_re!(patterns::ACT_OPENS, 0))
+    }
+
+    /// Whether `opening` is all that stands between the start of a clause and `start`.
+    fn opens_clause(&self, start: usize, opening: &pyre::Re) -> bool {
         let lead = before(self.text, start);
         let clause = lead.rfind([';', ':', '(', '[']);
         let marker = self.marker.map_or(0, |marker| marker.1);
         let from = clause.map_or(marker, |at| start - lead.len() + at + 1);
-        whole(static_re!(patterns::ACT_OPENS, 0), &self.text[from..start]).is_some()
+        whole(opening, &self.text[from..start]).is_some()
     }
 
     /// Whether the next Act after `i` that is not the same one has no provision beside it and
     /// is in the same clause, which a semicolon ends. `s 5 of the ITAA 1936 or the ITAA 1997`
     /// may be of either.
     fn another_after(&self, i: usize) -> bool {
+        if self.another_year(self.acts[i].end) {
+            return true;
+        }
         let same = |j: &usize| !self.taken[*j] && !self.is_stray(*j, i);
         let next = (i + 1..self.acts.len()).find(|j| !same(j));
         next.is_some_and(|j| {
             self.is_stray(j, i) && !self.text[self.acts[i].end..self.acts[j].start].contains(';')
         })
+    }
+
+    /// Whether a year that may be all that names another Act is joined to the text that ends
+    /// at `end`, as in `the ITAA 1936 or 1997`.
+    fn another_year(&self, end: usize) -> bool {
+        let year = static_re!(&patterns::another_year(), 0);
+        matched(year, after(self.text, end)).is_some()
     }
 
     /// Whether Act `j` is another Act than `i` and beside no provision.
@@ -260,12 +285,11 @@ impl Sentence<'_> {
         if let Some(name) = self.full_name(j) {
             return self.full_name(i) == Some(name);
         }
-        let digits = |c: char| !c.is_ascii_digit();
-        let mut text = self.text[self.acts[j].start..self.acts[j].end].split(digits);
-        let year = text.find(|part| !part.is_empty()).unwrap_or("no year");
-        // `36` in `ITAA36` is 1936.
-        let year = &year[year.len() - 2..];
-        self.full_name(i).is_some_and(|name| name.ends_with(year))
+        let text = &self.text[self.acts[j].start..self.acts[j].end];
+        let found = static_re!(patterns::SHORT_YEAR, 0).search(text);
+        let year = found.as_ref().and_then(|found| found.name("year"));
+        year.zip(self.full_name(i))
+            .is_some_and(|(year, name)| name.ends_with(year.as_str()))
     }
 
     /// The name of Act `i`, with a listed abbreviation written out.

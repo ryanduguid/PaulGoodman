@@ -4,7 +4,7 @@
 //! The patterns `cite_scan` reads a draft with. BUILD.md lists what each one accepts.
 
 /// Provision words, long or short. `Class::of` tells them apart by their first letters.
-const WORDS: &str = r"(?:(?i:(?:sub-?){0,2}(?:sections?|sects?|sctns?|secs?|ss?|paragraphs?|paras?|divisions?|divs?|clauses?|cl[sl]?|items?|regulations?|regs?))|§§?|rr?(?=[\s.]))";
+const WORDS: &str = r"(?:(?i:(?:sub-?){0,2}(?:sections?|sects?|sctns?|secs?|ss?|paragraphs?|paras?|divisions?|divs?|clauses?|cl[sl]?|items?|regulations?|regs?))|§§?|rr?(?=[\s.]|\d+[A-Z]{0,3}(?!\w)))";
 /// Where a word may start: `'s 999'` holds one, and `Act's 2 parts`, `U.S. 100` and `P.S. 2`
 /// do not.
 const WORD_START: &str = r"(?<![^\W_])(?<![^\W_]['’])(?<!\b[UuPp]\.)";
@@ -39,6 +39,11 @@ pub(super) const ACT_TAIL: &str =
     r"[*]*(?:\s*\(Cth\))?[*]*(?:,?\s+Sch(?:edule|\.)?\s+\d+[A-Z]?\b)?";
 /// From the start of a clause to an Act that opens it, as in `Under the ITAA 1936, s 8`.
 pub(super) const ACT_OPENS: &str = r"[^\w)\]]*(?:(?i:under|in|see)\s+)?(?:(?i:the)\s+)?[^\w)\]]*\Z";
+/// From the start of a clause to a provision that opens it, as in `See s 8, ITAA 1936`.
+pub(super) const PROVISION_OPENS: &str = r"[^\w)\]]*(?:(?i:see)\s+)?[^\w)\]]*\Z";
+/// The last 2 digits of the year in `the 1936 Act` or `ITAA36`, and not a Schedule's number.
+pub(super) const SHORT_YEAR: &str =
+    r"(?:[A-Z]\s?(?:19)?|\b(?:18|19|20))(?P<year>\d{2})(?![0-9A-Za-z_])";
 /// Before an Act's name, as in `Schedule 1 to the TAA 1953`.
 pub(super) const ACT_LEAD: &str = r"\bSch(?:edule|\.)?\s+\d+[A-Z]?\s+(?:to|of)\s+(?:the\s+)?[*]*\Z";
 const OTHER_SOURCE: &str = r"[*]*(?:[\s,(]*\bof\b|[\s,(]*\b(?:in|under)\s+(?:(?:the|this|that|an?|its|our)\s+)?(?:[\w'’-]+\s+){0,2}?(?i:acts?|bill|regulations?|rules?|schedule|code|ordinance|{DOCUMENTS})\b|[ \t(]*(?:(?:in|under)\s+(?:the\s+)?)?(?!FY)(?:[A-Z]{2,}\s?\d{2,4}|[A-Z]{2,}A)\b(?!/)|\s*(?:ff\b|et\s+seq\b|and\s+following\b))";
@@ -68,6 +73,13 @@ pub(super) const SHORT_DATE: &str = r"(?:\d{1,2}/\d{1,2}/\d{2}|\d{1,2}\.\d{1,2}\
 /// After a section, a source other than the Act before it, or `ff`.
 pub(super) fn other_source() -> String {
     OTHER_SOURCE.replace("{DOCUMENTS}", DOCUMENTS)
+}
+
+/// After an Act or its section, a year that may name another Act, as in `or 1997`,
+/// `/1997` and `or SISA 1993`.
+pub(super) fn another_year() -> String {
+    let join = r"(?:\s*/\s*|\s*,?\s*(?:&|\b(?:and/or|and|or)\b)\s*)";
+    format!(r"[*]*{join}(?:the\s+)?[*]*(?:[A-Z]{{2,}}\s+)?{YEAR}(?![-‐‑–/.]\d)")
 }
 
 /// A date that starts with its number.
@@ -178,6 +190,6 @@ pub(super) fn sentence_end() -> String {
     let stop = r"(?<!\bcf)(?<!\bviz)(?<!\betc)(?<!\be\.g)(?<!\bi\.e)(?<!\breg)(?<!\bregs)[.!?]";
     let marker = r"(?P<marker>\d{1,3}(?:(?:\.\d{1,3})*[.)]|(?:\.\d{1,3})+))";
     format!(
-        r"{stop}(?=\s+(?!{NO}\d)(?:[A-Z]|\((?!\d))|\s*\Z)|\n\s*\n|\||(?:\A|\n|(?<=\n))[ \t>]*(?:(?=[*•+-][ \t])|(?={marker}[ \t]))"
+        r"{stop}(?=\s+(?!{NO}\d)(?:[A-Z]|\((?!\d))|\s*\Z)|(?:\A|\n\s*\n|\n|(?<=\n))[ \t>]*(?:(?=[*•+-][ \t])|(?={marker}[ \t]))|\n\s*\n|\|"
     )
 }

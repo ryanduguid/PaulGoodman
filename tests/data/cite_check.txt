@@ -1195,3 +1195,33 @@
 4 | unread rr 5/6/17; unread 5/6/18 | See rr 5/6/17 and 5/6/18.
 0 | resolved 97 ITAA36; skipped 2024; skipped 2025 | Section 97 of the ITAA 1936 applied for the 2024 and 2025 income years.
 0 | resolved 97 ITAA36; skipped $1,000 | Section 97 of the ITAA 1936 taxed a $1,000-a-week payment.
+## A second Act beside the first
+4 | unread Section 97 | Section 97 of the ITAA 1936 and Schedule 1 to the Taxation Administration Act apply.
+4 | unread Section 97 | Section 97 of the ITAA 1936 applies with the Corporations Act, Schedule 2.
+4 | unread s 97 | ITAA 1936 s 97 and the Corporations Act Sch 2 apply.
+4 | unread Section 97 | Section 97 of the ITAA 1936 and Schedule 36 to the Corporations Act apply.
+4 | unread Section 8-1; unread 1997 | Section 8-1 of the ITAA 1936 or 1997 allows it.
+4 | unread Section 8-1; unread 1997 | Section 8-1 of the ITAA 1936/1997 allows it.
+4 | unread Section 8-1; unread 1997 | Section 8-1 of the ITAA 1936 and 1997 allows it.
+4 | unread s 8-1; unread 1997 | ITAA 1936 s 8-1 or 1997 allows it.
+4 | unread Section 8-1; unread 1993 | Section 8-1 of the ITAA 1936 or SISA 1993 allows it.
+## An Act that starts a new clause
+4 | unread s 8-1 | Despite s 8-1, ITAA 1936 applies to old losses.
+4 | unread s 8-1 | Under s 8-1, ITAA 1936 deductions are no longer allowed.
+4 | unread s 8-1 | Unlike s 8-1, ITAA 1936 has a general rule.
+4 | unread s 8-1 | Apart from s 8-1, ITAA 1936 cases still matter.
+4 | unread s 97 | Under s 97, ITAA 1997 does not apply.
+4 | unread s 8-1 | If a loss fails s 8-1, ITAA 1936 may allow it.
+4 | unread s 8-1 | The loss fails, but under s 8-1, ITAA 1936 rules may help.
+0 | resolved 8-1 ITAA97 | Under s 8-1, ITAA 1997, a loss is deductible.
+0 | resolved 8-1 ITAA97 | A loss is deductible under s 8-1, ITAA 1997.
+0 | resolved 8-1 ITAA97 | Section 8-1, ITAA 1997 applies.
+## List numbers after a blank line
+0 | skipped 1.; resolved 8-1 ITAA97; skipped 2.; resolved 8-5 ITAA97 | Advice:\n\n1. s 8-1 of the ITAA 1997 applies.\n2. s 8-5 of the ITAA 1997 applies.
+0 | skipped 1); resolved 8-1 ITAA97; skipped 2); resolved 8-5 ITAA97 | 1) Section 8-1 of the ITAA 1997 applies.\n\n2) Section 8-5 of the ITAA 1997 applies.
+0 | skipped 1.1; resolved 8-1 ITAA97; skipped 1.2; resolved 8-5 ITAA97 | Advice\n\n1.1 Section 8-1 of the ITAA 1997 applies.\n\n1.2 Section 8-5 of the ITAA 1997 applies.
+## Rules that touch their number
+4 | unread r31; resolved 97 ITAA36 | The trust must comply with r31 of the Tax Rules under s 97 of the ITAA 1936.
+4 | unread rr5; unread 6; resolved 97 ITAA36 | The trust must comply with rr5 and 6 of the Tax Rules under s 97 of the ITAA 1936.
+0 | resolved 97 ITAA36 | The file r2d2 is kept under s 97 of the ITAA 1936.
+0 | resolved 97 ITAA36 | Form R5 is lodged under s 97 of the ITAA 1936.

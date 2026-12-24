@@ -446,7 +446,7 @@ fn sentence_ends(draft: &str) -> Vec<(Span, Option<Span>)> {
         let above = line
             .strip_suffix('\n')
             .unwrap_or(line)
-            .trim_end_matches([' ', '\t', '\r']);
+            .trim_end_matches(|c: char| c.is_whitespace() && c != '\n');
         earlier || later || above.is_empty() || above.ends_with(['\n', '.', '!', '?', ':'])
     };
     ends.into_iter().filter(is_item).collect()
