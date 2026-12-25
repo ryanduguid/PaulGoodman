@@ -48,9 +48,10 @@ do not describe a local Windows full-suite failure in those paths as a radar reg
 without proving it.
 
 The radar is the Rust `tax-radar-au` binary. The `rust` (Ubuntu) and `rust-windows`
-(Windows) jobs run its formatting, Clippy, tests and release build; `rust` uploads the
-Linux release binaries for the Ubuntu test legs and the cross-system contract test in
-`tests/corpus/test_monitor_contract.py` so Python tests do not wait for Windows. The
+(Windows) jobs run its formatting, Clippy and tests, with `rust-windows` also building the
+release profile off pull requests; `rust-release-linux` builds and uploads the Linux
+release binaries in parallel for the Ubuntu test legs and the cross-system contract test in
+`tests/corpus/test_monitor_contract.py` so Python tests do not wait for `rust` or Windows. The
 `rust-coverage` job repeats its 2 test runs under `cargo llvm-cov` on Ubuntu, holds
 their line coverage to 98% and uploads it to Codecov under the `rust` flag; the Python
 reports carry the `python` flag.
@@ -85,10 +86,10 @@ cargo test --locked
 cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
 cargo build --locked --features fake-http --bin fadden
 python tests/corpus/parity_gate.py target/debug/fadden
-cargo build --locked --release
 cargo build --locked
 cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
 cargo deny --locked check licenses sources
+cargo build --locked --release
 sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
 rustup target add ${{ matrix.target }}
 cargo test --locked --target ${{ matrix.target }} --no-fail-fast

@@ -60,9 +60,10 @@ do not describe a local Windows full-suite failure in those paths as a radar reg
 without proving it.
 
 The radar is the Rust `tax-radar-au` binary. The `rust` (Ubuntu) and `rust-windows`
-(Windows) jobs run its formatting, Clippy, tests and release build; `rust` uploads the
-Linux release binaries for the Ubuntu test legs and the cross-system contract test in
-`tests/corpus/test_monitor_contract.py` so Python tests do not wait for Windows. The
+(Windows) jobs run its formatting, Clippy and tests, with `rust-windows` also building the
+release profile off pull requests; `rust-release-linux` builds and uploads the Linux
+release binaries in parallel for the Ubuntu test legs and the cross-system contract test in
+`tests/corpus/test_monitor_contract.py` so Python tests do not wait for `rust` or Windows. The
 `rust-coverage` job repeats its 2 test runs under `cargo llvm-cov` on Ubuntu, holds
 their line coverage to 98% and uploads it to Codecov under the `rust` flag; the Python
 reports carry the `python` flag.
