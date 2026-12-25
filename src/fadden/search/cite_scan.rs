@@ -107,11 +107,17 @@ pub(super) fn single_spaced(text: &str) -> String {
     crate::py::split_whitespace(text).join(" ")
 }
 
-/// `draft` with `*` for each `_` that marks emphasis, as in `_s 8-1_`. No pattern reads a
-/// `*` as part of a word or number, and every byte keeps its place.
+/// `draft` with `*` for each `_` that marks emphasis, as in `_s 8-1_`, and spaces for the
+/// return of a Windows line break and for a byte-order mark. No pattern reads a `*` as part
+/// of a word or number, and every byte keeps its place.
 pub(super) fn marked(draft: &str) -> String {
     let emphasis = r"(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9_])";
-    pyre::re(emphasis, 0).sub_with(draft, |found| found[0].replace('_', "*"))
+    let read = pyre::re(emphasis, 0).sub_with(draft, |found| found[0].replace('_', "*"));
+    let read = read.replace("\r\n", "\n ");
+    match read.strip_prefix('\u{feff}') {
+        Some(rest) => format!("   {rest}"),
+        None => read,
+    }
 }
 
 /// Where the last `count` characters of `text` that are not whitespace begin.

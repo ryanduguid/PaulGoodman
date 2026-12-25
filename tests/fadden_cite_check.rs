@@ -98,6 +98,32 @@ fn every_draft_of_the_table_gets_its_verdicts() {
     assert!(judged.all(|r| r.code < 2 && !r.listed.contains("unread")));
 }
 
+/// Windows line breaks and the byte-order mark some editors save change no verdict.
+#[test]
+fn a_draft_saved_on_windows_gets_the_same_verdicts() {
+    let index = Index::new();
+    let verdicts = |draft: &str| {
+        let (code, entries) = index.entries(draft);
+        let entries = entries
+            .iter()
+            .map(|entry| (listed(entry), entry["line"].clone()));
+        (code, entries.collect::<Vec<_>>())
+    };
+    let rows = table();
+    let broken = rows.iter().filter(|row| row.draft.contains('\n'));
+    let numbered = rows.iter().filter(|row| row.draft.starts_with(['1', '2']));
+    assert!(broken.clone().count() >= 50 && numbered.clone().count() >= 10);
+    for draft in broken.chain(numbered).map(|row| &row.draft) {
+        let saved = format!("\u{feff}{}", draft.replace('\n', "\r\n"));
+        assert_eq!(verdicts(&saved), verdicts(draft), "{draft:?}");
+    }
+    // A quotation's place is still counted in the bytes of the draft as saved.
+    let draft = "\u{feff}1. Section 8-1 of the\r\nITAA 1997 is \"a rule\".";
+    let (_, entries) = index.entries(draft);
+    let quotation = &entries[1]["quotations"][0];
+    assert_eq!(quotation["start"], draft.find('"').unwrap());
+}
+
 /// Parts of the generated drafts: citations, what may stand between them and odd text.
 const PARTS: [&str; 83] = [
     "See ",
