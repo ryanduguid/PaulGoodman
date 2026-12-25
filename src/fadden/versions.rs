@@ -351,10 +351,7 @@ pub(super) fn is_omission_reason(reason: &str) -> bool {
 }
 
 enum DatedSkip {
-    Current {
-        start: String,
-        document: Option<String>,
-    },
+    Current { start: String, document: String },
     Omitted(&'static str),
 }
 
@@ -398,9 +395,9 @@ fn version_on(versions: &[Json], on: &str) -> Result<DatedVersion, Exc> {
     };
     match version.get("isCurrent") {
         Some(Json::Bool(true)) => {
-            return Ok(Err(DatedSkip::Current {
-                start,
-                document: compilation_id(version)?,
+            return Ok(Err(match compilation_id(version)? {
+                Some(document) => DatedSkip::Current { start, document },
+                None => DatedSkip::Omitted(NO_DOCUMENT),
             }));
         }
         Some(Json::Bool(false)) => {}
@@ -560,10 +557,7 @@ fn write_dated_resolution(
             DatedSkip::Current { start, document } => current.push(Json::obj([
                 ("id", Json::str(&rid)),
                 ("versionStart", Json::str(&start)),
-                (
-                    "compilationRegisterId",
-                    document.map_or(Json::Null, |id| Json::str(&id)),
-                ),
+                ("compilationRegisterId", Json::str(&document)),
             ])),
             DatedSkip::Omitted(reason) => omissions.push(Json::obj([
                 ("register_id", Json::str(&rid)),

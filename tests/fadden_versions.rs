@@ -489,6 +489,35 @@ fn a_title_with_nothing_earlier_to_fetch_is_listed_and_left_out() {
 }
 
 #[test]
+fn a_current_version_with_no_compilation_is_not_said_to_be_held() {
+    let co = checkout(&titles(2));
+    let mut s = Script {
+        answer: |url: &str| {
+            let id = history_of(url);
+            let document = (id == rid(1)).then_some("C2024C00001");
+            let current = version(&id, "2024-01-01", None, true, document);
+            Ok(json!({"value": [current]}).to_string())
+        },
+        events: Vec::new(),
+    };
+    let argv = ["--in-force-on", "2024-06-30", "--report-omissions"].map(String::from);
+    let mut out = Run::default();
+    let code = versions::run_cli(&mut s, co.module.to_str().unwrap(), &argv, &mut out);
+    assert!(matches!(code, Ok(0)));
+    let report = std::fs::read_to_string(co.module.join("dated_resolution.json")).unwrap();
+    let report: Value = serde_json::from_str(&report).unwrap();
+    assert_eq!(
+        report["current"],
+        json!([{"id": rid(1), "versionStart": "2024-01-01", "compilationRegisterId": "C2024C00001"}])
+    );
+    let reason = "the Register published no compilation for the version in force then";
+    assert_eq!(
+        report["omissions"],
+        json!([{"register_id": rid(2), "reason": reason}])
+    );
+}
+
+#[test]
 fn an_older_compilation_is_resolved_after_the_history_page_runs_out() {
     for short_page in [false, true] {
         let co = checkout(&titles(1));
