@@ -86,10 +86,10 @@ cargo test --locked
 cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
 cargo build --locked --features fake-http --bin fadden
 python tests/corpus/parity_gate.py target/debug/fadden
-cargo build --locked --release
 cargo build --locked
 cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
 cargo deny --locked check licenses sources
+cargo build --locked --release
 sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
 rustup target add ${{ matrix.target }}
 cargo test --locked --target ${{ matrix.target }} --no-fail-fast
