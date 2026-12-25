@@ -289,8 +289,22 @@ def test_workflow_commands_derive_every_matrix_test_target() -> None:
 def test_agents_reproduces_the_binary_smoke() -> None:
     guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     smoke = _section(guidance, "Binary smoke")
+    # Linker setup is not a test gate; keep rejecting any other undocumented multiline block.
+    rust_lld_setup = "\n".join(
+        (
+            "set -euo pipefail",
+            """host="$(rustc -vV | awk '/^host:/{print $2}' | tr -d '\\r')" """,
+            """lld="$(cygpath -w "$(rustc --print sysroot | tr -d '\\r')/lib/rustlib/$host/bin")\\\\rust-lld.exe" """,
+            'if [[ "$host" == "x86_64-pc-windows-msvc" && -f "$lld" ]]; then',
+            '  echo "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$lld" >> "$GITHUB_ENV"',
+            '  echo "Using rust-lld at $lld"',
+            "else",
+            '  echo "Skipping rust-lld for $host; using default linker."',
+            "fi",
+        )
+    ).replace(" \n", "\n")
 
-    [gate] = _workflow_multiline_gates()
+    [gate] = [c for c in _workflow_multiline_gates() if c != rust_lld_setup]
     assert _fenced_commands(smoke) == gate.splitlines()
     assert _normalise(_without_fenced_commands(smoke)) == _normalise(
         """\
