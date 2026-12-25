@@ -90,12 +90,15 @@ cargo build --locked
 cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
 cargo deny --locked check licenses sources
 cargo build --locked --release
+cargo test --locked
+cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
 sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
 rustup target add ${{ matrix.target }}
 cargo nextest run --locked --target ${{ matrix.target }} --no-fail-fast
+cargo test --locked --target ${{ matrix.target }} --no-fail-fast
 rustup toolchain install && rustup component add llvm-tools-preview
-cargo llvm-cov nextest --locked --no-report --no-fail-fast
-cargo llvm-cov nextest --locked --no-report --no-fail-fast --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
+cargo llvm-cov --locked --no-report
+cargo llvm-cov --locked --no-report --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
 cargo llvm-cov report --lcov --output-path coverage-rust.lcov
 cargo llvm-cov report --summary-only --fail-under-lines 98
 uv run --locked --extra dev ruff check .

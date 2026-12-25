@@ -498,12 +498,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets --all-features -- -D warnings
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
-        with:
-          tool: cargo-nextest@0.9.154
-          fallback: none
-      - run: cargo nextest run --locked --no-fail-fast
-      - run: cargo nextest run --locked --no-fail-fast --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
+      - run: cargo test --locked
+      - run: cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
@@ -526,8 +522,9 @@ jobs:
           "$bin" validate-review --queue demo/impact-queue.json --decision "$samples/decisions/sample-technical-review.json" --out demo/validation.json
 
   # The release workflow tests each target natively on its own runner with
-  # `cargo test --locked --target <target>`. Run the same test suite here under
-  # cargo-nextest, so a platform-only test fault fails the pull request and not the tag.
+  # `cargo test --locked --target <target>`. Run the same test suite here (under
+  # cargo-nextest except x86_64-apple-darwin, where per-test process spawn is slower),
+  # so a platform-only test fault fails the pull request and not the tag.
   release-targets:
     needs: [changes]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.rust != 'false') }}
@@ -583,11 +580,15 @@ jobs:
           key: ${{ matrix.target }}
           cache-bin: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+      - if: matrix.target != 'x86_64-apple-darwin'
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
           tool: cargo-nextest@0.9.154
           fallback: none
-      - run: cargo nextest run --locked --target ${{ matrix.target }} --no-fail-fast
+      - if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo nextest run --locked --target ${{ matrix.target }} --no-fail-fast
+      - if: matrix.target == 'x86_64-apple-darwin'
+        run: cargo test --locked --target ${{ matrix.target }} --no-fail-fast
 
   # The manifest check release.yml's policy runs on a tag, so a Cargo.toml
   # publish setting, version or binary the release would refuse fails here,
@@ -618,10 +619,10 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
         with:
-          tool: cargo-llvm-cov@0.9.2,cargo-nextest@0.9.154
+          tool: cargo-llvm-cov@0.9.2
           fallback: none
-      - run: cargo llvm-cov nextest --locked --no-report --no-fail-fast
-      - run: cargo llvm-cov nextest --locked --no-report --no-fail-fast --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
+      - run: cargo llvm-cov --locked --no-report
+      - run: cargo llvm-cov --locked --no-report --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
       - run: cargo llvm-cov report --lcov --output-path coverage-rust.lcov
       - run: cargo llvm-cov report --summary-only --fail-under-lines 98
       - name: keep the Rust coverage report for the Codecov upload
