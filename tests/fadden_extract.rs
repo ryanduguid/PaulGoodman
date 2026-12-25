@@ -388,6 +388,30 @@ fn extracted_rows_feed_rates() {
     }
 }
 
+/// Regulations number their sections with a full stop, as in regulation 6.17AA of the
+/// Superannuation Industry (Supervision) Regulations 1994.
+#[test]
+fn a_section_number_with_a_full_stop_is_kept_whole() {
+    let tree = pipeline();
+    let numbers = ["1.01", "6.17AA", "7.1.02", "30\u{2011}212.01", "5.", "12A"];
+    let headings: String = numbers
+        .iter()
+        .map(|n| {
+            format!(
+                r#"<p class="ActHead5"><span class="CharSectno">{n}</span> Name</p><p>Text</p>"#
+            )
+        })
+        .collect();
+    std::fs::write(tree.epub(REGISTER_ID), documents(&[&headings])).unwrap();
+    tree.run(None).0.unwrap();
+    let rows = tree.outputs().1;
+    let sections: Vec<&str> = rows.iter().filter_map(|r| r["section"].as_str()).collect();
+    assert_eq!(
+        sections,
+        ["1.01", "6.17AA", "7.1.02", "30-212.01", "5", "12A"]
+    );
+}
+
 #[test]
 fn a_matching_sidecar_dates_the_retrieval() {
     let tree = pipeline();
