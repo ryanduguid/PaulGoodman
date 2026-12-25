@@ -875,3 +875,16 @@ fn installed_locations_refuse_the_stages_before_side_effects() {
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "{name}");
     }
 }
+
+#[test]
+fn email_detector_handles_adversarial_dot_at_input_and_leading_dot_boundary() {
+    let direct = pii::contact_fingerprints("user@example.com");
+    let leading_dot = pii::contact_fingerprints(".user@example.com");
+    assert_eq!(direct.len(), 1);
+    assert_eq!(leading_dot, direct);
+
+    let adv_long = format!("{}@b", "a.".repeat(8_000));
+    let adv_repeated = "a.@".repeat(6_000);
+    assert!(pii::contact_fingerprints(&adv_long).is_empty());
+    assert!(pii::contact_fingerprints(&adv_repeated).is_empty());
+}

@@ -1725,14 +1725,23 @@ WHERE rows_fts MATCH ? AND (? IS NULL OR r.register_id = ?) \
 AND (? IS NULL OR r.register_id IN (SELECT value FROM json_each(?))) \
 ORDER BY r.section_key IN (SELECT value FROM json_each(?)) DESC, \
 t.version_is_current DESC, bm25(rows_fts, 4.0, 1.0), r.id LIMIT ?";
-const DEFINE_SQL: &str = "SELECT d.term, d.text AS definition, r.row_id, r.register_id, r.section, r.heading, \
+macro_rules! define_sql {
+    ($cond:literal) => {
+        concat!(
+            "SELECT d.term, d.text AS definition, r.row_id, r.register_id, r.section, r.heading, \
 t.name AS act, t.collection, t.compilation_number, t.compilation_date, \
 t.version_is_current, t.retrieved, t.register_page, t.source_url, t.sections_sha256 \
 FROM definitions d JOIN rows r ON r.row_id = d.row_id \
 JOIN titles t ON t.register_id = r.register_id \
-WHERE ((? = 0 AND d.term_key = ?) OR (? = 1 AND d.term_key LIKE ? ESCAPE '\\')) \
-AND (? IS NULL OR r.register_id = ?) \
-ORDER BY t.version_is_current DESC, t.name, r.id, d.position";
+WHERE ",
+            $cond,
+            " AND (? IS NULL OR r.register_id = ?) \
+ORDER BY t.version_is_current DESC, t.name, r.id, d.position"
+        )
+    };
+}
+const DEFINE_EXACT_SQL: &str = define_sql!("d.term_key = ?");
+const DEFINE_PREFIX_SQL: &str = define_sql!("d.term_key >= ? AND d.term_key < ?");
 
 fn target_sql(kind: &str) -> String {
     let column = match kind {
@@ -2222,33 +2231,20 @@ pub fn define(connection: &Connection, term: &str, title: Option<&str>) -> Resul
         return Err(refused("the term is empty"));
     }
     let rid = optional_rid(connection, title)?;
-    let exact_params = [
-        Sql::Integer(0),
-        Sql::Text(key.clone()),
-        Sql::Integer(0),
-        Sql::Null,
-        rid.clone(),
-        rid.clone(),
-    ];
-    let exact = rows_of(connection, DEFINE_SQL, &exact_params)?;
+    let exact_params = [Sql::Text(key.clone()), rid.clone(), rid.clone()];
+    let exact = rows_of(connection, DEFINE_EXACT_SQL, &exact_params)?;
     if !exact.is_empty() {
         return Ok(exact.into_iter().map(hit).collect());
     }
-    let prefix = format!(
-        "{} %",
-        key.replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_")
-    );
+    // Space (0x20) is immediately followed by '!' (0x21), so this binary range
+    // matches `"{key} "` prefixes exactly while using `definitions_key`.
     let prefix_params = [
-        Sql::Integer(1),
-        Sql::Null,
-        Sql::Integer(1),
-        Sql::Text(prefix),
+        Sql::Text(format!("{key} ")),
+        Sql::Text(format!("{key}!")),
         rid.clone(),
         rid,
     ];
-    let found = rows_of(connection, DEFINE_SQL, &prefix_params)?;
+    let found = rows_of(connection, DEFINE_PREFIX_SQL, &prefix_params)?;
     Ok(found.into_iter().map(hit).collect())
 }
 
@@ -2719,25 +2715,36 @@ JOIN titles t ON t.register_id = r.register_id WHERE r.row_id = ?";
     refs_for_row(connection, &row_id, row)
 }
 
+const REFS_INBOUND_SQL: &str = "SELECT DISTINCT r.row_id, r.heading, r.text, f.kind, f.citation, \
+t.register_page, t.source_url FROM (\
+SELECT from_row_id, kind, citation FROM refs \
+WHERE to_register_id = ? AND kind = 'section' AND to_key = ? \
+UNION ALL \
+SELECT from_row_id, kind, citation FROM refs \
+WHERE to_register_id = ? AND kind = 'division' AND to_key = ? \
+UNION ALL \
+SELECT from_row_id, kind, citation FROM refs \
+WHERE to_register_id = ? AND kind = 'subdivision' AND to_key = ?\
+) f JOIN rows r ON r.row_id = f.from_row_id \
+JOIN titles t ON t.register_id = r.register_id WHERE r.row_id != ? ORDER BY r.id";
+
 fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json, Exc> {
     let mut outbound = Vec::new();
     let out_sql = "SELECT * FROM refs WHERE from_row_id = ? ORDER BY rowid";
     for reference in rows_of(connection, out_sql, &[Sql::Text(row_id.into())])? {
         outbound.push(cited_entry(connection, &reference)?);
     }
-    let in_sql = "SELECT DISTINCT r.row_id, r.heading, r.text, f.kind, f.citation, t.register_page, \
-t.source_url FROM refs f JOIN rows r ON r.row_id = f.from_row_id \
-JOIN titles t ON t.register_id = r.register_id WHERE f.to_register_id = ? AND r.row_id != ? \
-AND ((f.kind = 'section' AND f.to_key = ?) OR (f.kind = 'division' AND f.to_key = ?) \
-OR (f.kind = 'subdivision' AND f.to_key = ?)) ORDER BY r.id";
+    let reg = sql_value(field(&row, "register_id"));
     let in_params = [
-        sql_value(field(&row, "register_id")),
-        Sql::Text(row_id.into()),
+        reg.clone(),
         sql_value(field(&row, "section_key")),
+        reg.clone(),
         sql_value(field(&row, "division_key")),
+        reg,
         sql_value(field(&row, "subdivision_key")),
+        Sql::Text(row_id.into()),
     ];
-    let inbound: Vec<Json> = rows_of(connection, in_sql, &in_params)?
+    let inbound: Vec<Json> = rows_of(connection, REFS_INBOUND_SQL, &in_params)?
         .into_iter()
         .map(object)
         .collect();

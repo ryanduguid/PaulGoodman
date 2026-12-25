@@ -464,3 +464,124 @@ fn a_rulings_run_that_is_not_utf8_is_refused() {
         .unwrap();
     assert!(raised(error).contains("rulings.jsonl is not UTF-8"));
 }
+
+#[test]
+fn define_queries_use_definitions_key_index_and_match_literal_metacharacters() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(SCHEMA_SQL).unwrap();
+    conn.execute(
+        "INSERT INTO titles VALUES \
+         ('C2099A00001','Test','Act','1','2099-01-01',1,'2099-01-01',NULL,\
+          'https://example.invalid','https://example.invalid/a.epub',1,'a','b')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO rows VALUES \
+         (1,'C2099A00001:0001:1','C2099A00001','1','1',NULL,NULL,'1 Dict',NULL,'text')",
+        [],
+    )
+    .unwrap();
+    for (pos, term, key) in [
+        (1, "approved widget", "approved widget"),
+        (2, "approved!other", "approved!other"),
+        (3, "a_b%c\\d item", "a_b%c\\d item"),
+    ] {
+        conn.execute(
+            "INSERT INTO definitions VALUES (?,?,?,?,?)",
+            rusqlite::params![term, key, "C2099A00001:0001:1", pos, "meaning"],
+        )
+        .unwrap();
+    }
+    let plan = |sql: &str, params: &[Sql]| -> String {
+        let mut stmt = conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+        let lines: Vec<String> = stmt
+            .query_map(params_from_iter(params.iter().cloned()), |r| r.get(3))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
+        lines.join(" | ")
+    };
+    let exact_plan = plan(
+        DEFINE_EXACT_SQL,
+        &[Sql::Text("x".into()), Sql::Null, Sql::Null],
+    );
+    assert!(exact_plan.contains("definitions_key"), "{exact_plan}");
+    assert!(!exact_plan.contains("SCAN d"), "{exact_plan}");
+    let prefix_plan = plan(
+        DEFINE_PREFIX_SQL,
+        &[
+            Sql::Text("approved ".into()),
+            Sql::Text("approved!".into()),
+            Sql::Null,
+            Sql::Null,
+        ],
+    );
+    assert!(prefix_plan.contains("definitions_key"), "{prefix_plan}");
+    assert!(!prefix_plan.contains("SCAN d"), "{prefix_plan}");
+
+    let hits = define(&conn, "approved", None).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].at("term").as_str(), Some("approved widget"));
+    let special = define(&conn, "a_b%c\\d", None).unwrap();
+    assert_eq!(special.len(), 1);
+    assert_eq!(special[0].at("term").as_str(), Some("a_b%c\\d item"));
+    assert!(define(&conn, "aXb%c\\d", None).unwrap().is_empty());
+}
+
+#[test]
+fn refs_inbound_uses_composite_refs_to_index() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(SCHEMA_SQL).unwrap();
+    conn.execute(
+        "INSERT INTO titles VALUES \
+         ('C2099A00001','Test','Act','1','2099-01-01',1,'2099-01-01',NULL,\
+          'https://example.invalid','https://example.invalid/a.epub',2,'a','b')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO rows VALUES \
+         (1,'C2099A00001:0001:1','C2099A00001','1','1','1','1-A','1 A',NULL,'target')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO rows VALUES \
+         (2,'C2099A00001:0002:2','C2099A00001','2','2',NULL,NULL,'2 B',NULL,'source')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO refs VALUES \
+         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,'section 1')",
+        [],
+    )
+    .unwrap();
+    let mut stmt = conn
+        .prepare(&format!("EXPLAIN QUERY PLAN {REFS_INBOUND_SQL}"))
+        .unwrap();
+    let lines: Vec<String> = stmt
+        .query_map(
+            params_from_iter([
+                Sql::Text("C2099A00001".into()),
+                Sql::Text("1".into()),
+                Sql::Text("C2099A00001".into()),
+                Sql::Text("1".into()),
+                Sql::Text("C2099A00001".into()),
+                Sql::Text("1-A".into()),
+                Sql::Text("C2099A00001:0001:1".into()),
+            ]),
+            |r| r.get(3),
+        )
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let joined = lines.join(" | ");
+    assert!(
+        joined.contains("refs_to (to_register_id=? AND kind=? AND to_key=?)"),
+        "{joined}"
+    );
+    let rep = refs(&conn, "C2099A00001:0001:1").unwrap();
+    assert!(matches!(rep.at("cited_by"), Json::Array(v) if v.len() == 1));
+}
