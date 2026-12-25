@@ -19,6 +19,12 @@ use crate::pyjson::{self, Json};
 use crate::pyos::{self, OsError, Style};
 use crate::pypath;
 
+mod coverage;
+pub use coverage::{
+    TitleCoverage, format_coverage, june_30_report, missing_june_30, parse_year_range,
+    title_coverage,
+};
+
 /// The folder under a corpus root, and so under a distribution.
 pub const FOLDER: &str = "compilations";
 

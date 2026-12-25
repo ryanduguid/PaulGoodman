@@ -1939,6 +1939,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     write_text(&child(staging, &["INDEX.md"])?, &pts(&txt))?;
 
     let mut rd = crate::pyio::read_text(&child(&paths.root, &["README.md"])?)?;
+    let rulings_docs = rulings.as_ref().map_or(0, |p| p.documents);
     // Compare original sections before global rewrites can erase custom text.
     rd = replace_sections(
         &rd,
@@ -1948,6 +1949,16 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         "README.md",
         run,
     )?;
+    if rulings_docs > 0 {
+        if rd.starts_with(README_TITLE) || rd.contains(super::finalize::LEGISLATION_ONLY) {
+            rd = super::finalize::with_rulings_limits(&rd, rulings_docs)?;
+        } else {
+            run.print(
+                "README.md: legislation-only paragraph left as given, since it does not open as \
+                 finalize writes it",
+            );
+        }
+    }
     rd = sub_all(
         &format!("{} in-force principal titles", source_titles.len()),
         &format!("{} in-force principal titles", titles.len()),

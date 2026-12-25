@@ -57,6 +57,7 @@ const OWN_COPYRIGHT: &str = r"©|\(c\)\s*\d{4}|\bcopyright\s+(?:\(c\)|\d{4})|all
 pub struct Published {
     pub runs: Vec<(String, String)>,
     pub left_out: Vec<(String, String, String)>,
+    pub documents: usize,
 }
 
 fn read(path: &str) -> Result<Vec<u8>, Exc> {
@@ -326,6 +327,7 @@ fn copy_run(
         kept.into_bytes(),
     ];
     let files = write_run(target, name, &contents)?;
+    published.documents += iterate_or_empty(manifest.at("documents")).len();
     published
         .runs
         .push((name.to_string(), text(&manifest, "fetched_on").to_string()));

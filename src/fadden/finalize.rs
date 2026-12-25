@@ -1179,6 +1179,43 @@ fn staleness_duration(titles: usize) -> String {
     format!("{minutes} minute{}", if minutes == 1 { "" } else { "s" })
 }
 
+pub(super) const LEGISLATION_ONLY: &str = r#"**Legislation only.** No ATO rulings, determinations or practice statements, no
+case law, no explanatory memoranda. Figures the ATO computes rather than
+Parliament enacts are therefore absent: the FBT gross-up factors, the Division
+7A benchmark rate and the indexed superannuation caps among them. The Acts and
+instruments give you the formula; the ATO publishes the result."#;
+
+/// Replacement for `LEGISLATION_ONLY` when `dist` copies `documents` rulings.
+fn rulings_limits_text(documents: usize) -> String {
+    let noun = if documents == 1 {
+        "document"
+    } else {
+        "documents"
+    };
+    format!(
+        "**Legislation and selected ATO rulings.** `rulings/` carries {documents} copied ATO \
+         rulings {noun} under the ATO's reuse notice (see LICENCE-NOTICE.md and \
+         `rulings/sources.json`). No practice statements, cases or explanatory memoranda are \
+         included. Figures the ATO computes rather than Parliament enacts remain absent unless a \
+         copied ruling cites them: the FBT gross-up factors, the Division 7A benchmark rate and \
+         the indexed superannuation caps amongst them. The Acts and instruments give you the \
+         formula; the ATO publishes the result."
+    )
+}
+
+/// Replace the legislation-only limits paragraph when rulings were copied.
+pub(super) fn with_rulings_limits(text: &str, documents: usize) -> Result<String, Exc> {
+    if documents == 0 {
+        return Ok(text.to_string());
+    }
+    if !text.contains(LEGISLATION_ONLY) {
+        return Err(Exc::value(
+            "README.md is missing the expected legislation-only paragraph; update it before distributing rulings",
+        ));
+    }
+    Ok(text.replacen(LEGISLATION_ONLY, &rulings_limits_text(documents), 1))
+}
+
 /// Canonical source sections that dist may rewrite, before its subset counts.
 pub(super) fn distribution_readme_source(titles: usize, not_current: usize) -> String {
     README
@@ -1778,6 +1815,7 @@ mod tests {
     fn the_rewritten_readme_text_is_in_the_template() {
         assert!(README.contains(KEYWORD_SCOPE));
         assert!(README.contains(KEYWORD_LIMITS));
+        assert!(README.contains(LEGISLATION_ONLY));
         assert!(README.starts_with(super::super::dist::README_TITLE));
         assert!(LICENCE_NOTICE.starts_with(super::super::dist::NOTICE_TITLE));
         for (heading, _) in super::super::dist::README_SECTIONS {
@@ -1789,6 +1827,29 @@ mod tests {
                 "{heading}"
             );
         }
+    }
+
+    #[test]
+    fn distribution_readme_updates_limits_only_when_rulings_are_copied() {
+        let base = distribution_readme_source(10, 1);
+        let without = with_rulings_limits(&base, 0).unwrap();
+        assert!(without.contains(LEGISLATION_ONLY));
+        assert!(!without.contains("`rulings/` carries"));
+
+        let one = with_rulings_limits(&base, 1).unwrap();
+        assert!(!one.contains("**Legislation only.**"));
+        assert!(one.contains("`rulings/` carries 1 copied ATO rulings document"));
+        assert!(one.contains("No practice statements, cases or explanatory memoranda"));
+
+        let many = with_rulings_limits(&base, 16).unwrap();
+        assert!(!many.contains("**Legislation only.**"));
+        assert!(many.contains("`rulings/` carries 16 copied ATO rulings documents"));
+        assert!(many.contains("No practice statements, cases or explanatory memoranda"));
+
+        assert!(matches!(
+            with_rulings_limits("# Custom README\n", 2),
+            Err(Exc::Value { .. })
+        ));
     }
 
     #[test]
