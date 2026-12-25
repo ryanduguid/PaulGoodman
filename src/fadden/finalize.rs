@@ -108,8 +108,7 @@ Built {retrieved} from the Federal Register of Legislation.
 
 ## What this is
 
-{n} in-force principal titles covering tax, excise, superannuation, customs
-tariff and Medicare levy: {n_act} Acts and {n_inst} legislative and notifiable
+{scope}{n_act} Acts and {n_inst} legislative and notifiable
 instruments. {rows} retrieval rows, {words} words.
 
 Each title is stored as:
@@ -188,26 +187,7 @@ Parliament enacts are therefore absent: the FBT gross-up factors, the Division
 7A benchmark rate and the indexed superannuation caps among them. The Acts and
 instruments give you the formula; the ATO publishes the result.
 
-**Selection is by title keyword.** A tax-relevant title without Tax, Excise,
-Superannuation, Customs Tariff or Medicare Levy in its name is absent, unless
-the builder's short reviewed list names it by register id (`keywords_in_name`
-is empty for those): the Customs Act 1901 and Charities Act 2013 are absent.
-
-**Some collected titles are not tax law.** Three ways they got in:
-
-- The Commonwealth employee superannuation schemes match "Superannuation".
-- The Register matches more than the current name. That is mostly a benefit:
-  the Passenger Movement Charge Act 1978 came in on its former title, the
-  Departure Tax Act 1978. `keywords_in_name` in `sources.json` is empty for
-  these, so they can be reviewed rather than guessed at.
-- A substring match pulled in roughly 35 documents that have nothing to do with
-  tax: about 24 aviation airworthiness directives, because "Rotax" and "Britax"
-  contain "tax", and around 10 social security instruments about taxi licence
-  buybacks, because "taxi" starts with it. Every one is named `AD/...` or
-  `Social Security (Exempt Lump Sum ...)`. Filter on `keywords_in_name` plus the
-  name to drop them; nothing was deleted, because the same rule strict enough to
-  catch Rotax also throws away the Departure Tax Act.
-
+{limits}
 **Sunsetting.** Legislative instruments expire under Part 4 of the Legislation
 Act 2003 unless remade. An instrument in force on the build date may have sunset
 since. `check_current.py` reports these under "no longer in force": it reads the
@@ -1219,6 +1199,8 @@ pub(super) fn with_rulings_limits(text: &str, documents: usize) -> Result<String
 /// Canonical source sections that dist may rewrite, before its subset counts.
 pub(super) fn distribution_readme_source(titles: usize, not_current: usize) -> String {
     README
+        .replace("{scope}", KEYWORD_SCOPE)
+        .replace("{limits}", KEYWORD_LIMITS)
         .replace("{mins}", &staleness_duration(titles))
         .replace("{notcurrent}", &not_current.to_string())
         .replace("{lic}", LICENCE)
@@ -1263,12 +1245,16 @@ fn readme_document(
         ),
         ("{notcurrent}", inv.count(Title::not_current).to_string()),
     ];
-    let mut text = README.to_string();
-    if preset {
-        text = text
-            .replace(KEYWORD_SCOPE, PRESET_SCOPE)
-            .replace(KEYWORD_LIMITS, PRESET_LIMITS);
-    }
+    let mut text = README
+        .replace("{scope}", if preset { PRESET_SCOPE } else { KEYWORD_SCOPE })
+        .replace(
+            "{limits}",
+            if preset {
+                PRESET_LIMITS
+            } else {
+                KEYWORD_LIMITS
+            },
+        );
     for (field, value) in fields {
         text = text.replace(field, &value);
     }
@@ -1813,8 +1799,8 @@ mod tests {
     /// its text; a reworded template must fail here, not silently skip them.
     #[test]
     fn the_rewritten_readme_text_is_in_the_template() {
-        assert!(README.contains(KEYWORD_SCOPE));
-        assert!(README.contains(KEYWORD_LIMITS));
+        assert!(README.contains("{scope}"));
+        assert!(README.contains("{limits}"));
         assert!(README.contains(LEGISLATION_ONLY));
         assert!(README.starts_with(super::super::dist::README_TITLE));
         assert!(LICENCE_NOTICE.starts_with(super::super::dist::NOTICE_TITLE));

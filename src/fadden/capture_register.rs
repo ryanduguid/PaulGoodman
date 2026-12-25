@@ -1255,16 +1255,6 @@ fn entry_names(path: &str) -> std::io::Result<Vec<Option<String>>> {
         .collect()
 }
 
-fn object_keys(value: &Json) -> Vec<String> {
-    match value {
-        Json::Object(pairs) => pairs
-            .iter()
-            .map(|(k, _)| pyvalue::points_lossy(&k.code_points()))
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
 pub(super) const TITLE_FIELDS: [&str; 10] = [
     "register_id",
     "name",
@@ -1516,9 +1506,10 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
             };
             let metadata_ok = int(get(request, "attempt_count"))
                 .is_some_and(|a| (0..=i64::from(MAX_ATTEMPTS)).contains(&a))
-                && object_keys(headers)
-                    .iter()
-                    .all(|k| RETAINED_HEADER_NAMES.contains(&k.as_str()));
+                && pairs.iter().all(|(k, _)| {
+                    k.as_str()
+                        .is_some_and(|s| RETAINED_HEADER_NAMES.contains(&s))
+                });
             if !metadata_ok {
                 return Err(capture_error("staged capture request metadata is invalid"));
             }
@@ -2236,7 +2227,6 @@ mod tests {
     #[test]
     fn uncaught_http_session_and_odata_cover_edge_errors() {
         assert_eq!(value_message(Exc::Runtime("boom".into())), "boom");
-        assert!(object_keys(&Json::Null).is_empty());
         let mut raw_http = UncaughtHttp;
         assert!(
             raw_http

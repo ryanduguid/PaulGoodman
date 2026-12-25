@@ -362,10 +362,10 @@ class LiveRegisterCaptureTests(unittest.TestCase):
                 "complete": True,
                 "results": [result],
             }
-            capture_content = json_bytes(capture)
-            self.assertEqual(paths["capture"].read_bytes(), capture_content)
+            capture_content = paths["capture"].read_bytes()
+            self.assertEqual(capture_content, json_bytes(capture))
             self.assertEqual(
-                set(capture),
+                set(json.loads(capture_content)),
                 {
                     "schema_version",
                     "mode",
