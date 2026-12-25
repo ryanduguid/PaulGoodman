@@ -19,7 +19,7 @@ ARCHIVE_URL = (
 )
 GATES = (
     ("ci.yml", "tests-gates", ("codecov",), True),
-    ("codeql.yml", "codeql-gates", (), True),
+    ("codeql.yml", "codeql-gates", (), False),
 )
 
 
