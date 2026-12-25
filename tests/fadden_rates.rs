@@ -417,6 +417,18 @@ fn a_rate_table_without_a_section_is_indexed_without_one() {
 }
 
 #[test]
+fn an_amount_keeps_its_million_or_billion() {
+    let text = "The threshold is $25 million, $1.5\u{a0}billion or $30 a month.";
+    let (records, markdown) =
+        export_with(&[with(&row(), json!({"text": text}))], &[], "\n").unwrap();
+    assert_eq!(
+        records[0]["amounts"],
+        json!(["$1.5\u{a0}billion", "$25 million", "$30"])
+    );
+    assert!(markdown.contains(r"\$25 million"), "{markdown}");
+}
+
+#[test]
 fn wpi_and_gdp_adjustment_phrases_classify_as_indexation() {
     let cases = [
         ("10", "Study loan", "The WPI movement applies at 2.8%."),
