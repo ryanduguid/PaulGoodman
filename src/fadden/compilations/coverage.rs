@@ -128,20 +128,19 @@ pub fn title_coverage(dist_root: &str, src: &Json) -> Result<Vec<TitleCoverage>,
             continue;
         };
         let last_ord = merged[merged.len() - 1].1;
-        let (Some(first_date), Some(last_date)) = (
+        if let (Some(first_date), Some(last_date)) = (
             Date::from_ordinal(first_ord),
             Date::from_ordinal(last_ord - 1),
-        ) else {
-            continue;
-        };
-        out.push(TitleCoverage {
-            register_id: rid,
-            days_covered: merged.iter().map(|&(s, e)| e - s).sum(),
-            span_days: last_ord - first_ord,
-            first_date: first_date.isoformat(),
-            last_date: last_date.isoformat(),
-            windows: merged,
-        });
+        ) {
+            out.push(TitleCoverage {
+                register_id: rid,
+                days_covered: merged.iter().map(|&(s, e)| e - s).sum(),
+                span_days: last_ord - first_ord,
+                first_date: first_date.isoformat(),
+                last_date: last_date.isoformat(),
+                windows: merged,
+            });
+        }
     }
     Ok(out)
 }
