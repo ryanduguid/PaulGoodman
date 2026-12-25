@@ -148,7 +148,7 @@ jobs:
           PY
 
   test:
-    needs: rust
+    needs: rust-release-linux
     permissions:
       contents: read
     strategy:
@@ -188,7 +188,7 @@ jobs:
       # tests/corpus/test_monitor_contract.py feeds the exported contract to
       # the Rust tax-radar-au binary named by TAX_RADAR_AU_BIN, and the corpus
       # tests run the Rust fadden binary from target/release/fadden.
-      - name: download the Linux release binaries from the rust job
+      - name: download the Linux release binaries from the rust-release-linux job
         if: matrix.os == 'ubuntu-latest'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -411,18 +411,6 @@ jobs:
       - name: check the Python capture and export stages against the binary
         shell: bash
         run: python tests/corpus/parity_gate.py target/debug/fadden
-      # Linux always compiles the release profile so the Ubuntu test jobs reuse
-      # its binaries without waiting for Windows.
-      - run: cargo build --locked --release
-      - name: keep the Linux release binaries for the Python test jobs
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: rust-linux-release-binaries
-          path: |
-            target/release/tax-radar-au
-            target/release/fadden
-          if-no-files-found: error
-          retention-days: 1
       # The demo's debug build reuses the tests' artefacts. The samples ship in
       # the repository beside the binary; run the demo from a directory outside
       # the checkout so nothing resolves relative to it.
@@ -442,6 +430,36 @@ jobs:
           fallback: none
       - run: cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
       - run: cargo deny --locked check licenses sources
+
+  # Builds the Linux release binaries in parallel with rust so Python test legs
+  # start without waiting for cargo clippy, cargo test and the parity checks.
+  rust-release-linux:
+    name: rust release binaries (ubuntu-latest)
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Own cache key so release deps stay warm after Cargo.lock or toolchain bumps;
+          # rust no longer builds release, keeping total cache size roughly flat.
+          shared-key: rust-release-linux
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build --locked --release
+      - name: keep the Linux release binaries for the Python test jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-linux-release-binaries
+          path: |
+            target/release/tax-radar-au
+            target/release/fadden
+          if-no-files-found: error
+          retention-days: 1
 
   # Runs in parallel with test so Python legs only wait for Linux binaries,
   # whilst tests-gates and release.yml still require this Windows job.
@@ -613,7 +631,7 @@ jobs:
     # pull request with rust=false from a passing changes job), when a job in
     # this file is missing from needs, or when a pull request removes a job
     # without adding a "# removed-jobs: <job>" comment to this file.
-    needs: [changes, test, coverage-merged, package, lint, rust, rust-windows, release-targets, release-preflight, rust-coverage]
+    needs: [changes, test, coverage-merged, package, lint, rust, rust-release-linux, rust-windows, release-targets, release-preflight, rust-coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
