@@ -396,10 +396,14 @@ jobs:
       # because nothing is linked or run. The release-targets job runs the tests.
       - name: type-check the other Unix release targets
         run: for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do rustup target add "$t" && env "CC_${t//-/_}=true" "AR_${t//-/_}=true" cargo check --locked --target "$t" --lib --bins --tests || exit 1; done
-      - run: cargo test --locked
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-nextest@0.9.154
+          fallback: none
+      - run: cargo nextest run --locked --no-fail-fast
       # The Python-parity fixtures and the download, retry13 and quick tests that
       # fetch need the scripted responses; the default run covers the rest.
-      - run: cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
+      - run: cargo nextest run --locked --no-fail-fast --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
       # Today's Python capture and export stages must still match the binary
       # byte for byte; Windows runs the export transaction itself.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -518,8 +522,9 @@ jobs:
           "$bin" validate-review --queue demo/impact-queue.json --decision "$samples/decisions/sample-technical-review.json" --out demo/validation.json
 
   # The release workflow tests each target natively on its own runner with
-  # `cargo test --locked --target <target>`. Run the same command here, so a
-  # platform-only test fault fails the pull request and not the tag.
+  # `cargo test --locked --target <target>`. Run the same test suite here (under
+  # cargo-nextest except x86_64-apple-darwin, where per-test process spawn is slower),
+  # so a platform-only test fault fails the pull request and not the tag.
   release-targets:
     needs: [changes]
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.result != 'success' || needs.changes.outputs.rust != 'false') }}
@@ -575,7 +580,15 @@ jobs:
           key: ${{ matrix.target }}
           cache-bin: false
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --locked --target ${{ matrix.target }} --no-fail-fast
+      - if: matrix.target != 'x86_64-apple-darwin'
+        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-nextest@0.9.154
+          fallback: none
+      - if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo nextest run --locked --target ${{ matrix.target }} --no-fail-fast
+      - if: matrix.target == 'x86_64-apple-darwin'
+        run: cargo test --locked --target ${{ matrix.target }} --no-fail-fast
 
   # The manifest check release.yml's policy runs on a tag, so a Cargo.toml
   # publish setting, version or binary the release would refuse fails here,

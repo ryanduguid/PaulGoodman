@@ -82,16 +82,19 @@ rustup toolchain install
 cargo fmt --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 for t in x86_64-unknown-linux-musl aarch64-unknown-linux-musl x86_64-apple-darwin aarch64-apple-darwin; do rustup target add "$t" && env "CC_${t//-/_}=true" "AR_${t//-/_}=true" cargo check --locked --target "$t" --lib --bins --tests || exit 1; done
-cargo test --locked
-cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
+cargo nextest run --locked --no-fail-fast
+cargo nextest run --locked --no-fail-fast --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
 cargo build --locked --features fake-http --bin fadden
 python tests/corpus/parity_gate.py target/debug/fadden
 cargo build --locked
 cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
 cargo deny --locked check licenses sources
 cargo build --locked --release
+cargo test --locked
+cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
 sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
 rustup target add ${{ matrix.target }}
+cargo nextest run --locked --target ${{ matrix.target }} --no-fail-fast
 cargo test --locked --target ${{ matrix.target }} --no-fail-fast
 rustup toolchain install && rustup component add llvm-tools-preview
 cargo llvm-cov --locked --no-report
