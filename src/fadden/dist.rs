@@ -1945,11 +1945,20 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         &rd,
         README_TITLE,
         &README_SECTIONS,
-        &super::finalize::distribution_readme_source(source_titles.len(), not_current_listed, 0),
+        &super::finalize::distribution_readme_source(source_titles.len(), not_current_listed),
         "README.md",
         run,
     )?;
-    rd = super::finalize::with_rulings_limits(&rd, rulings_docs);
+    if rulings_docs > 0 {
+        if rd.starts_with(README_TITLE) || rd.contains(super::finalize::LEGISLATION_ONLY) {
+            rd = super::finalize::with_rulings_limits(&rd, rulings_docs)?;
+        } else {
+            run.print(
+                "README.md: legislation-only paragraph left as given, since it does not open as \
+                 finalize writes it",
+            );
+        }
+    }
     rd = sub_all(
         &format!("{} in-force principal titles", source_titles.len()),
         &format!("{} in-force principal titles", titles.len()),
@@ -2233,7 +2242,7 @@ mod tests {
 
     #[test]
     fn generated_sections_match_original_metadata_before_subset_counts() {
-        let readme = super::super::finalize::distribution_readme_source(150, 3, 0);
+        let readme = super::super::finalize::distribution_readme_source(150, 3);
         assert!(readme.contains("about 4 minutes"));
         assert!(readme.contains("The 3 titles listed"));
         let mut run = Run::default();

@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{FOLDER, listed_dates, root_windows, window};
 use crate::fadden::corpus_paths::{child, iso_date, register_id};
+use crate::fadden::rates::thousands;
 use crate::fadden::{Exc, get, getitem, iterate, json_error};
 use crate::py::Date;
 use crate::pyjson::{self, Json};
@@ -24,9 +25,14 @@ pub struct TitleCoverage {
 
 impl TitleCoverage {
     /// Whether the half-open merged windows cover proleptic ordinal `day`.
+    #[must_use]
     pub fn covers(&self, day: i64) -> bool {
         self.windows.iter().any(|&(s, e)| s <= day && day < e)
     }
+}
+
+fn strict_date(raw: &str) -> Option<Date> {
+    iso_date(raw).ok().and_then(|d| Date::fromisoformat(&d))
 }
 
 fn merge_intervals(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
@@ -72,9 +78,11 @@ fn collect_dated_windows(
 
 /// Compute merged day coverage per title from root and earlier compilation windows.
 ///
-/// An open current compilation ends inclusively on `sources.json`'s `retrieved`
-/// date. Titles without any valid bounded window are omitted so minimal
-/// fixtures produce no extra output.
+/// An open current compilation ends inclusively on the title's `retrieved`
+/// date when present, falling back to `sources.json`'s `retrieved` date.
+/// Titles without any valid bounded window are omitted so minimal fixtures
+/// produce no extra output.
+#[must_use = "title coverage should be reported or checked"]
 pub fn title_coverage(dist_root: &str, src: &Json) -> Result<Vec<TitleCoverage>, Exc> {
     let mut held: BTreeMap<String, Vec<(String, Option<String>)>> = BTreeMap::new();
     root_windows(src, &mut held)?;
@@ -82,19 +90,32 @@ pub fn title_coverage(dist_root: &str, src: &Json) -> Result<Vec<TitleCoverage>,
     let retrieved_end = src
         .get("retrieved")
         .and_then(Json::as_str)
-        .and_then(Date::fromisoformat)
+        .and_then(strict_date)
         .and_then(|d| d.add_days(1))
         .map(|d| d.ordinal());
+    let mut per_title_retrieved: BTreeMap<String, i64> = BTreeMap::new();
+    for title in iterate(getitem(src, "titles")?)? {
+        if let Ok(rid) = register_id(getitem(&title, "register_id")?)
+            && let Some(end) = title
+                .get("retrieved")
+                .and_then(Json::as_str)
+                .and_then(strict_date)
+                .and_then(|d| d.add_days(1))
+                .map(|d| d.ordinal())
+        {
+            per_title_retrieved.insert(rid, end);
+        }
+    }
     let mut out = Vec::new();
     for (rid, raw_windows) in held {
         let mut intervals = Vec::new();
         for (start, end) in raw_windows {
-            let Some(start_date) = Date::fromisoformat(&start) else {
+            let Some(start_date) = strict_date(&start) else {
                 continue;
             };
             let end_ord = match end {
-                Some(ref d) => Date::fromisoformat(d).map(|dt| dt.ordinal()),
-                None => retrieved_end,
+                Some(ref d) => strict_date(d).map(|dt| dt.ordinal()),
+                None => per_title_retrieved.get(&rid).copied().or(retrieved_end),
             };
             if let Some(end_ord) = end_ord {
                 intervals.push((start_date.ordinal(), end_ord));
@@ -106,19 +127,19 @@ pub fn title_coverage(dist_root: &str, src: &Json) -> Result<Vec<TitleCoverage>,
         }
         let days_covered: i64 = merged.iter().map(|&(s, e)| e - s).sum();
         let first_ord = merged[0].0;
-        let last_ord = merged.last().expect("merged is non-empty").1;
-        let first_date = Date::from_ordinal(first_ord)
-            .map(|d| d.isoformat())
-            .unwrap_or_default();
-        let last_date = Date::from_ordinal(last_ord - 1)
-            .map(|d| d.isoformat())
-            .unwrap_or_default();
+        let last_ord = merged[merged.len() - 1].1;
+        let Some(first_date) = Date::from_ordinal(first_ord) else {
+            continue;
+        };
+        let Some(last_date) = Date::from_ordinal(last_ord - 1) else {
+            continue;
+        };
         out.push(TitleCoverage {
             register_id: rid,
             days_covered,
             span_days: last_ord - first_ord,
-            first_date,
-            last_date,
+            first_date: first_date.isoformat(),
+            last_date: last_date.isoformat(),
             windows: merged,
         });
     }
@@ -126,35 +147,40 @@ pub fn title_coverage(dist_root: &str, src: &Json) -> Result<Vec<TitleCoverage>,
 }
 
 /// Format one `dist_verify` output line per title with valid compilation windows.
+#[must_use]
 pub fn format_coverage(items: &[TitleCoverage]) -> Vec<String> {
     items
         .iter()
         .map(|item| {
+            let days = usize::try_from(item.days_covered).unwrap_or(0);
+            let span = usize::try_from(item.span_days).unwrap_or(0);
             format!(
                 "  coverage {}: {} days ({}..={}, {} day span)",
                 item.register_id,
-                super::super::rates::thousands(item.days_covered as usize),
+                thousands(days),
                 item.first_date,
                 item.last_date,
-                super::super::rates::thousands(item.span_days as usize),
+                thousands(span),
             )
         })
         .collect()
 }
 
 /// Parse `<YYYY>..<YYYY>` or `<YYYY>..=<YYYY>` as an inclusive year range.
+#[must_use = "parsed year range should be checked"]
 pub fn parse_year_range(spec: &str) -> Result<(i32, i32), String> {
     let (left, right) = spec
         .split_once("..=")
         .or_else(|| spec.split_once(".."))
         .ok_or_else(|| "expected YYYY..YYYY year range".to_string())?;
     let parse_year = |raw: &str| -> Result<i32, String> {
-        if raw.len() != 4 || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        let bytes = raw.as_bytes();
+        if bytes.len() != 4 || !bytes.iter().all(u8::is_ascii_digit) {
             return Err(format!("invalid year {raw:?}; expected 4 digits"));
         }
-        let year = raw
-            .parse::<i32>()
-            .map_err(|_| format!("invalid year {raw:?}"))?;
+        let year = bytes
+            .iter()
+            .fold(0i32, |acc, &b| acc * 10 + i32::from(b - b'0'));
         if !(1000..=9999).contains(&year) {
             return Err(format!("year {year} out of range 1000..=9999"));
         }
@@ -219,13 +245,15 @@ fn parse_unavailable_dates(src: &Json) -> Result<Unavailable, Exc> {
     Ok(out)
 }
 
-/// Return one entry per title listing undeclared missing 30 June dates in `start_year..=end_year`.
-pub fn missing_june_30(
+/// Return undeclared missing 30 June entries and the count of excused
+/// (declared unavailable) 30 June dates in `start_year..=end_year`.
+#[must_use = "30 June check result should be reported"]
+pub fn june_30_report(
     src: &Json,
     coverage: &[TitleCoverage],
     start_year: i32,
     end_year: i32,
-) -> Result<Vec<String>, Exc> {
+) -> Result<(Vec<String>, usize), Exc> {
     if start_year > end_year {
         return Err(Exc::value("require-june-30 start year exceeds end year"));
     }
@@ -239,6 +267,7 @@ pub fn missing_june_30(
         titles.insert(register_id(getitem(&title, "register_id")?)?);
     }
     let mut missing = Vec::new();
+    let mut excused = 0usize;
     for rid in titles {
         let covered = by_id.get(rid.as_str()).copied();
         let mut gaps = Vec::new();
@@ -246,15 +275,30 @@ pub fn missing_june_30(
             let june_30 = Date::new(i64::from(year), 6, 30).map_err(Exc::value)?;
             let iso = june_30.isoformat();
             let held = covered.is_some_and(|item| item.covers(june_30.ordinal()));
-            if !held && !unavailable.contains(&rid, &iso) {
-                gaps.push(iso);
+            if !held {
+                if unavailable.contains(&rid, &iso) {
+                    excused += 1;
+                } else {
+                    gaps.push(iso);
+                }
             }
         }
         if !gaps.is_empty() {
             missing.push(format!("{rid}: {}", gaps.join(", ")));
         }
     }
-    Ok(missing)
+    Ok((missing, excused))
+}
+
+/// Return one entry per title listing undeclared missing 30 June dates in `start_year..=end_year`.
+#[must_use = "missing 30 June dates should be reported"]
+pub fn missing_june_30(
+    src: &Json,
+    coverage: &[TitleCoverage],
+    start_year: i32,
+    end_year: i32,
+) -> Result<Vec<String>, Exc> {
+    june_30_report(src, coverage, start_year, end_year).map(|(missing, _)| missing)
 }
 
 #[cfg(test)]
@@ -391,9 +435,49 @@ mod tests {
             missing_june_30(&bad_date, &[], 2022, 2023),
             Err(Exc::Value { .. })
         ));
+        let non_str =
+            pyjson::loads_standard(r#"{"titles":[],"unavailable_dates":[20220630]}"#).unwrap();
+        assert!(matches!(
+            missing_june_30(&non_str, &[], 2022, 2023),
+            Err(Exc::Value { .. })
+        ));
         assert!(matches!(
             missing_june_30(&bad_type, &[], 2024, 2023),
             Err(Exc::Value { .. })
         ));
+        assert!(strict_date("2024W011").is_none());
+    }
+
+    #[test]
+    fn title_coverage_uses_per_title_retrieved_and_skips_invalid_windows() {
+        let dir = tempfile::tempdir().unwrap();
+        let src = pyjson::loads_standard(
+            r#"{
+                "retrieved":"2024-06-30",
+                "compilations":["2023-07-01"],
+                "titles":[
+                    {"register_id":"C2004A00001","compilation_date":"2024-06-01","retrieved":"2024-07-02","version_is_current":true},
+                    {"register_id":"C2004A00002","compilation_date":"2024-07-05","version_is_current":true},
+                    {"register_id":"C2004A00003","compilation_date":"2024-W01-1","version_is_current":true}
+                ]
+            }"#,
+        )
+        .unwrap();
+        // Missing compilations/2023-07-01/sources.json is skipped cleanly;
+        // C2004A00001 uses per-title retrieved 2024-07-02 (32 days);
+        // C2004A00002 has end <= start and is omitted;
+        // C2004A00003 has a non-YYYY-MM-DD start date and is omitted.
+        let cov = title_coverage(&dir.path().to_string_lossy(), &src).unwrap();
+        assert_eq!(cov.len(), 1);
+        assert_eq!(cov[0].register_id, "C2004A00001");
+        assert_eq!(cov[0].days_covered, 32);
+        assert_eq!(cov[0].last_date, "2024-07-02");
+        assert!(
+            missing_june_30(&src, &cov, 2024, 2024)
+                .unwrap()
+                .iter()
+                .any(|m| m.starts_with("C2004A00002:"))
+        );
+        assert_eq!(june_30_report(&src, &cov, 2024, 2024).unwrap().1, 0);
     }
 }

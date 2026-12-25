@@ -30,6 +30,7 @@ use crate::pypath;
 use crate::pyvalue::str_points;
 
 const USAGE: &str = "usage: fadden check_current [--corpus-dir DIR] [collection]";
+const COLLECTIONS: [&str; 3] = ["Act", "LegislativeInstrument", "NotifiableInstrument"];
 
 const API: &str = "https://api.prod.legislation.gov.au/v1";
 const DELAY: f64 = 1.5;
@@ -68,13 +69,18 @@ fn parse_args(argv: &[String]) -> Result<Args, &'static str> {
     let mut iter = argv.iter();
     while let Some(arg) = iter.next() {
         if arg == "--corpus-dir" {
+            if corpus_dir.is_some() {
+                return Err(USAGE);
+            }
             let value = iter.next().filter(|v| !v.is_empty()).ok_or(USAGE)?;
             corpus_dir = Some(value.clone());
         } else if let Some(value) = arg.strip_prefix("--corpus-dir=") {
-            if value.is_empty() {
+            if corpus_dir.is_some() || value.is_empty() {
                 return Err(USAGE);
             }
             corpus_dir = Some(value.to_string());
+        } else if arg.starts_with('-') {
+            return Err(USAGE);
         } else {
             positional.push(arg.as_str());
         }
@@ -83,7 +89,7 @@ fn parse_args(argv: &[String]) -> Result<Args, &'static str> {
     if corpus_dir.is_none()
         && let Some(first) = pos.next()
     {
-        if !first.is_empty() && pyos::isdir(first) {
+        if !first.is_empty() && !COLLECTIONS.contains(&first) && pyos::isdir(first) {
             corpus_dir = Some(first.to_string());
         } else {
             let collection = (!first.is_empty()).then(|| first.to_string());
@@ -94,6 +100,9 @@ fn parse_args(argv: &[String]) -> Result<Args, &'static str> {
         }
     }
     let collection = pos.next().filter(|w| !w.is_empty()).map(str::to_string);
+    if pos.next().is_some() {
+        return Err(USAGE);
+    }
     Ok(Args {
         corpus_dir,
         collection,
@@ -229,18 +238,8 @@ fn lead(a: &Json) -> Result<Vec<u32>, Exc> {
     .concat())
 }
 
-/// Check every title in the corpus `sources.json` names, with the module in
-/// `module`. When an explicit corpus directory is supplied (`--corpus-dir` or
-/// a positional directory), returns exit status 1 if any title is superseded,
-/// unpublished, no longer in force or failed its lookup.
-pub fn run_status(
-    http: &mut dyn Http,
-    module: &str,
-    argv: &[String],
-    run: &mut Run,
-) -> Result<i32, Exc> {
-    let args = parse_args(argv).map_err(Exc::value)?;
-    let Some(acts) = titles(module, &args, run)? else {
+fn run_parsed(http: &mut dyn Http, module: &str, args: &Args, run: &mut Run) -> Result<i32, Exc> {
+    let Some(acts) = titles(module, args, run)? else {
         return Ok(0);
     };
     let titles = iterate(&acts)?;
@@ -280,6 +279,20 @@ pub fn run_status(
     report_gone_and_failed(run, &gone, &errors)?;
     let issues = stale.len() + nodoc.len() + gone.len() + errors.len();
     Ok(i32::from(args.corpus_dir.is_some() && issues > 0))
+}
+
+/// Check every title in the corpus `sources.json` names, with the module in
+/// `module`. When an explicit corpus directory is supplied (`--corpus-dir` or
+/// a positional directory), returns exit status 1 if any title is superseded,
+/// unpublished, no longer in force or failed its lookup.
+pub fn run_status(
+    http: &mut dyn Http,
+    module: &str,
+    argv: &[String],
+    run: &mut Run,
+) -> Result<i32, Exc> {
+    let args = parse_args(argv).map_err(Exc::value)?;
+    run_parsed(http, module, &args, run)
 }
 
 /// Check every title in the corpus `sources.json` names, with the module in
@@ -351,16 +364,30 @@ fn report_gone_and_failed(run: &mut Run, gone: &[&Json], errors: &[&Json]) -> Re
     Ok(())
 }
 
-/// `python -m fadden check_current [--corpus-dir DIR] [collection]`.
+/// `fadden check_current [--corpus-dir DIR] [collection]`.
 pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
-    if let Err(usage) = parse_args(argv) {
-        return Err(Exit::Error(format!("{usage}\n")));
-    }
     let mut http = http::connect();
-    Ok(
-        match run_status(http.as_mut(), &super::corpus_paths::module_dir(), argv, run) {
-            Ok(code) => code,
-            Err(error) => run.uncaught(&error),
-        },
-    )
+    main_with(http.as_mut(), &super::corpus_paths::module_dir(), argv, run)
+}
+
+#[doc(hidden)]
+pub fn main_with(
+    http: &mut dyn Http,
+    module: &str,
+    argv: &[String],
+    run: &mut Run,
+) -> Result<i32, Exit> {
+    let args = parse_args(argv).map_err(|usage| Exit::Error(format!("{usage}\n")))?;
+    if let Some(dir) = args.corpus_dir.as_deref() {
+        let sources_path = pypath::join(dir, "sources.json");
+        if !pyos::isdir(dir) || !std::fs::metadata(&sources_path).is_ok_and(|m| m.is_file()) {
+            return Err(Exit::Error(format!(
+                "fadden check_current: corpus directory {dir:?} must exist and contain sources.json\n"
+            )));
+        }
+    }
+    Ok(match run_parsed(http, module, &args, run) {
+        Ok(code) => code,
+        Err(error) => run.uncaught(&error),
+    })
 }

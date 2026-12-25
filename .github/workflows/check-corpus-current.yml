@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="$(gh api --paginate --slurp "repos/${REPO}/releases?per_page=100" \
-            --jq '[.[][] | select((.draft | not) and (.prerelease | not) and (.tag_name | startswith("corpus-")))] | sort_by(.published_at) | last | .tag_name // empty')"
+            --jq '[.[][] | select((.draft | not) and (.prerelease | not) and (.tag_name | test("^corpus-[0-9]{4}-[0-9]{2}-[0-9]{2}$")))] | sort_by(.published_at) | last | .tag_name // empty')"
           if [[ -z "$tag" ]]; then
             echo "No published corpus-* release found in ${REPO}." >&2
             exit 1
@@ -51,7 +51,6 @@ jobs:
             --pattern 'au-tax-legislation-corpus-dist-*.tar.gz' \
             --pattern 'SHA256SUMS' \
             --dir "$work"
-          (cd "$work" && sha256sum -c SHA256SUMS)
           shopt -s nullglob
           archives=("$work"/au-tax-legislation-corpus-dist-*.tar.gz)
           if [[ "${#archives[@]}" -ne 1 ]]; then
@@ -59,6 +58,17 @@ jobs:
             exit 1
           fi
           archive="$(basename "${archives[0]}")"
-          gh release verify-asset "$tag" "$archive" -R "$REPO"
-          tar -xzf "${archives[0]}" -C "$work"
-          "$PWD/target/debug/fadden" check_current "$work/dist"
+          gh release verify-asset "$tag" "${archives[0]}" -R "$REPO"
+          mapfile -t sum_lines < "$work/SHA256SUMS"
+          if [[ "${#sum_lines[@]}" -ne 1 ]]; then
+            echo "Expected exactly 1 entry in SHA256SUMS for ${tag}." >&2
+            exit 1
+          fi
+          if [[ ! "${sum_lines[0]}" =~ ^[0-9a-fA-F]{64}[[:space:]][[:space:]*]([^[:space:]]+)$ ]] || [[ "${BASH_REMATCH[1]}" != "$archive" ]]; then
+            echo "SHA256SUMS entry does not match archive '${archive}'." >&2
+            exit 1
+          fi
+          (cd "$work" && sha256sum -c SHA256SUMS)
+          tar --no-same-owner --no-same-permissions -xzf "${archives[0]}" -C "$work"
+          test -d "$work/dist" && test ! -L "$work/dist"
+          "$PWD/target/debug/fadden" check_current --corpus-dir "$work/dist"

@@ -835,9 +835,14 @@ pub fn verify_distribution_with(
         }
     }
     if let Some((start_year, end_year)) = june_30_range {
-        let missing = super::compilations::missing_june_30(&src, &coverage, start_year, end_year)?;
+        let (missing, excused) =
+            super::compilations::june_30_report(&src, &coverage, start_year, end_year)?;
         let detail = if missing.is_empty() {
-            format!("{start_year}..{end_year}")
+            if excused > 0 {
+                format!("{start_year}..={end_year} ({excused} declared unavailable)")
+            } else {
+                format!("{start_year}..={end_year}")
+            }
         } else {
             missing
                 .iter()
@@ -943,6 +948,9 @@ fn parse_args(argv: &[String]) -> Result<Option<(i32, i32)>, &'static str> {
         } else {
             return Err(usage);
         };
+        if range.is_some() {
+            return Err(usage);
+        }
         range = Some(super::compilations::parse_year_range(spec).map_err(|_| usage)?);
     }
     Ok(range)
@@ -1086,6 +1094,17 @@ mod tests {
             main(&["--unknown".into()], &mut Run::default()),
             Err(Exit::Error(_))
         ));
+        assert_eq!(
+            parse_args(&["--require-june-30".into(), "2021..=2026".into()]).unwrap(),
+            Some((2021, 2026))
+        );
+        assert!(
+            parse_args(&[
+                "--require-june-30=2021..2022".into(),
+                "--require-june-30=2023..2024".into(),
+            ])
+            .is_err()
+        );
     }
 
     #[test]
@@ -1141,6 +1160,11 @@ mod tests {
             &mut run_ok,
         )
         .unwrap();
+        let out_ok = String::from_utf8(run_ok.stdout).unwrap();
+        assert!(
+            out_ok.contains("2023..=2024 (1 declared unavailable)"),
+            "{out_ok}"
+        );
         assert!(
             !fails_ok
                 .iter()

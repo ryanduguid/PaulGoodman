@@ -518,6 +518,33 @@ fn the_binary_runs_the_stage_with_python_exit_statuses() {
     );
     let missing_dir = run(&c.module, &["--corpus-dir"]);
     assert_eq!(missing_dir.status.code(), Some(2));
+    let empty_dir = run(&c.module, &["--corpus-dir="]);
+    assert_eq!(empty_dir.status.code(), Some(2));
+    let nonexistent = run(
+        &c.module,
+        &["--corpus-dir", &c.corpus.join("missing").to_string_lossy()],
+    );
+    assert_eq!(nonexistent.status.code(), Some(2));
+    let no_sources = tempfile::tempdir().unwrap();
+    let missing_sources = run(
+        &c.module,
+        &["--corpus-dir", &no_sources.path().to_string_lossy()],
+    );
+    assert_eq!(missing_sources.status.code(), Some(2));
+    let unknown_flag = run(&c.module, &["--bogus"]);
+    assert_eq!(unknown_flag.status.code(), Some(2));
+    let dup_dir = run(
+        &c.module,
+        &[
+            "--corpus-dir",
+            &c.corpus.to_string_lossy(),
+            "--corpus-dir",
+            &c.corpus.to_string_lossy(),
+        ],
+    );
+    assert_eq!(dup_dir.status.code(), Some(2));
+    let extra_pos = run(&c.module, &[&c.corpus.to_string_lossy(), "Act", "extra"]);
+    assert_eq!(extra_pos.status.code(), Some(2));
 }
 
 fn check_status(
@@ -603,4 +630,32 @@ fn explicit_corpus_dir_reports_superseded_and_exits_nonzero_or_zero_when_current
     );
     assert_eq!(status.unwrap(), 0, "{out}");
     assert!(out.contains("unchanged: 1"), "{out}");
+
+    // main_with exits 1 on superseded title with --corpus-dir and 0 when current.
+    let stale_row_main = json!({
+        "titleId": "C2099A00001",
+        "start": "2099-09-01T00:00:00Z",
+        "compilationNumber": "2",
+        "registerId": "C2099C00002",
+        "status": "InForce",
+    });
+    let mut http_stale = Script {
+        bodies: vec![answer(&[stale_row_main]), answer(&[unchanged(2)])],
+        ..Script::default()
+    };
+    let mut run_stale = Run::default();
+    let argv_stale = ["--corpus-dir".to_string(), dist_arg.to_string()];
+    let code = check_current::main_with(
+        &mut http_stale,
+        &unused_module.to_string_lossy(),
+        &argv_stale,
+        &mut run_stale,
+    )
+    .unwrap();
+    assert_eq!(code, 1);
+    assert!(
+        String::from_utf8(run_stale.stdout)
+            .unwrap()
+            .contains("C2099A00001")
+    );
 }

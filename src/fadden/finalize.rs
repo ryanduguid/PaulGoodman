@@ -1204,25 +1204,25 @@ fn rulings_limits_text(documents: usize) -> String {
 }
 
 /// Replace the legislation-only limits paragraph when rulings were copied.
-pub(super) fn with_rulings_limits(text: &str, documents: usize) -> String {
+pub(super) fn with_rulings_limits(text: &str, documents: usize) -> Result<String, Exc> {
     if documents == 0 {
-        return text.to_string();
+        return Ok(text.to_string());
     }
-    text.replace(LEGISLATION_ONLY, &rulings_limits_text(documents))
+    if !text.contains(LEGISLATION_ONLY) {
+        return Err(Exc::value(
+            "README.md is missing the expected legislation-only paragraph; update it before distributing rulings",
+        ));
+    }
+    Ok(text.replacen(LEGISLATION_ONLY, &rulings_limits_text(documents), 1))
 }
 
 /// Canonical source sections that dist may rewrite, before its subset counts.
-pub(super) fn distribution_readme_source(
-    titles: usize,
-    not_current: usize,
-    rulings_documents: usize,
-) -> String {
-    let text = README
+pub(super) fn distribution_readme_source(titles: usize, not_current: usize) -> String {
+    README
         .replace("{mins}", &staleness_duration(titles))
         .replace("{notcurrent}", &not_current.to_string())
         .replace("{lic}", LICENCE)
-        .replace("{lic_url}", LICENCE_URL);
-    with_rulings_limits(&text, rulings_documents)
+        .replace("{lic_url}", LICENCE_URL)
 }
 
 pub(super) fn licence_notice(retrieved: &str) -> String {
@@ -1831,19 +1831,25 @@ mod tests {
 
     #[test]
     fn distribution_readme_updates_limits_only_when_rulings_are_copied() {
-        let without = distribution_readme_source(10, 1, 0);
+        let base = distribution_readme_source(10, 1);
+        let without = with_rulings_limits(&base, 0).unwrap();
         assert!(without.contains(LEGISLATION_ONLY));
         assert!(!without.contains("`rulings/` carries"));
 
-        let one = distribution_readme_source(10, 1, 1);
+        let one = with_rulings_limits(&base, 1).unwrap();
         assert!(!one.contains("**Legislation only.**"));
         assert!(one.contains("`rulings/` carries 1 copied ATO rulings document"));
         assert!(one.contains("No practice statements, cases or explanatory memoranda"));
 
-        let many = distribution_readme_source(10, 1, 16);
+        let many = with_rulings_limits(&base, 16).unwrap();
         assert!(!many.contains("**Legislation only.**"));
         assert!(many.contains("`rulings/` carries 16 copied ATO rulings documents"));
         assert!(many.contains("No practice statements, cases or explanatory memoranda"));
+
+        assert!(matches!(
+            with_rulings_limits("# Custom README\n", 2),
+            Err(Exc::Value { .. })
+        ));
     }
 
     #[test]
