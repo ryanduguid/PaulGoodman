@@ -516,4 +516,91 @@ fn the_binary_runs_the_stage_with_python_exit_statuses() {
             .unwrap()
             .starts_with("RuntimeError: corpus stages require")
     );
+    let missing_dir = run(&c.module, &["--corpus-dir"]);
+    assert_eq!(missing_dir.status.code(), Some(2));
+}
+
+fn check_status(
+    module: &Path,
+    bodies: Vec<Result<String, Failure>>,
+    argv: &[&str],
+) -> (Result<i32, String>, String) {
+    let mut http = Script {
+        bodies,
+        ..Script::default()
+    };
+    let mut run = Run::default();
+    let argv: Vec<String> = argv.iter().map(|a| (*a).to_string()).collect();
+    let result = check_current::run_status(&mut http, &module.to_string_lossy(), &argv, &mut run)
+        .map_err(|e| format!("{}: {e}", e.class()));
+    (result, String::from_utf8(run.stdout).unwrap())
+}
+
+#[test]
+fn explicit_corpus_dir_reports_superseded_and_exits_nonzero_or_zero_when_current() {
+    let dir = tempfile::tempdir().unwrap();
+    let dist = dir.path().join("dist");
+    std::fs::create_dir(&dist).unwrap();
+    sources(
+        &dist,
+        &json!([title(1, "Act"), title(2, "LegislativeInstrument")]),
+    );
+    let dist_arg = dist.to_str().unwrap();
+    let unused_module = dir.path().join("unused");
+
+    // Positional directory with one superseded title exits 1 and names it.
+    let stale_row = json!({
+        "titleId": "C2099A00001",
+        "start": "2099-09-01T00:00:00Z",
+        "compilationNumber": "2",
+        "registerId": "C2099C00002",
+        "status": "InForce",
+    });
+    let (status, out) = check_status(
+        &unused_module,
+        vec![answer(&[stale_row]), answer(&[unchanged(2)])],
+        &[dist_arg],
+    );
+    assert_eq!(status.unwrap(), 1, "{out}");
+    assert!(out.contains("SUPERSEDED, re-download these:"), "{out}");
+    assert!(
+        out.contains("C2099A00001  comp 1 (2099-01-01) -> comp 2 (2099-09-01)  Synthetic Act 1"),
+        "{out}"
+    );
+
+    // --corpus-dir with unpublished compilation exits 1 and names it.
+    let unpublished_row = json!({
+        "titleId": "C2099A00001",
+        "start": "2099-09-01T00:00:00Z",
+        "compilationNumber": "2",
+        "registerId": null,
+        "status": "InForce",
+    });
+    let (status, out) = check_status(
+        &unused_module,
+        vec![answer(&[unpublished_row]), answer(&[unchanged(2)])],
+        &["--corpus-dir", dist_arg],
+    );
+    assert_eq!(status.unwrap(), 1, "{out}");
+    assert!(out.contains("NO COMPILATION PUBLISHED"), "{out}");
+    assert!(out.contains("C2099A00001"), "{out}");
+
+    // --corpus-dir=<path> with all current titles exits 0.
+    let equals_arg = format!("--corpus-dir={dist_arg}");
+    let (status, out) = check_status(
+        &unused_module,
+        vec![answer(&[unchanged(1)]), answer(&[unchanged(2)])],
+        &[equals_arg.as_str()],
+    );
+    assert_eq!(status.unwrap(), 0, "{out}");
+    assert!(out.contains("unchanged: 2"), "{out}");
+
+    // Collection filter works alongside positional corpus directory.
+    let (status, out) = check_status(
+        &unused_module,
+        vec![answer(&[unchanged(1)])],
+        &[dist_arg, "Act"],
+    );
+    assert_eq!(status.unwrap(), 0, "{out}");
+    assert!(out.contains("unchanged: 1"), "{out}");
 }

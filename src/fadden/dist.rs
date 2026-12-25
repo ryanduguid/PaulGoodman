@@ -1939,15 +1939,17 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     write_text(&child(staging, &["INDEX.md"])?, &pts(&txt))?;
 
     let mut rd = crate::pyio::read_text(&child(&paths.root, &["README.md"])?)?;
+    let rulings_docs = rulings.as_ref().map_or(0, |p| p.documents);
     // Compare original sections before global rewrites can erase custom text.
     rd = replace_sections(
         &rd,
         README_TITLE,
         &README_SECTIONS,
-        &super::finalize::distribution_readme_source(source_titles.len(), not_current_listed),
+        &super::finalize::distribution_readme_source(source_titles.len(), not_current_listed, 0),
         "README.md",
         run,
     )?;
+    rd = super::finalize::with_rulings_limits(&rd, rulings_docs);
     rd = sub_all(
         &format!("{} in-force principal titles", source_titles.len()),
         &format!("{} in-force principal titles", titles.len()),
@@ -2231,7 +2233,7 @@ mod tests {
 
     #[test]
     fn generated_sections_match_original_metadata_before_subset_counts() {
-        let readme = super::super::finalize::distribution_readme_source(150, 3);
+        let readme = super::super::finalize::distribution_readme_source(150, 3, 0);
         assert!(readme.contains("about 4 minutes"));
         assert!(readme.contains("The 3 titles listed"));
         let mut run = Run::default();

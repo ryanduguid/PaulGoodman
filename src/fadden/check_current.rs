@@ -25,8 +25,11 @@ use super::http::{self, Http};
 use super::{Exc, Run, get, getitem, head, iterate, json_error, pts as text, py_len as len};
 use crate::argparse::Exit;
 use crate::pyjson::{self, Json};
+use crate::pyos;
 use crate::pypath;
 use crate::pyvalue::str_points;
+
+const USAGE: &str = "usage: fadden check_current [--corpus-dir DIR] [collection]";
 
 const API: &str = "https://api.prod.legislation.gov.au/v1";
 const DELAY: f64 = 1.5;
@@ -54,35 +57,85 @@ fn versions(http: &mut dyn Http, filter: &str, rid: &str) -> Result<Option<Vec<J
     Ok(http::fetch_json(http, &url)?.and_then(|d| version_rows(&d, rid).ok()))
 }
 
-/// The corpus's `sources.json`, after refusing an installed package directory.
-fn sources(module: &str) -> Result<Json, Exc> {
-    let directory = script_dir_in(module, "check_current.py")?;
-    // Finalize ships the Python module at the corpus root, beside sources.json;
-    // a checkout's output is under its `corpus/` directory.
-    let flat = abspath(module);
-    let shipped = std::fs::metadata(pypath::join(&flat, "sources.json")).is_ok_and(|m| m.is_file());
-    let root = if shipped {
-        flat
+struct Args {
+    corpus_dir: Option<String>,
+    collection: Option<String>,
+}
+
+fn parse_args(argv: &[String]) -> Result<Args, &'static str> {
+    let mut corpus_dir = None;
+    let mut positional = Vec::new();
+    let mut iter = argv.iter();
+    while let Some(arg) = iter.next() {
+        if arg == "--corpus-dir" {
+            let value = iter.next().filter(|v| !v.is_empty()).ok_or(USAGE)?;
+            corpus_dir = Some(value.clone());
+        } else if let Some(value) = arg.strip_prefix("--corpus-dir=") {
+            if value.is_empty() {
+                return Err(USAGE);
+            }
+            corpus_dir = Some(value.to_string());
+        } else {
+            positional.push(arg.as_str());
+        }
+    }
+    let mut pos = positional.into_iter();
+    if corpus_dir.is_none()
+        && let Some(first) = pos.next()
+    {
+        if !first.is_empty() && pyos::isdir(first) {
+            corpus_dir = Some(first.to_string());
+        } else {
+            let collection = (!first.is_empty()).then(|| first.to_string());
+            return Ok(Args {
+                corpus_dir: None,
+                collection,
+            });
+        }
+    }
+    let collection = pos.next().filter(|w| !w.is_empty()).map(str::to_string);
+    Ok(Args {
+        corpus_dir,
+        collection,
+    })
+}
+
+/// The corpus's `sources.json`: directly from `corpus_dir` when given, or
+/// from the checkout/deployed module root after refusing installed directories.
+fn sources(module: &str, corpus_dir: Option<&str>) -> Result<Json, Exc> {
+    let root = if let Some(dir) = corpus_dir {
+        dir.to_string()
     } else {
-        corpus_root(&directory)
+        let directory = script_dir_in(module, "check_current.py")?;
+        // Finalize ships the Python module at the corpus root, beside sources.json;
+        // a checkout's output is under its `corpus/` directory.
+        let flat = abspath(module);
+        let shipped =
+            std::fs::metadata(pypath::join(&flat, "sources.json")).is_ok_and(|m| m.is_file());
+        let root = if shipped {
+            flat
+        } else {
+            corpus_root(&directory)
+        };
+        require_builder_layout(&directory)?;
+        root
     };
-    require_builder_layout(&directory)?;
     let source = crate::pyio::read_text(&child(&root, &["sources.json"])?)?;
     pyjson::loads_standard(&source).map_err(json_error)
 }
 
 /// The titles to check, or None once the collection filter has kept none.
-fn titles(module: &str, argv: &[String], run: &mut Run) -> Result<Option<Json>, Exc> {
-    let src = sources(module)?;
+fn titles(module: &str, args: &Args, run: &mut Run) -> Result<Option<Json>, Exc> {
+    let src = sources(module, args.corpus_dir.as_deref())?;
     // sources.json before instruments were added called this key "acts".
     let mut acts = match get(&src, "titles")? {
         Some(titles) if titles.truthy() => titles.clone(),
         _ => getitem(&src, "acts")?.clone(),
     };
-    if let Some(want) = argv.first().filter(|w| !w.is_empty()) {
+    if let Some(want) = args.collection.as_deref() {
         let mut kept = Vec::new();
         for a in iterate(&acts)? {
-            if get(&a, "collection")?.and_then(Json::as_str) == Some(want.as_str()) {
+            if get(&a, "collection")?.and_then(Json::as_str) == Some(want) {
                 kept.push(a);
             }
         }
@@ -177,10 +230,18 @@ fn lead(a: &Json) -> Result<Vec<u32>, Exc> {
 }
 
 /// Check every title in the corpus `sources.json` names, with the module in
-/// `module`; `argv[0]`, when given and not empty, keeps one collection.
-pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) -> Result<(), Exc> {
-    let Some(acts) = titles(module, argv, run)? else {
-        return Ok(());
+/// `module`. When an explicit corpus directory is supplied (`--corpus-dir` or
+/// a positional directory), returns exit status 1 if any title is superseded,
+/// unpublished, no longer in force or failed its lookup.
+pub fn run_status(
+    http: &mut dyn Http,
+    module: &str,
+    argv: &[String],
+    run: &mut Run,
+) -> Result<i32, Exc> {
+    let args = parse_args(argv).map_err(Exc::value)?;
+    let Some(acts) = titles(module, &args, run)? else {
+        return Ok(0);
     };
     let titles = iterate(&acts)?;
     let mut unchanged = 0;
@@ -216,7 +277,15 @@ pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) ->
         errors.len()
     ));
     report_moved(run, &nodoc, &stale)?;
-    report_gone_and_failed(run, &gone, &errors)
+    report_gone_and_failed(run, &gone, &errors)?;
+    let issues = stale.len() + nodoc.len() + gone.len() + errors.len();
+    Ok(i32::from(args.corpus_dir.is_some() && issues > 0))
+}
+
+/// Check every title in the corpus `sources.json` names, with the module in
+/// `module`; `argv[0]`, when given and not empty, keeps one collection.
+pub fn run(http: &mut dyn Http, module: &str, argv: &[String], run: &mut Run) -> Result<(), Exc> {
+    run_status(http, module, argv, run).map(|_| ())
 }
 
 /// Each line is printed before the next is read, so a field missing from a
@@ -282,12 +351,15 @@ fn report_gone_and_failed(run: &mut Run, gone: &[&Json], errors: &[&Json]) -> Re
     Ok(())
 }
 
-/// `python -m fadden check_current [collection]`: further arguments are ignored.
+/// `python -m fadden check_current [--corpus-dir DIR] [collection]`.
 pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
+    if let Err(usage) = parse_args(argv) {
+        return Err(Exit::Error(format!("{usage}\n")));
+    }
     let mut http = http::connect();
     Ok(
-        match self::run(http.as_mut(), &super::corpus_paths::module_dir(), argv, run) {
-            Ok(()) => 0,
+        match run_status(http.as_mut(), &super::corpus_paths::module_dir(), argv, run) {
+            Ok(code) => code,
             Err(error) => run.uncaught(&error),
         },
     )

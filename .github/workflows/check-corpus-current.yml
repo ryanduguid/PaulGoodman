@@ -1,0 +1,64 @@
+name: Check corpus snapshot currency
+
+# Weekly check of the latest published corpus-* snapshot against the Federal
+# Register of Legislation. Exits non-zero when any title is superseded, has no
+# published compilation, is no longer in force or failed its lookup.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-corpus:
+    name: check latest corpus snapshot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build --locked --bin fadden
+      - name: Download, verify and check the latest corpus snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(gh api --paginate --slurp "repos/${REPO}/releases?per_page=100" \
+            --jq '[.[][] | select((.draft | not) and (.prerelease | not) and (.tag_name | startswith("corpus-")))] | sort_by(.published_at) | last | .tag_name // empty')"
+          if [[ -z "$tag" ]]; then
+            echo "No published corpus-* release found in ${REPO}." >&2
+            exit 1
+          fi
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          gh release download "$tag" --repo "$REPO" \
+            --pattern 'au-tax-legislation-corpus-dist-*.tar.gz' \
+            --pattern 'SHA256SUMS' \
+            --dir "$work"
+          (cd "$work" && sha256sum -c SHA256SUMS)
+          shopt -s nullglob
+          archives=("$work"/au-tax-legislation-corpus-dist-*.tar.gz)
+          if [[ "${#archives[@]}" -ne 1 ]]; then
+            echo "Expected 1 corpus archive in ${tag}, found ${#archives[@]}." >&2
+            exit 1
+          fi
+          archive="$(basename "${archives[0]}")"
+          gh release verify-asset "$tag" "$archive" -R "$REPO"
+          tar -xzf "${archives[0]}" -C "$work"
+          "$PWD/target/debug/fadden" check_current "$work/dist"

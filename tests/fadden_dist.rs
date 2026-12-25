@@ -4191,3 +4191,50 @@ fn a_distribution_without_excluded_titles_is_still_checked() {
     let (_, out) = verify(&f);
     assert!(out.contains("PASS"), "{out}");
 }
+
+#[test]
+fn distribution_readme_replaces_legislation_only_only_when_rulings_ship() {
+    let original = "**Legislation only.** No ATO rulings, determinations or practice statements, no\n\
+        case law, no explanatory memoranda. Figures the ATO computes rather than\n\
+        Parliament enacts are therefore absent: the FBT gross-up factors, the Division\n\
+        7A benchmark rate and the indexed superannuation caps among them. The Acts and\n\
+        instruments give you the formula; the ATO publishes the result.\n";
+    let f_plain = fixture();
+    let readme_plain = std::fs::read_to_string(f_plain.root.join("README.md")).unwrap();
+    write(
+        &f_plain.root.join("README.md"),
+        &format!("{readme_plain}\n{original}"),
+    );
+    let plain_dist = publish(&f_plain);
+    let plain_out = std::fs::read_to_string(plain_dist.join("README.md")).unwrap();
+    assert!(plain_out.contains("**Legislation only.**"), "{plain_out}");
+    assert!(!plain_out.contains("`rulings/` carries"), "{plain_out}");
+
+    let f_rulings = fixture();
+    let readme_rulings = std::fs::read_to_string(f_rulings.root.join("README.md")).unwrap();
+    write(
+        &f_rulings.root.join("README.md"),
+        &format!("{readme_rulings}\n{original}"),
+    );
+    rulings_run(
+        &f_rulings,
+        vec![
+            (RULING, ruling_page(RULING, "")),
+            (LCR, ruling_page(LCR, "")),
+        ],
+    );
+    let rulings_dist = publish(&f_rulings);
+    let rulings_out = std::fs::read_to_string(rulings_dist.join("README.md")).unwrap();
+    assert!(
+        !rulings_out.contains("**Legislation only.**"),
+        "{rulings_out}"
+    );
+    assert!(
+        rulings_out.contains("`rulings/` carries 2 copied ATO rulings documents"),
+        "{rulings_out}"
+    );
+    assert!(
+        rulings_out.contains("No practice statements, cases or explanatory memoranda"),
+        "{rulings_out}"
+    );
+}
