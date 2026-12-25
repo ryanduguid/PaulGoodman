@@ -76,6 +76,26 @@ fn collect_dated_windows(
     Ok(())
 }
 
+fn retrieved_end_ord(obj: &Json) -> Option<i64> {
+    obj.get("retrieved")
+        .and_then(Json::as_str)
+        .and_then(strict_date)
+        .and_then(|d| d.add_days(1))
+        .map(|d| d.ordinal())
+}
+
+fn per_title_retrieved_ends(src: &Json) -> Result<BTreeMap<String, i64>, Exc> {
+    let mut out = BTreeMap::new();
+    for title in iterate(getitem(src, "titles")?)? {
+        if let Ok(rid) = register_id(getitem(&title, "register_id")?)
+            && let Some(end) = retrieved_end_ord(&title)
+        {
+            out.insert(rid, end);
+        }
+    }
+    Ok(out)
+}
+
 /// Compute merged day coverage per title from root and earlier compilation windows.
 ///
 /// An open current compilation ends inclusively on the title's `retrieved`
@@ -87,56 +107,35 @@ pub fn title_coverage(dist_root: &str, src: &Json) -> Result<Vec<TitleCoverage>,
     let mut held: BTreeMap<String, Vec<(String, Option<String>)>> = BTreeMap::new();
     root_windows(src, &mut held)?;
     collect_dated_windows(dist_root, src, &mut held)?;
-    let retrieved_end = src
-        .get("retrieved")
-        .and_then(Json::as_str)
-        .and_then(strict_date)
-        .and_then(|d| d.add_days(1))
-        .map(|d| d.ordinal());
-    let mut per_title_retrieved: BTreeMap<String, i64> = BTreeMap::new();
-    for title in iterate(getitem(src, "titles")?)? {
-        if let Ok(rid) = register_id(getitem(&title, "register_id")?)
-            && let Some(end) = title
-                .get("retrieved")
-                .and_then(Json::as_str)
-                .and_then(strict_date)
-                .and_then(|d| d.add_days(1))
-                .map(|d| d.ordinal())
-        {
-            per_title_retrieved.insert(rid, end);
-        }
-    }
+    let retrieved_end = retrieved_end_ord(src);
+    let per_title_retrieved = per_title_retrieved_ends(src)?;
     let mut out = Vec::new();
     for (rid, raw_windows) in held {
-        let mut intervals = Vec::new();
-        for (start, end) in raw_windows {
-            let Some(start_date) = strict_date(&start) else {
-                continue;
-            };
-            let end_ord = match end {
-                Some(ref d) => strict_date(d).map(|dt| dt.ordinal()),
-                None => per_title_retrieved.get(&rid).copied().or(retrieved_end),
-            };
-            if let Some(end_ord) = end_ord {
-                intervals.push((start_date.ordinal(), end_ord));
-            }
-        }
+        let fallback_end = per_title_retrieved.get(&rid).copied().or(retrieved_end);
+        let intervals: Vec<(i64, i64)> = raw_windows
+            .into_iter()
+            .filter_map(|(start, end)| {
+                let start_ord = strict_date(&start)?.ordinal();
+                let end_ord = match end {
+                    Some(ref d) => strict_date(d)?.ordinal(),
+                    None => fallback_end?,
+                };
+                Some((start_ord, end_ord))
+            })
+            .collect();
         let merged = merge_intervals(intervals);
-        if merged.is_empty() {
-            continue;
-        }
-        let days_covered: i64 = merged.iter().map(|&(s, e)| e - s).sum();
-        let first_ord = merged[0].0;
-        let last_ord = merged[merged.len() - 1].1;
-        let Some(first_date) = Date::from_ordinal(first_ord) else {
+        let Some(&(first_ord, _)) = merged.first() else {
             continue;
         };
-        let Some(last_date) = Date::from_ordinal(last_ord - 1) else {
+        let last_ord = merged[merged.len() - 1].1;
+        let (Some(first_date), Some(last_date)) =
+            (Date::from_ordinal(first_ord), Date::from_ordinal(last_ord - 1))
+        else {
             continue;
         };
         out.push(TitleCoverage {
             register_id: rid,
-            days_covered,
+            days_covered: merged.iter().map(|&(s, e)| e - s).sum(),
             span_days: last_ord - first_ord,
             first_date: first_date.isoformat(),
             last_date: last_date.isoformat(),

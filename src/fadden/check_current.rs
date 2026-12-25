@@ -92,6 +92,9 @@ fn parse_args(argv: &[String]) -> Result<Args, &'static str> {
         if !first.is_empty() && !COLLECTIONS.contains(&first) && pyos::isdir(first) {
             corpus_dir = Some(first.to_string());
         } else {
+            if pos.next().is_some() {
+                return Err(USAGE);
+            }
             let collection = (!first.is_empty()).then(|| first.to_string());
             return Ok(Args {
                 corpus_dir: None,
