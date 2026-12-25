@@ -137,9 +137,30 @@ const ABBREVIATIONS: [(&str, &str); 5] = [
     ("FBTAA 1986", "Fringe Benefits Tax Assessment Act 1986"),
 ];
 
+/// The last word of an instrument's name.
+const INSTRUMENT: &str = r"(?:Act|Regulations?|Rules|Approval|Certificate|Declaration|Determination|Instrument|Notice|Orders?|Principles|Standard)";
+/// An instrument named only by a word that points to it, as in `that Act` or `the 1936 Act`.
+/// It is not the citing title, which calls itself `this Act`. `that Schedule` is most often
+/// Schedule 1 to the *Taxation Administration Act 1953*, cited from another title.
+const POINTED_AT: &str = r"(?:that\s+Schedule|(?:that|those|the\s+(?:[a-z][\w‐‑-]*|(?:18|19|20)\d{2}))\s+(?:Acts?|Regulations?|Rules?))\b";
+/// The 2 sources cited by section whose names end in no instrument word.
+const OTHER_NAME: &str = r"(?:[A-Z]\w*\s+)?(?:Criminal\s+Code|Constitution)\b(?![^\S\n]+[A-Z])";
+
 fn cited() -> String {
+    // A year, or the `(No. 1) 2007` of `Act (No. 1) 2007`.
+    let year = format!(r"(?:\s+\(No\.\s+\d+\))?\s+{YEAR}");
+    // The rest of a name after a bracket, as in `(1997 Act) Regulations 2021`.
+    let rest = format!(r"\)\s+(?:[A-Z][\w‐‑-]*\s+){{0,3}}{INSTRUMENT}{year}");
+    // No stop but that of `No. 2`, and no comma but one in a list of capitalised words, as in
+    // `Public Governance, Performance and Accountability Act 2013`, or in brackets.
+    let character = format!(
+        r"(?:[^.;:,\n]|(?<=\bNo)\.|,(?=\s+[A-Z][\w’'‐‑-]*(?:,|\s+and\s+[A-Z])|[^().;:\n]{{0,150}}{rest}))"
+    );
+    let end = format!(
+        r"\b(?!{INSTRUMENT}(?:\s+{YEAR})?{rest})(?:(?:Act|Regulations?|Rules)\b(?:{year})?|{INSTRUMENT}{year})"
+    );
     format!(
-        r"(?:the\s+)?\*?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|(?=[A-Z])[^.;:,\n]{{0,150}}?\b(?:Act|Regulations?|Rules)\b(?:\s+{YEAR})?)"
+        r"(?:the\s+)?\*?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|{OTHER_NAME}|(?=[A-Z]){character}{{0,150}}?{end}|{POINTED_AT})"
     )
 }
 
@@ -227,11 +248,15 @@ const KEYWORD: &str = r"(?i:(?:sub)?(?:section|paragraph|subparagraph)|subdivisi
 /// A subsection or paragraph named after its section, as `(4)` in `6(1) and (4)`.
 const PART: &str = r"\([0-9A-Za-z]{1,6}\)(?:\([0-9A-Za-z]{1,6}\))*";
 
+/// Up to 3 Parts and the like that may stand between a provision and its title, as in
+/// `Division 6 of Part III of the ITAA 1936`.
+const CONTAINERS: &str = r"(?:(?:the\s+)?(?:(?:former|old|new)\s+)?(?:Part|Chapter|Division|Subdivision)\s+[0-9IVXLC][\w.‐‑-]*\s+(?:of|in)\s+){0,3}";
+
 /// `of` or `in` and the title cited; its 2 groups hold a cited name.
 fn in_title() -> String {
     let c = cited();
     format!(
-        r"\s+(?:of|in)\s+(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
+        r"\s+(?:of|in)\s+{CONTAINERS}(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
     )
 }
 
@@ -392,12 +417,13 @@ fn hyphenated_label(label: &str) -> bool {
     section_key(label.split('(').next().unwrap_or("")).contains('-')
 }
 
-/// The cited name in the first of `groups` that holds one, single-spaced.
+/// The cited name in the first of `groups` that holds one, single-spaced and without the
+/// `the` of `the former Act`.
 fn cited_in(found: &pyre::Caps<'_>, groups: [usize; 2]) -> Option<String> {
     groups
         .into_iter()
         .find_map(|g| found.get(g).map(|m| m.as_str()).filter(|s| !s.is_empty()))
-        .map(|a| crate::py::split_whitespace(a).join(" "))
+        .map(|a| crate::py::split_whitespace(a.strip_prefix("the").unwrap_or(a)).join(" "))
 }
 
 /// (kind, key, cited act or None, citation text, where the citation ends in `text`)
@@ -645,7 +671,7 @@ fn check_row(row: &Json, place: &str, rid: &str, ordinal: usize, title: &Json) -
     Ok(())
 }
 
-/// `"%s" % value`: `str()`, with a lone surrogate kept for binding to refuse.
+/// A title's rows and Markdown, each row checked against its record in `sources.json`.
 fn read_title(root: &str, title: &Json, source: Option<&Source>) -> Result<Title, Exc> {
     let rid = title_id(source, get(title, "register_id"))?;
     let data = read_bytes(root, &rid, "sections.jsonl")?;

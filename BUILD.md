@@ -583,9 +583,10 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   `unmatched_citations_count` entry in `meta`. Each `refs` row is classified at
   most once without target-row fan-out: `'unheld_act'` where a named title did
   not resolve to a held register identifier (absent from the corpus, ambiguous
-  between held titles or an unsupported abbreviation), `'missing_provision'`
-  where the held title has no matching target row of that kind in the captured
-  index (including repealed provisions removed from Commonwealth compilations),
+  between held titles, an unsupported abbreviation or a name such as `that Act`),
+  `'missing_provision'` where the held title has no matching target row of that
+  kind in the captured index (including repealed provisions removed from
+  Commonwealth compilations),
   and `'repealed_or_omitted'` where every matching target row is an explicit
   repeal or omission placeholder (`[Repealed]`, `[Omitted]`, `Repealed` or
   `Omitted`, or an empty body with such a heading; for divisions and
@@ -953,14 +954,23 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 - A bare citation, or one `of this Act`, resolves to the same title. A
   citation naming another instrument resolves only by its exact title or by
   an abbreviation in the table below. Any other name, such as `the Act`,
-  `ITAA 2097`, `Itaa 1997` or `Income Tax Assessment Act` without its year,
-  stays unresolved with the cited name kept; nothing is matched by
-  resemblance.
+  `that Act`, `that Schedule`, `the former Act`, `the 1936 Act`, `ITAA 2097`,
+  `Itaa 1997` or `Income Tax Assessment Act` without its year, stays unresolved
+  with the cited name kept; nothing is matched by resemblance.
+- Up to 3 Parts, Chapters, Divisions or Subdivisions between a provision and
+  its title are passed over, so `Division 6 of Part III of the ITAA 1936` and
+  `Division 1A of former Part IIIAA of the ITAA 1936` cite the *Income Tax
+  Assessment Act 1936*.
 - The cited name is compared as written, except that whitespace runs
   (including a line break or no-break space) read as one space and a leading
-  `the` or `*` is dropped. Case counts. A name is read only when it ends in a
-  year or in `Act`, `Regulation`, `Regulations` or `Rules`, so the table lists
-  `FBTAA 1986` rather than `FBTAA`.
+  `the` or `*` is dropped. Case counts. A name is read only when it ends in
+  `Act`, `Regulation`, `Regulations` or `Rules`, in 1 of these or a word such as
+  `Determination` and a year, or in a year after up to 4 plain words, or is the
+  `Constitution` or `Criminal Code`, so the table lists `FBTAA 1986` rather than
+  `FBTAA`. It may hold `No.`, and commas in brackets or in a list of capitalised
+  words, as in *Public Governance, Performance and Accountability Act 2013*. A
+  citation of anything else, such as `section 5 of the lease`, is stored as a
+  bare one.
 - An abbreviation resolves only where what follows it is on a closed list,
   so that it does not stand for the longer names it begins in the measured
   sample. The list is a rule about the text, not a guarantee: a longer name
