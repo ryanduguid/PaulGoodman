@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! robots.txt rules as `fadden state` applies them.
+use std::time::Duration;
 
 /// The robots.txt token `state::AGENT` answers to.
 const AGENT_TOKEN: &str = "au-legislation-corpus";
@@ -36,7 +37,7 @@ impl Group {
 fn groups(text: &str) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
     let mut open = false;
-    for line in text.lines() {
+    for line in text.trim_start_matches('\u{feff}').lines() {
         let line = line.split('#').next().unwrap_or("").trim();
         let Some((field, value)) = line.split_once(':') else {
             continue;
@@ -62,7 +63,11 @@ fn groups(text: &str) -> Vec<Group> {
         match field.as_str() {
             "allow" => group.rules.push((true, value.to_string())),
             "disallow" => group.rules.push((false, value.to_string())),
-            "crawl-delay" => group.delay = value.parse().ok(),
+            // A delay no clock can wait, such as `inf`, is no delay.
+            "crawl-delay" => {
+                let delay = value.parse().ok();
+                group.delay = delay.filter(|d| Duration::try_from_secs_f64(*d).is_ok());
+            }
             _ => {}
         }
     }

@@ -282,8 +282,12 @@ impl Rows {
         }
     }
 
+    /// Closes a row, whose empty last cell must not take the text after it.
     pub(super) fn end_row(&mut self) {
         self.entries.pop();
+        if let Some(text) = self.target(false) {
+            text.join = false;
+        }
     }
 
     pub(super) fn push_data(&mut self, data: &str) {
@@ -331,11 +335,14 @@ impl Handler for Walker {
             .map(String::as_str);
         let own = parent.is_some_and(|p| LEVELS.contains(&p) || p == "clause");
         if own && matches!(name, "no" | "heading") && self.capture.is_none() {
-            self.capture = Some(if name == "no" {
-                Capture::No
-            } else {
-                Capture::Heading
-            });
+            // An empty element has no end to close the capture.
+            if !empty {
+                self.capture = Some(if name == "no" {
+                    Capture::No
+                } else {
+                    Capture::Heading
+                });
+            }
             return;
         }
         if LEVELS.contains(&name) {
