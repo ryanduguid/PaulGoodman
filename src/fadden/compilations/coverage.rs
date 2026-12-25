@@ -128,9 +128,10 @@ pub fn title_coverage(dist_root: &str, src: &Json) -> Result<Vec<TitleCoverage>,
             continue;
         };
         let last_ord = merged[merged.len() - 1].1;
-        let (Some(first_date), Some(last_date)) =
-            (Date::from_ordinal(first_ord), Date::from_ordinal(last_ord - 1))
-        else {
+        let (Some(first_date), Some(last_date)) = (
+            Date::from_ordinal(first_ord),
+            Date::from_ordinal(last_ord - 1),
+        ) else {
             continue;
         };
         out.push(TitleCoverage {
@@ -347,7 +348,7 @@ mod tests {
     }
 
     #[test]
-    fn missing_june_30_flags_undeclared_gaps_and_honours_unavailable_dates() {
+    fn missing_june_30_flags_undeclared_gaps() {
         let dir = tempfile::tempdir().unwrap();
         write_dated_sources(
             dir.path(),
@@ -356,7 +357,7 @@ mod tests {
                 {"register_id":"C2004A00001","compilation_date":"2022-07-01","superseded_from":"2022-12-31"}
             ]}"#,
         );
-        let src_undeclared = pyjson::loads_standard(
+        let src = pyjson::loads_standard(
             r#"{
                 "retrieved":"2024-07-05",
                 "compilations":["2022-07-01"],
@@ -367,21 +368,22 @@ mod tests {
             }"#,
         )
         .unwrap();
-        let cov = title_coverage(&dir.path().to_string_lossy(), &src_undeclared).unwrap();
-        // C2004A00001 covers 2024-06-30, misses 2022-06-30 and 2023-06-30.
-        // C2004A00002 has no windows, so misses all 3 years.
+        let cov = title_coverage(&dir.path().to_string_lossy(), &src).unwrap();
         assert_eq!(
-            missing_june_30(&src_undeclared, &cov, 2022, 2024).unwrap(),
+            missing_june_30(&src, &cov, 2022, 2024).unwrap(),
             vec![
                 "C2004A00001: 2022-06-30, 2023-06-30",
                 "C2004A00002: 2022-06-30, 2023-06-30, 2024-06-30",
             ]
         );
+    }
 
-        let src_object_exceptions = pyjson::loads_standard(
+    #[test]
+    fn missing_june_30_honours_unavailable_dates() {
+        let dir = tempfile::tempdir().unwrap();
+        let src_obj = pyjson::loads_standard(
             r#"{
                 "retrieved":"2024-07-05",
-                "compilations":["2022-07-01"],
                 "unavailable_dates":{
                     "C2004A00001":["2022-06-30","2023-06-30"],
                     "C2004A00002":["2022-06-30","2023-06-30","2024-06-30"]
@@ -393,13 +395,14 @@ mod tests {
             }"#,
         )
         .unwrap();
+        let cov = title_coverage(&dir.path().to_string_lossy(), &src_obj).unwrap();
         assert!(
-            missing_june_30(&src_object_exceptions, &cov, 2022, 2024)
+            missing_june_30(&src_obj, &cov, 2022, 2024)
                 .unwrap()
                 .is_empty()
         );
 
-        let src_array_exceptions = pyjson::loads_standard(
+        let src_arr = pyjson::loads_standard(
             r#"{
                 "retrieved":"2024-07-05",
                 "unavailable_dates":["2022-06-30","2023-06-30","2024-06-30"],
@@ -410,7 +413,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            missing_june_30(&src_array_exceptions, &cov, 2022, 2024)
+            missing_june_30(&src_arr, &cov, 2022, 2024)
                 .unwrap()
                 .is_empty()
         );

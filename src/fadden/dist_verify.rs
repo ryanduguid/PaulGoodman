@@ -15,7 +15,61 @@
 //! run, so nothing was checked. Anything unexpected lands in the 2 band and
 //! says so; only the checks themselves produce a 1.
 use super::rates::thousands;
+use std::cell::Cell;
 use std::collections::BTreeSet;
+
+thread_local! {
+    static REQUIRE_JUNE_30: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
+}
+
+struct June30Guard(Option<(i32, i32)>);
+
+impl Drop for June30Guard {
+    fn drop(&mut self) {
+        REQUIRE_JUNE_30.set(self.0);
+    }
+}
+
+fn report_coverage(
+    dist_root: &str,
+    src: &Json,
+    june_30_range: Option<(i32, i32)>,
+    run: &mut Run,
+    check: &mut impl FnMut(&mut Run, &str, bool, &str),
+) -> Result<(), Exc> {
+    let coverage = super::compilations::title_coverage(dist_root, src)?;
+    if !coverage.is_empty() {
+        run.print("");
+        for line in super::compilations::format_coverage(&coverage) {
+            run.print(&line);
+        }
+    }
+    if let Some((start_year, end_year)) = june_30_range {
+        let (missing, excused) =
+            super::compilations::june_30_report(src, &coverage, start_year, end_year)?;
+        let detail = if missing.is_empty() {
+            if excused > 0 {
+                format!("{start_year}..={end_year} ({excused} declared unavailable)")
+            } else {
+                format!("{start_year}..={end_year}")
+            }
+        } else {
+            missing
+                .iter()
+                .take(5)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        check(
+            run,
+            "every 30 June in range is covered or declared unavailable",
+            missing.is_empty(),
+            &detail,
+        );
+    }
+    Ok(())
+}
 
 use super::corpus_paths::{
     child, corpus_root, module_dir, register_id, register_id_str, reject_symlinks, relative,
@@ -215,16 +269,6 @@ fn count_contact(counts: &mut Vec<ContactCount>, key: (String, &'static str, Str
     }
 }
 
-/// `verify_distribution(distribution, contact_allowlist)`: run every check on
-/// one tree, printing each, and return the labels that failed.
-pub fn verify_distribution(
-    dist_root: &str,
-    policy: &str,
-    run: &mut Run,
-) -> Result<Vec<String>, Exc> {
-    verify_distribution_with(dist_root, policy, None, run)
-}
-
 /// `verify_distribution`, optionally failing when any 30 June in
 /// `june_30_range` (inclusive years) is neither covered by a compilation window
 /// nor declared in `sources.json`'s `unavailable_dates`.
@@ -232,6 +276,17 @@ pub fn verify_distribution_with(
     dist_root: &str,
     policy: &str,
     june_30_range: Option<(i32, i32)>,
+    run: &mut Run,
+) -> Result<Vec<String>, Exc> {
+    let _guard = June30Guard(REQUIRE_JUNE_30.replace(june_30_range));
+    verify_distribution(dist_root, policy, run)
+}
+
+/// `verify_distribution(distribution, contact_allowlist)`: run every check on
+/// one tree, printing each, and return the labels that failed.
+pub fn verify_distribution(
+    dist_root: &str,
+    policy: &str,
     run: &mut Run,
 ) -> Result<Vec<String>, Exc> {
     let mut fails: Vec<String> = Vec::new();
@@ -827,37 +882,7 @@ pub fn verify_distribution_with(
     for (label, ok, detail) in super::rulings_dist::verify(dist_root)? {
         check(run, label, ok, &detail);
     }
-    let coverage = super::compilations::title_coverage(dist_root, &src)?;
-    if !coverage.is_empty() {
-        run.print("");
-        for line in super::compilations::format_coverage(&coverage) {
-            run.print(&line);
-        }
-    }
-    if let Some((start_year, end_year)) = june_30_range {
-        let (missing, excused) =
-            super::compilations::june_30_report(&src, &coverage, start_year, end_year)?;
-        let detail = if missing.is_empty() {
-            if excused > 0 {
-                format!("{start_year}..={end_year} ({excused} declared unavailable)")
-            } else {
-                format!("{start_year}..={end_year}")
-            }
-        } else {
-            missing
-                .iter()
-                .take(5)
-                .cloned()
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        check(
-            run,
-            "every 30 June in range is covered or declared unavailable",
-            missing.is_empty(),
-            &detail,
-        );
-    }
+    report_coverage(dist_root, &src, REQUIRE_JUNE_30.get(), run, &mut check)?;
 
     for step in &walked {
         for name in &step.files {
@@ -1107,10 +1132,8 @@ mod tests {
         );
     }
 
-    #[test]
-    fn verify_distribution_reports_days_covered_and_checks_june_30_range() {
-        let dir = tempfile::tempdir().unwrap();
-        let dist = dir.path().join("dist");
+    fn write_minimal_dist(root: &std::path::Path) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dist = root.join("dist");
         let md = dist.join("markdown").join("C2099A00001");
         std::fs::create_dir_all(&md).unwrap();
         std::fs::write(md.join("C2099A00001.md"), "ok\n").unwrap();
@@ -1119,21 +1142,29 @@ mod tests {
             r#"{"register_id":"C2099A00001","section":"1","text":"Clean text."}"#,
         )
         .unwrap();
-        std::fs::write(dist.join("LICENCE-NOTICE.md"), "ok\n").unwrap();
-        std::fs::write(dist.join("INDEX.md"), "ok\n").unwrap();
-        std::fs::write(dist.join("README.md"), "ok\n").unwrap();
-        std::fs::write(dist.join("REMOVED.md"), "ok\n").unwrap();
+        for name in ["LICENCE-NOTICE.md", "INDEX.md", "README.md", "REMOVED.md"] {
+            std::fs::write(dist.join(name), "ok\n").unwrap();
+        }
         std::fs::create_dir_all(dist.join("rates")).unwrap();
         std::fs::write(dist.join("rates/rates.jsonl"), "").unwrap();
         std::fs::write(dist.join("rates/RATES.md"), "ok\n").unwrap();
-        let policy = dir.path().join("policy.json");
+        let policy = root.join("policy.json");
         std::fs::write(&policy, r#"{"schema_version":1,"entries":[]}"#).unwrap();
-        let sources = |extra: &str| {
-            format!(
-                r#"{{"retrieved":"2024-07-01",{extra}"titles":[{{"register_id":"C2099A00001","collection":"Act","compilation_date":"2024-06-01","version_is_current":true,"markdown":"markdown/C2099A00001/C2099A00001.md","sections_jsonl":"markdown/C2099A00001/sections.jsonl","endnotes":null}}]}}"#
-            )
-        };
-        std::fs::write(dist.join("sources.json"), sources("")).unwrap();
+        (dist, policy)
+    }
+
+    fn minimal_sources(extra: &str) -> String {
+        format!(
+            r#"{{"retrieved":"2024-07-01",{extra}"titles":[{{"register_id":"C2099A00001","collection":"Act","compilation_date":"2024-06-01","version_is_current":true,"markdown":"markdown/C2099A00001/C2099A00001.md","sections_jsonl":"markdown/C2099A00001/sections.jsonl","endnotes":null}}]}}"#
+        )
+    }
+
+    #[test]
+    fn verify_distribution_reports_days_covered_and_checks_june_30_range() {
+        let dir = tempfile::tempdir().unwrap();
+        let (dist, policy) = write_minimal_dist(dir.path());
+        std::fs::write(dist.join("sources.json"), minimal_sources("")).unwrap();
+
         let mut run = Run::default();
         let fails = verify_distribution_with(
             dist.to_str().unwrap(),
@@ -1147,9 +1178,26 @@ mod tests {
         assert!(out.contains("C2099A00001: 2023-06-30"), "{out}");
         assert!(fails.iter().any(|f| f.contains("every 30 June in range")));
 
+        let mut run_covered = Run::default();
+        let fails_cov = verify_distribution_with(
+            dist.to_str().unwrap(),
+            policy.to_str().unwrap(),
+            Some((2024, 2024)),
+            &mut run_covered,
+        )
+        .unwrap();
+        let out_cov = String::from_utf8(run_covered.stdout).unwrap();
+        assert!(out_cov.contains("2024..=2024"), "{out_cov}");
+        assert!(!fails_cov.iter().any(|f| f.contains("every 30 June")));
+    }
+
+    #[test]
+    fn verify_distribution_honours_unavailable_dates_for_june_30_range() {
+        let dir = tempfile::tempdir().unwrap();
+        let (dist, policy) = write_minimal_dist(dir.path());
         std::fs::write(
             dist.join("sources.json"),
-            sources(r#""unavailable_dates":{"C2099A00001":["2023-06-30"]},"#),
+            minimal_sources(r#""unavailable_dates":{"C2099A00001":["2023-06-30"]},"#),
         )
         .unwrap();
         let mut run_ok = Run::default();
@@ -1165,10 +1213,6 @@ mod tests {
             out_ok.contains("2023..=2024 (1 declared unavailable)"),
             "{out_ok}"
         );
-        assert!(
-            !fails_ok
-                .iter()
-                .any(|f| f.contains("every 30 June in range"))
-        );
+        assert!(!fails_ok.iter().any(|f| f.contains("every 30 June")));
     }
 }
