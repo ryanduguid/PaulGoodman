@@ -15,7 +15,7 @@
 //! run, so nothing was checked. Anything unexpected lands in the 2 band and
 //! says so; only the checks themselves produce a 1.
 use super::rates::thousands;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet, hash_map::Entry};
 
 use super::corpus_paths::{
     child, corpus_root, module_dir, register_id, register_id_str, reject_symlinks, relative,
@@ -140,28 +140,39 @@ pub fn expected_title_files(rid: &str, title: &Json) -> Result<(BTreeSet<String>
 
 /// `collections.Counter` over string keys, in first-insertion order.
 #[derive(Default)]
-struct Tally(Vec<(P, usize)>);
+struct Tally {
+    entries: Vec<(P, usize)>,
+    index: HashMap<P, usize>,
+}
 
 impl Tally {
     fn add(&mut self, key: P, n: usize) {
-        match self.0.iter_mut().find(|(k, _)| *k == key) {
-            Some(slot) => slot.1 += n,
-            None => self.0.push((key, n)),
+        match self.index.entry(key) {
+            Entry::Occupied(entry) => self.entries[*entry.get()].1 += n,
+            Entry::Vacant(entry) => {
+                let key = entry.key().clone();
+                entry.insert(self.entries.len());
+                self.entries.push((key, n));
+            }
         }
     }
 
     fn get(&self, key: &[u32]) -> usize {
-        self.0.iter().find(|(k, _)| k == key).map_or(0, |(_, n)| *n)
+        self.index.get(key).map_or(0, |&slot| self.entries[slot].1)
+    }
+
+    fn is_empty(&self) -> bool {
+        self.entries.is_empty()
     }
 
     fn total(&self) -> usize {
-        self.0.iter().map(|(_, n)| n).sum()
+        self.entries.iter().map(|(_, n)| n).sum()
     }
 
     /// `str(dict(counter))`.
     fn repr(&self) -> String {
         let body: Vec<String> = self
-            .0
+            .entries
             .iter()
             .map(|(k, n)| format!("{}: {n}", pyvalue::repr_points(k)))
             .collect();
@@ -205,13 +216,22 @@ fn or<'a>(a: &'a Json, b: &'a Json) -> &'a Json {
     if a.truthy() { a } else { b }
 }
 
+type ContactKey = (String, &'static str, String);
 /// A contact `(register id, kind, digest prefix)` and the files holding it.
-type ContactCount = ((String, &'static str, String), usize);
+type ContactCount = (ContactKey, usize);
 
-fn count_contact(counts: &mut Vec<ContactCount>, key: (String, &'static str, String)) {
-    match counts.iter_mut().find(|(k, _)| *k == key) {
-        Some(slot) => slot.1 += 1,
-        None => counts.push((key, 1)),
+fn count_contact(
+    counts: &mut Vec<ContactCount>,
+    index: &mut HashMap<ContactKey, usize>,
+    key: ContactKey,
+) {
+    match index.entry(key) {
+        Entry::Occupied(entry) => counts[*entry.get()].1 += 1,
+        Entry::Vacant(entry) => {
+            let key = entry.key().clone();
+            entry.insert(counts.len());
+            counts.push((key, 1));
+        }
     }
 }
 
@@ -239,22 +259,14 @@ pub fn verify_distribution(
     let src = pyjson::loads_standard(&read_text(&child(dist_root, &["sources.json"])?)?)
         .map_err(json_error)?;
     let titles = iterate(getitem(&src, "titles")?)?;
-    let mut by_id: Vec<(String, Json)> = Vec::new();
+    let mut by_id: HashMap<String, Json> = HashMap::with_capacity(titles.len());
     for t in &titles {
         let rid = register_id(getitem(t, "register_id")?)?;
-        match by_id.iter_mut().find(|(k, _)| *k == rid) {
-            Some(slot) => slot.1 = t.clone(),
-            None => by_id.push((rid, t.clone())),
-        }
+        by_id.insert(rid, t.clone());
     }
     let empty = Json::Object(Vec::new());
-    let title_of = |rid: &str| {
-        by_id
-            .iter()
-            .find(|(k, _)| k == rid)
-            .map_or(&empty, |(_, t)| t)
-    };
-    let listed: BTreeSet<String> = by_id.iter().map(|(k, _)| k.clone()).collect();
+    let title_of = |rid: &str| by_id.get(rid).unwrap_or(&empty);
+    let listed: BTreeSet<String> = by_id.keys().cloned().collect();
     let markdown_root = child(dist_root, &["markdown"])?;
     // An error part-way through the listing stops the verifier, as Python's
     // scandir iteration raises; the entries already seen are not a complete tree.
@@ -331,6 +343,7 @@ pub fn verify_distribution(
     let (mut rows, mut bad, mut section_rows, mut rid_mismatch) = (0usize, 0usize, 0usize, 0usize);
     let mut hot = Tally::default();
     let mut contact_hot: Vec<ContactCount> = Vec::new();
+    let mut contact_hot_index: HashMap<ContactKey, usize> = HashMap::new();
     let mut private_file_hot = Tally::default();
     let mut kind_counts = Tally::default();
     let (mut rows_by_coll, mut words_by_coll) = (Tally::default(), Tally::default());
@@ -385,7 +398,7 @@ pub fn verify_distribution(
                         if pypath::normcase(title_file) == rows_file {
                             in_file.insert(key.clone());
                         }
-                        count_contact(&mut contact_hot, key);
+                        count_contact(&mut contact_hot, &mut contact_hot_index, key);
                     }
                 }
             }
@@ -454,7 +467,7 @@ pub fn verify_distribution(
             Ok(())
         })();
         for key in in_rows.difference(&in_file) {
-            count_contact(&mut contact_hot, key.clone());
+            count_contact(&mut contact_hot, &mut contact_hot_index, key.clone());
         }
         match read {
             Ok(()) => {}
@@ -499,13 +512,13 @@ pub fn verify_distribution(
     check(
         run,
         "no title file names private individuals",
-        private_file_hot.0.is_empty(),
+        private_file_hot.is_empty(),
         &head_chars(&private_file_hot.repr(), 60),
     );
     check(
         run,
         "no row names private individuals",
-        hot.0.is_empty(),
+        hot.is_empty(),
         &head_chars(&hot.repr(), 60),
     );
     // The order of these findings is the binary's (sorted per title); CPython
@@ -537,34 +550,15 @@ pub fn verify_distribution(
     let count = |name: &str| -> Result<Json, Exc> {
         Ok(get(&counts, name)?.cloned().unwrap_or(Json::Null))
     };
-    let collection_of =
-        |t: &Json| -> Json { or(t.get("collection").unwrap_or(&Json::Null), &unknown).clone() };
-    let mut collections: Vec<Json> = Vec::new();
-    for t in &titles {
-        let c = collection_of(t);
-        if matches!(c, Json::Array(_) | Json::Object(_)) {
-            return Err(Exc::Type(format!(
-                "cannot use '{0}' as a set element (unhashable type: '{0}')",
-                pyvalue::type_name(&c)
-            )));
-        }
-        if !collections.iter().any(|x| pyvalue::item_eq(x, &c)) {
-            collections.push(c);
-        }
-    }
-    sort_values(&mut collections)?;
-    let mut expected_by_coll: Vec<(Json, Json)> = Vec::new();
-    for coll in &collections {
-        let n_titles = titles
-            .iter()
-            .filter(|t| py_eq(&collection_of(t), coll))
-            .count();
-        let key = as_points(coll);
+    let expected_collections = group_collections(&titles, &unknown)?;
+    let mut expected_by_coll: Vec<(Json, Json)> = Vec::with_capacity(expected_collections.len());
+    for (coll, n_titles) in expected_collections {
+        let key = as_points(&coll);
         let (n_rows, n_words) = key
             .as_ref()
             .map_or((0, 0), |k| (rows_by_coll.get(k), words_by_coll.get(k)));
         expected_by_coll.push((
-            coll.clone(),
+            coll,
             Json::obj([
                 ("titles", Json::Int(n_titles.into())),
                 ("rows", Json::Int(n_rows.into())),
@@ -741,7 +735,7 @@ pub fn verify_distribution(
         "",
     );
 
-    let mut rate_ids: Vec<P> = Vec::new();
+    let mut rate_ids: Vec<pyjson::PyStr> = Vec::new();
     let mut rates_bad = 0usize;
     let mut lines = Lines::open(&child(dist_root, &["rates", "rates.jsonl"])?)?;
     while let Some(line) = lines.next_line() {
@@ -750,11 +744,10 @@ pub fn verify_distribution(
             continue;
         }
         match pyjson::loads_standard(&line) {
-            Ok(record @ Json::Object(_))
-                if matches!(record.get("register_id"), Some(Json::Str(_))) =>
-            {
-                rate_ids.push(as_points(record.at("register_id")).unwrap_or_default());
-            }
+            Ok(record @ Json::Object(_)) => match record.get("register_id") {
+                Some(Json::Str(id)) => rate_ids.push(id.clone()),
+                _ => rates_bad += 1,
+            },
             Err(error @ pyjson::DecodeError::Recursion(_)) => return Err(json_error(error)),
             _ => rates_bad += 1,
         }
@@ -765,21 +758,23 @@ pub fn verify_distribution(
         rates_bad == 0,
         &format!("{rates_bad} malformed"),
     );
-    let in_set = |set: &BTreeSet<String>, id: &[u32]| set.iter().any(|r| pts(r) == id);
     check(
         run,
         "no rates entry cites a removed title",
-        !rate_ids.iter().any(|id| in_set(&removed, id)),
+        !rate_ids.iter().any(|id| in_register_set(&removed, id)),
         "",
     );
     check(
         run,
         "every rates entry cites a present title",
-        rate_ids.iter().all(|id| in_set(&present, id)),
+        rate_ids.iter().all(|id| in_register_set(&present, id)),
         "",
     );
     let rates_md = read_text(&child(dist_root, &["rates", "RATES.md"])?)?;
-    let distinct: BTreeSet<&P> = rate_ids.iter().filter(|id| !id.is_empty()).collect();
+    let distinct: HashSet<&pyjson::PyStr> = rate_ids
+        .iter()
+        .filter(|id| id.points().next().is_some())
+        .collect();
     let rate_headline = format!(
         "{} entries across {} titles.",
         thousands(rate_ids.len()),
@@ -838,6 +833,46 @@ pub fn verify_distribution(
         run.print(&format!("RESULT: FAILED: [{}]", shown.join(", ")));
     }
     Ok(fails)
+}
+
+/// Deduplicate, sort and count title collections with Python dict/equality rules.
+fn group_collections(titles: &[Json], unknown: &Json) -> Result<Vec<(Json, usize)>, Exc> {
+    let mut collections: Vec<Json> = Vec::new();
+    let mut counts: HashMap<pyvalue::Key, usize> = HashMap::new();
+    for t in titles {
+        let c = or(t.get("collection").unwrap_or(&Json::Null), unknown).clone();
+        let key = pyvalue::key(&c).map_err(|m| {
+            Exc::Type(format!(
+                "cannot use '{}' as a set element ({m})",
+                pyvalue::type_name(&c)
+            ))
+        })?;
+        match counts.entry(key) {
+            Entry::Occupied(mut entry) => *entry.get_mut() += 1,
+            Entry::Vacant(entry) => {
+                entry.insert(1);
+                collections.push(c);
+            }
+        }
+    }
+    sort_values(&mut collections)?;
+    Ok(collections
+        .into_iter()
+        .map(|coll| {
+            let n = if matches!(coll, Json::Float(f) if f.is_nan()) {
+                0
+            } else {
+                let key = pyvalue::key(&coll).expect("validated hashable collection");
+                counts.get(&key).copied().unwrap_or(0)
+            };
+            (coll, n)
+        })
+        .collect())
+}
+
+/// Whether `id` matches a validated register id string in `set`.
+fn in_register_set(set: &BTreeSet<String>, id: &pyjson::PyStr) -> bool {
+    id.as_str().is_some_and(|s| set.contains(s))
 }
 
 /// `sorted(values)` for hashable JSON scalars, or the TypeError Python raises
@@ -942,13 +977,14 @@ mod tests {
             &[(Json::Int(1.into()), Json::Int(1.into()))]
         ));
         let mut counts = Vec::new();
+        let mut index = HashMap::new();
         let key = (
             "C2099A00001".to_string(),
             "email",
             "0123456789abcdef".to_string(),
         );
-        count_contact(&mut counts, key.clone());
-        count_contact(&mut counts, key);
+        count_contact(&mut counts, &mut index, key.clone());
+        count_contact(&mut counts, &mut index, key);
         assert_eq!(counts[0].1, 2);
         let bad_endnotes = Json::obj([
             ("markdown", Json::str("markdown/C2099A00001/C2099A00001.md")),
@@ -988,14 +1024,16 @@ mod tests {
             )
         };
         let src = format!(
-            r#"{{"titles":[{t},{t}],"excluded_titles":[{{"register_id":"C2099A00002","name":""}}]}}"#,
-            t = title(r#""Acts""#)
+            r#"{{"titles":[{first},{second}],"counts":{{"by_collection":{{"First":{{"titles":1,"rows":0,"words":0}},"Second":{{"titles":1,"rows":1,"words":0}}}}}},"excluded_titles":[{{"register_id":"C2099A00002","name":""}}]}}"#,
+            first = title(r#""First""#),
+            second = title(r#""Second""#)
         );
         std::fs::write(dist.join("sources.json"), &src).unwrap();
         let mut run = Run::default();
         let fails = verify_distribution(dist.to_str().unwrap(), policy.to_str().unwrap(), &mut run)
             .unwrap();
         assert!(!fails.is_empty());
+        assert!(!fails.iter().any(|f| f == "sources collection counts"));
         let src_unhash = format!(
             r#"{{"titles":[{}],"excluded_titles":[{{"register_id":"C2099A00002","name":""}}]}}"#,
             title("[1]")
@@ -1012,5 +1050,132 @@ mod tests {
             main_in(dir.path().to_str().unwrap(), &mut bad_setup_run).unwrap(),
             1
         );
+    }
+
+    #[test]
+    fn tally_and_count_contact_preserve_order_and_match_linear() {
+        let mut tally = Tally::default();
+        assert!(tally.is_empty());
+        assert_eq!(tally.total(), 0);
+        assert_eq!(tally.get(&pts("missing")), 0);
+        assert_eq!(tally.repr(), "{}");
+
+        let mut linear_tally: Vec<(P, usize)> = Vec::new();
+        let samples = ["zeta", "café", "alpha", "café", "§995", "zeta", "beta"];
+        for (i, sample) in samples.iter().enumerate() {
+            let key = pts(sample);
+            let inc = if i == 6 { 0 } else { i + 1 };
+            tally.add(key.clone(), inc);
+            match linear_tally.iter_mut().find(|(k, _)| *k == key) {
+                Some(slot) => slot.1 += inc,
+                None => linear_tally.push((key, inc)),
+            }
+        }
+        assert!(!tally.is_empty());
+        assert_eq!(tally.entries, linear_tally);
+        assert_eq!(tally.get(&pts("café")), 6);
+        assert_eq!(tally.get(&pts("beta")), 0);
+        assert_eq!(tally.get(&pts("missing")), 0);
+        assert_eq!(tally.total(), 21);
+        let expected_repr = format!(
+            "{{{}}}",
+            linear_tally
+                .iter()
+                .map(|(k, n)| format!("{}: {n}", pyvalue::repr_points(k)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        assert_eq!(tally.repr(), expected_repr);
+
+        let mut counts = Vec::new();
+        let mut index = HashMap::new();
+        let mut linear_counts: Vec<ContactCount> = Vec::new();
+        let contact_samples = [
+            ("C2099A00002", "phone", "bbbbbbbbbbbbbbbb"),
+            ("C2099A00001", "email", "aaaaaaaaaaaaaaaa"),
+            ("C2099A00002", "phone", "bbbbbbbbbbbbbbbb"),
+            ("C2099A00003", "email", "cccccccccccccccc"),
+            ("C2099A00001", "email", "aaaaaaaaaaaaaaaa"),
+            ("C2099A00002", "phone", "bbbbbbbbbbbbbbbb"),
+        ];
+        for (rid, kind, digest) in contact_samples {
+            let key = (rid.to_string(), kind, digest.to_string());
+            count_contact(&mut counts, &mut index, key.clone());
+            match linear_counts.iter_mut().find(|(k, _)| *k == key) {
+                Some(slot) => slot.1 += 1,
+                None => linear_counts.push((key, 1)),
+            }
+        }
+        assert_eq!(counts, linear_counts);
+    }
+
+    #[test]
+    fn group_collections_and_in_register_set_preserve_python_semantics() {
+        let unknown = Json::str("unknown");
+        let titles = vec![
+            Json::obj([("collection", Json::str("Zeta"))]),
+            Json::obj([]),
+            Json::obj([("collection", Json::str("Alpha"))]),
+            Json::obj([("collection", Json::str("Zeta"))]),
+            Json::obj([("collection", Json::str(""))]),
+        ];
+        let grouped = group_collections(&titles, &unknown).unwrap();
+        assert_eq!(
+            grouped,
+            vec![
+                (Json::str("Alpha"), 1),
+                (Json::str("Zeta"), 2),
+                (Json::str("unknown"), 2),
+            ]
+        );
+
+        let nan_only = vec![
+            Json::obj([("collection", Json::Float(f64::NAN))]),
+            Json::obj([("collection", Json::Float(f64::NAN))]),
+        ];
+        let grouped_nan = group_collections(&nan_only, &unknown).unwrap();
+        assert_eq!(grouped_nan.len(), 1);
+        assert!(matches!(grouped_nan[0].0, Json::Float(f) if f.is_nan()));
+        assert_eq!(grouped_nan[0].1, 0);
+
+        let equiv = vec![
+            Json::obj([("collection", Json::Int(2.into()))]),
+            Json::obj([("collection", Json::Int(1.into()))]),
+            Json::obj([("collection", Json::Bool(true))]),
+            Json::obj([("collection", Json::Float(1.0))]),
+            Json::obj([("collection", Json::Float(2.5))]),
+        ];
+        let grouped_equiv = group_collections(&equiv, &unknown).unwrap();
+        assert_eq!(
+            grouped_equiv,
+            vec![
+                (Json::Int(1.into()), 3),
+                (Json::Int(2.into()), 1),
+                (Json::Float(2.5), 1),
+            ]
+        );
+
+        let bad = vec![Json::obj([(
+            "collection",
+            Json::obj([("k", Json::Int(1.into()))]),
+        )])];
+        assert!(matches!(
+            group_collections(&bad, &unknown),
+            Err(Exc::Type(m)) if m == "cannot use 'dict' as a set element (unhashable type: 'dict')"
+        ));
+
+        let present: BTreeSet<String> = ["C2099A00001".to_string()].into_iter().collect();
+        assert!(in_register_set(
+            &present,
+            &pyjson::PyStr::Text("C2099A00001".into())
+        ));
+        assert!(!in_register_set(
+            &present,
+            &pyjson::PyStr::Text("C2099A00002".into())
+        ));
+        assert!(!in_register_set(
+            &present,
+            &pyjson::PyStr::Lone(vec![0xD800])
+        ));
     }
 }

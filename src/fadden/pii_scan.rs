@@ -11,7 +11,7 @@
 //! number outside the titles the first scan flagged, and contact details
 //! anywhere, reported only as digests unless the hashed allowlist approves
 //! them. Both read the corpus beside the module and take no arguments.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use super::corpus_paths::{
     child, corpus_root, module_dir, register_id_str, require_builder_layout, script_dir,
@@ -112,14 +112,11 @@ fn int(n: usize) -> Json {
     Json::Int(n.into())
 }
 
-fn index_titles(titles: &Json) -> Result<Vec<(Key, Json)>, Exc> {
-    let mut byid: Vec<(Key, Json)> = Vec::new();
+fn index_titles(titles: &Json) -> Result<HashMap<Key, Json>, Exc> {
+    let mut byid: HashMap<Key, Json> = HashMap::new();
     for t in iterate(titles)? {
         let key = dict_key(getitem(&t, "id")?, "dict key")?;
-        match byid.iter_mut().find(|(k, _)| *k == key) {
-            Some(slot) => slot.1 = t,
-            None => byid.push((key, t)),
-        }
+        byid.insert(key, t);
     }
     Ok(byid)
 }
@@ -161,10 +158,7 @@ fn first_scan(run: &mut Run) -> Result<(), Exc> {
             }
         }
         if !hot.is_empty() {
-            let title = byid
-                .iter()
-                .find(|(k, _)| *k == Key::Str(pts(&rid)))
-                .map(|(_, t)| t);
+            let title = byid.get(&Key::Str(pts(&rid)));
             let field = |name: &str| title.and_then(|t| t.get(name).cloned());
             flagged.push(Flagged {
                 register_id: rid,
@@ -371,10 +365,37 @@ mod tests {
     fn duplicate_title_id_replaces_earlier_entry() {
         let titles = Json::Array(vec![
             Json::obj([("id", Json::str("A")), ("name", Json::str("first"))]),
+            Json::obj([("id", Json::str("B")), ("name", Json::str("other"))]),
             Json::obj([("id", Json::str("A")), ("name", Json::str("second"))]),
         ]);
         let byid = index_titles(&titles).unwrap();
+        assert_eq!(byid.len(), 2);
+        assert_eq!(
+            byid.get(&Key::Str(pts("A"))).unwrap().at("name").as_str(),
+            Some("second")
+        );
+        assert_eq!(
+            byid.get(&Key::Str(pts("B"))).unwrap().at("name").as_str(),
+            Some("other")
+        );
+        assert!(!byid.contains_key(&Key::Str(pts("missing"))));
+    }
+
+    #[test]
+    fn index_titles_preserves_python_key_equivalence_and_rejects_unhashable() {
+        let titles = Json::Array(vec![
+            Json::obj([("id", Json::Int(1.into())), ("name", Json::str("int"))]),
+            Json::obj([("id", Json::Bool(true)), ("name", Json::str("bool"))]),
+        ]);
+        let byid = index_titles(&titles).unwrap();
         assert_eq!(byid.len(), 1);
-        assert_eq!(byid[0].1.at("name").as_str(), Some("second"));
+        let one = pyvalue::key(&Json::Int(1.into())).unwrap();
+        assert_eq!(byid.get(&one).unwrap().at("name").as_str(), Some("bool"));
+
+        let bad = Json::Array(vec![Json::obj([("id", Json::Array(vec![]))])]);
+        assert!(matches!(
+            index_titles(&bad),
+            Err(Exc::Type(m)) if m.contains("unhashable")
+        ));
     }
 }
