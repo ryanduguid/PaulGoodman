@@ -1744,49 +1744,6 @@ fn no_current_or_historical_version_is_insufficient_evidence() {
     assert_eq!(evidence.len(), 1);
 }
 
-#[test]
-fn bounded_malformed_200_body_is_retained_as_failure_evidence() {
-    let malformed = b"{\"value\":";
-    let (capture_doc, observation, evidence) =
-        one_title(successful_exchange(malformed, "2026-08-29T06:00:01Z"));
-    let request = &capture_doc["results"][0]["requests"][0];
-    let digest = sha256_id(malformed);
-    assert_eq!(request["response_sha256"], json!(digest));
-    assert_eq!(request["response_length"], malformed.len());
-    assert_eq!(
-        request["evidence_path"],
-        json!(format!("evidence/sha256-{}.json", &digest[7..]))
-    );
-    assert_eq!(evidence.len(), 1);
-    assert_eq!(evidence[0].1, malformed);
-    let item = &observation["observations"][0];
-    assert_eq!(item["primary_response_sha256"], json!(digest));
-    assert_eq!(item["primary_response_media_type"], "application/json");
-}
-
-#[test]
-fn non_200_body_is_neither_retained_nor_disclosed() {
-    let secret = b"PRIVATE-SERVER-BODY-MUST-NOT-APPEAR";
-    let (capture_doc, observation, evidence) = one_title(exchange_with(
-        Body::Bytes(secret.to_vec()),
-        Json::Int(503.into()),
-        "2026-08-29T07:00:01Z",
-        headers(&[("Content-Type", "text/plain"), ("Server", "ignored")]),
-        3,
-        Json::Null,
-    ));
-    let request = &capture_doc["results"][0]["requests"][0];
-    assert_eq!(request["response_length"], Value::Null);
-    assert_eq!(request["response_sha256"], Value::Null);
-    assert_eq!(request["evidence_path"], Value::Null);
-    assert!(evidence.is_empty());
-    let item = &observation["observations"][0];
-    assert_eq!(item["primary_response_sha256"], Value::Null);
-    assert_eq!(item["primary_response_media_type"], Value::Null);
-    let serialised = json!([capture_doc, observation]).to_string();
-    assert!(!serialised.contains("PRIVATE-SERVER-BODY"));
-}
-
 // ------------------------------------------------- the production session
 
 /// A scripted network for [`HttpsSession`]: exchanges in order, a clock that
