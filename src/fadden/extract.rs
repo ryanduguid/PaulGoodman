@@ -546,11 +546,10 @@ fn to_markdown(blocks: &[Block], meta: &Json, force_bare: bool) -> Result<Markdo
     let id = pyvalue::py_str(getitem(meta, "id")?);
     let fm = frontmatter(
         meta,
-        None,
         &id,
         retrieved,
         &attr,
-        Some(long_title.as_deref().unwrap_or("")),
+        FrontmatterKind::Title(long_title.as_deref().unwrap_or("")),
     )?;
     let mut body = points("# ");
     body.extend(markdown_text(&str_points(getitem(meta, "name")?)));
@@ -983,58 +982,75 @@ pub fn section_ids(src: &str, rid: &str, name: &Json) -> Result<Vec<String>, Exc
         .collect())
 }
 
-/// YAML frontmatter block ending with `---\n` for a title or its endnotes.
-fn frontmatter(
+enum FrontmatterKind<'a> {
+    Title(&'a str),
+    Endnotes(&'a Json),
+}
+
+fn push_yaml_fields(lines: &mut Vec<String>, fields: &[(&str, Option<&Json>)]) -> Result<(), Exc> {
+    for &(k, v) in fields {
+        lines.push(format!("{k}: {}", yaml_scalar(v)?));
+    }
+    Ok(())
+}
+
+fn push_provenance_fields(
+    lines: &mut Vec<String>,
     meta: &Json,
-    title: Option<&Json>,
     rid: &str,
     retrieved: &Json,
     attr: &str,
-    long_title: Option<&str>,
-) -> Result<String, Exc> {
+) -> Result<(), Exc> {
     let source_url = meta.get("sourceUrl").cloned().unwrap_or(Json::str(""));
     let page = Json::str(&format!("https://www.legislation.gov.au/{rid}/latest/text"));
-    let licence = Json::str(LICENCE);
-    let licence_url = Json::str(LICENCE_URL);
-    let id = yaml_scalar(Some(getitem(meta, "id")?))?;
-    let title_val = match title {
-        Some(t) => t,
-        None => getitem(meta, "name")?,
+    let (lic, lic_url, attr_v) = (Json::str(LICENCE), Json::str(LICENCE_URL), Json::str(attr));
+    push_yaml_fields(
+        lines,
+        &[
+            ("source_url", Some(&source_url)),
+            ("register_page", Some(&page)),
+            ("retrieved", Some(retrieved)),
+            ("licence", Some(&lic)),
+            ("licence_url", Some(&lic_url)),
+        ],
+    )?;
+    lines.push("authorised: false".to_string());
+    push_yaml_fields(lines, &[("attribution", Some(&attr_v))])
+}
+
+/// YAML frontmatter block ending with `---\n` for a title or its endnotes.
+fn frontmatter(
+    meta: &Json,
+    rid: &str,
+    retrieved: &Json,
+    attr: &str,
+    kind: FrontmatterKind<'_>,
+) -> Result<String, Exc> {
+    let id = getitem(meta, "id")?;
+    let title_val = match kind {
+        FrontmatterKind::Title(_) => getitem(meta, "name")?,
+        FrontmatterKind::Endnotes(t) => t,
     };
-    let mut lines = vec![
-        "---".to_string(),
-        format!("register_id: {id}"),
-        format!("title: {}", yaml_scalar(Some(title_val))?),
-    ];
-    if let Some(long) = long_title {
-        let long = Json::str(long);
-        lines.push(format!("long_title: {}", yaml_scalar(Some(&long))?));
+    let mut lines = vec!["---".to_string()];
+    let head = [("register_id", Some(id)), ("title", Some(title_val))];
+    push_yaml_fields(&mut lines, &head)?;
+    if let FrontmatterKind::Title(long) = kind {
+        let long_v = Json::str(long);
+        push_yaml_fields(&mut lines, &[("long_title", Some(&long_v))])?;
     }
-    for (k, v) in [
+    let comp = [
         ("collection", meta.get("collection")),
         ("compilation_number", meta.get("compilationNumber")),
         ("compilation_date", meta.get("versionStart")),
-    ] {
-        lines.push(format!("{k}: {}", yaml_scalar(v)?));
+    ];
+    push_yaml_fields(&mut lines, &comp)?;
+    if matches!(kind, FrontmatterKind::Title(_)) {
+        let cur = !matches!(meta.get("version_is_current"), Some(Json::Bool(false)));
+        lines.push(format!("version_is_current: {cur}"));
+        let sup = [("superseded_from", meta.get("current_version_start"))];
+        push_yaml_fields(&mut lines, &sup)?;
     }
-    if long_title.is_some() {
-        let current = !matches!(meta.get("version_is_current"), Some(Json::Bool(false)));
-        lines.push(format!("version_is_current: {current}"));
-        let sup = yaml_scalar(meta.get("current_version_start"))?;
-        lines.push(format!("superseded_from: {sup}"));
-    }
-    for (k, v) in [
-        ("source_url", &source_url),
-        ("register_page", &page),
-        ("retrieved", retrieved),
-        ("licence", &licence),
-        ("licence_url", &licence_url),
-    ] {
-        lines.push(format!("{k}: {}", yaml_scalar(Some(v))?));
-    }
-    lines.push("authorised: false".to_string());
-    let attr = Json::str(attr);
-    lines.push(format!("attribution: {}", yaml_scalar(Some(&attr))?));
+    push_provenance_fields(&mut lines, meta, rid, retrieved, attr)?;
     lines.extend(["---".to_string(), String::new()]);
     Ok(lines.join("\n"))
 }
@@ -1070,11 +1086,10 @@ fn write_markdown(
         };
         let mut text = points(&frontmatter(
             entry,
-            Some(&title),
             rid,
             &Json::str(fetched),
             &attr,
-            None,
+            FrontmatterKind::Endnotes(&title),
         )?);
         text.extend(points("# Endnotes: "));
         text.extend(markdown_text(&str_points(name)));
