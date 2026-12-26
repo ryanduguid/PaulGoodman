@@ -38,9 +38,7 @@ fn read_error(error: &io::Error) -> ReadError {
 }
 
 /// Text mode's universal newlines.
-fn translate(text: &str) -> String {
-    py::universal_newlines(text)
-}
+use crate::py::universal_newlines as translate;
 
 /// The size and SHA-256 of the bytes a read consumed.
 #[derive(Clone, Debug, PartialEq)]

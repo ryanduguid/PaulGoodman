@@ -14,7 +14,7 @@ use tax_radar_au::fadden::publication_bundles::{
 };
 use tax_radar_au::fadden::{Exc, Run};
 use tax_radar_au::pyjson::{self, Json};
-use tax_radar_au::pyos::OsError;
+use tax_radar_au::pyos::{OsError, set_fixed_hex as exporter_fixed_hex};
 use tax_radar_au::pypath::PyPath;
 
 #[path = "support/destinations.rs"]
@@ -1114,10 +1114,6 @@ fn staging_collision_preserves_the_existing_directory() {
         b"keep"
     );
     assert!(!w.root.join("output").exists());
-}
-
-fn exporter_fixed_hex(value: Option<&str>) {
-    tax_radar_au::pyos::set_fixed_hex(value);
 }
 
 #[test]

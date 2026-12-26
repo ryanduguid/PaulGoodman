@@ -5,7 +5,6 @@
 //! properties of each volume of the Register's Word rendition.
 use std::collections::BTreeMap;
 
-use super::refuse;
 use crate::fadden::{Exc, epub};
 use crate::htmlparser::{self, Event, Positioned};
 
@@ -361,21 +360,22 @@ pub(super) struct WordVolume {
 }
 
 pub(super) fn word_volume(path: &str) -> Result<WordVolume, Exc> {
-    let at = |e: Exc| refuse(format!("{path}: {e}"));
+    let at = |e: Exc| Exc::value(format!("{path}: {e}"));
     let archive = epub::open(path).map_err(at)?;
     let text = |part: &str| {
         String::from_utf8(archive.read(part).map_err(at)?)
-            .map_err(|_| refuse(format!("{path}: {part} is not UTF-8")))
+            .map_err(|_| Exc::value(format!("{path}: {part} is not UTF-8")))
     };
     if !archive.namelist().any(|n| n == DOCUMENT) {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{path}: no {DOCUMENT}; not a Word document"
         )));
     }
-    let sections =
-        word_sections(&text(DOCUMENT)?).map_err(|e| refuse(format!("{path}: {DOCUMENT}: {e}")))?;
+    let sections = word_sections(&text(DOCUMENT)?)
+        .map_err(|e| Exc::value(format!("{path}: {DOCUMENT}: {e}")))?;
     let mut properties = if archive.namelist().any(|n| n == PROPERTIES) {
-        properties(&text(PROPERTIES)?).map_err(|e| refuse(format!("{path}: {PROPERTIES}: {e}")))?
+        properties(&text(PROPERTIES)?)
+            .map_err(|e| Exc::value(format!("{path}: {PROPERTIES}: {e}")))?
     } else {
         BTreeMap::new()
     };
