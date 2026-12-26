@@ -803,6 +803,13 @@ pub fn compare(
     let mapping_source =
         SourceSnapshot::capture(mapping_path, "source-to-skill map", MAX_JSON_BYTES)?;
     let mappings = load_mapping(&mapping_source)?;
+    let mut mappings_by_source: HashMap<(&str, &str), Vec<&Mapping>> = HashMap::new();
+    for mapping in &mappings {
+        mappings_by_source
+            .entry((mapping.register_id.as_str(), mapping.collection.as_str()))
+            .or_default()
+            .push(mapping);
+    }
     let digests = Json::obj([
         ("baseline", Json::str(&baseline_source.sha256)),
         ("observation", Json::str(&observation_source.sha256)),
@@ -886,11 +893,10 @@ pub fn compare(
         if observed.state == "UNCHANGED" && title.version_is_current {
             continue;
         }
-        let candidates: Vec<Json> = mappings
-            .iter()
-            .filter(|m| m.register_id == title.register_id && m.collection == title.collection)
-            .map(candidate)
-            .collect();
+        let candidates: Vec<Json> = mappings_by_source
+            .get(&(title.register_id.as_str(), title.collection.as_str()))
+            .map(|matches| matches.iter().copied().map(candidate).collect())
+            .unwrap_or_default();
         let change_kind = if title.version_is_current {
             observed.state.as_str()
         } else {

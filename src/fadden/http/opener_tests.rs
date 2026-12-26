@@ -218,6 +218,18 @@ fn fetch_json_stops_the_stage_on_the_errors_it_does_not_catch() {
     assert!(fetch_json(&mut fake, "u").unwrap().is_some());
     let mut fake = Scripted(vec![body("[]"), Err(Failure::Status(500)), body("x")]);
     assert!(fetch_json(&mut fake, "u").unwrap().is_none());
+    // Retryable statuses (408, 429, 503) retry and can recover.
+    for code in [408, 429, 503] {
+        let mut fake = Scripted(vec![Err(Failure::Status(code)), body("{\"ok\": 1}")]);
+        assert!(fetch_json(&mut fake, "u").unwrap().is_some(), "HTTP {code}");
+        assert!(fake.0.is_empty(), "HTTP {code} must retry");
+    }
+    // Non-retryable 4xx statuses stop after the first attempt.
+    for code in [400, 401, 403, 404, 410] {
+        let mut fake = Scripted(vec![Err(Failure::Status(code)), body("{\"ok\": 1}")]);
+        assert!(fetch_json(&mut fake, "u").unwrap().is_none(), "HTTP {code}");
+        assert_eq!(fake.0.len(), 1, "HTTP {code} must not retry");
+    }
 }
 
 #[test]

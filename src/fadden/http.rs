@@ -293,17 +293,24 @@ pub(crate) fn get_with_limit(
     Ok(Err(failure))
 }
 
+/// Whether an HTTP status code is transient and worth retrying.
+fn is_retryable_status(code: u16) -> bool {
+    matches!(code, 408 | 429) || (500..=599).contains(&code)
+}
+
 /// `http_fetch.fetch_json(url)`: the decoded JSON object, or None after
-/// `TRIES` attempts. A failed request, a body that does not decode or parse,
-/// a non-object and an object with an `"error"` member are all retried; a
-/// `ValueError` urllib raises and the int digit limit's, which `fetch_json`
-/// does not catch, stop the stage.
+/// `TRIES` attempts (or at once on a non-retryable HTTP status outside 408,
+/// 429 and 5xx). A transport failure, retryable status, body that does not
+/// decode or parse, non-object and object with an `"error"` member are all
+/// retried; a `ValueError` urllib raises and the int digit limit's, which
+/// `fetch_json` does not catch, stop the stage.
 pub fn fetch_json(http: &mut dyn Http, url: &str) -> Result<Option<Json>, Exc> {
     let mut request = Request::default();
     for number in 1..=TRIES {
         attempt(http, number);
         let response = match http.get(url, None, &mut request) {
             Ok(response) => response,
+            Err(Failure::Status(code)) if !is_retryable_status(code) => return Ok(None),
             Err(Failure::Uncaught { class, message }) => return Err(uncaught(class, message)),
             Err(_) => continue,
         };
