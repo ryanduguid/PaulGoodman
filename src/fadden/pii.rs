@@ -458,13 +458,11 @@ pub fn check_engines(data: &[u8]) -> Result<(), String> {
 /// the identifier. The seed corpus replays through this in the unit tests.
 pub fn check_one_input(data: &[u8]) -> Result<(), String> {
     let text = String::from_utf8_lossy(data);
-    let pair = private_person_registration_details(&text);
-    expect_engines_agree(
-        has_private_person_registration_pair(&text) == (!pair.0.is_empty() && !pair.1.is_empty()),
-        "registration pair",
+    check_findings(
         &text,
-    )?;
-    check_findings(&text, &pair, &contact_fingerprints(&text))
+        &private_person_registration_details(&text),
+        &contact_fingerprints(&text),
+    )
 }
 
 /// `check_one_input`'s invariants over what the detectors reported for `text`.
@@ -479,6 +477,10 @@ pub fn check_findings(
         .all(|found| text.contains(found.as_str()))
     {
         return Err("a reported match is not in the text".into());
+    }
+    let reported_pair = !names.is_empty() && !numbers.is_empty();
+    if has_private_person_registration_pair(text) != reported_pair {
+        return Err("registration pair disagrees with the reported matches".into());
     }
     for (kind, digest) in fingerprints {
         let hex = digest.len() == 64
@@ -605,6 +607,18 @@ pub fn refuse_controls(text: &str) -> Result<(), Exc> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn findings_reject_a_missing_registration_pair() {
+        let text = "| Smith, John | 12345678 | s 30-15 |";
+        let mut pair = private_person_registration_details(text);
+        assert!(check_findings(text, &pair, &[]).is_ok());
+        pair.1.clear();
+        assert_eq!(
+            check_findings(text, &pair, &[]).unwrap_err(),
+            "registration pair disagrees with the reported matches"
+        );
+    }
 
     #[test]
     fn candidate_search_matches_whole_text_including_overlaps() {
