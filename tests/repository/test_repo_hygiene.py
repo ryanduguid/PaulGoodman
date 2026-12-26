@@ -94,7 +94,7 @@ def test_repository_declares_its_source_only_package_lifecycle() -> None:
 
 
 def test_readme_routes_agents_to_the_published_corpus_snapshot() -> None:
-    # A corpus- release ships a verified 9-Act snapshot; the README once said
+    # A corpus- release provides a snapshot. The README once said
     # releases carry no ready-made corpus, sending agents to build one instead.
     readme = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
 
@@ -106,7 +106,8 @@ def test_readme_routes_agents_to_the_published_corpus_snapshot() -> None:
     assert "claude mcp add --scope user aus-accounting -e AUS_ACCOUNTING_CORPUS_ROOT=" in readme
     assert "codex mcp add aus-accounting --env AUS_ACCOUNTING_CORPUS_ROOT=" in readme
     assert '"env": { "AUS_ACCOUNTING_CORPUS_ROOT":' in readme
-    assert "aus-accounting-mcp==0.16.0" in readme
+    assert '"command": "aus-accounting-mcp"' in readme
+    assert "aus-accounting-mcp==" not in readme
     assert "Get-FileHash" in readme
     assert "shasum -a 256 -c SHA256SUMS" in readme
     assert "aus-accounting-mcp doctor" in readme
@@ -145,7 +146,11 @@ def test_agents_reach_the_same_snapshot_from_llms_txt() -> None:
     assert set(snapshot.findall(llms)) == tags
     assert set(snapshot.findall(comparison)) == tags
     assert "## Answer from the published snapshot" in llms
-    for needed in ("AUS_ACCOUNTING_RULINGS_ROOT", "aus-accounting-mcp` server (0.16.0)", "fadden search build dist", "cite-check"):
+    reader = re.compile(r"releases/tag/aus-accounting-mcp/v(\d+\.\d+\.\d+)")
+    versions = set(reader.findall(readme))
+    assert len(versions) == 1
+    assert set(reader.findall(llms)) == versions
+    for needed in ("AUS_ACCOUNTING_RULINGS_ROOT", "aus-accounting-mcp doctor", "fadden search build dist", "cite-check"):
         assert needed in llms
     assert 'AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings"' in readme
 
