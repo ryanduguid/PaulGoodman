@@ -298,7 +298,8 @@ def _required_text(value: Any, field: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise CaptureRegisterError(f"{field} must be a non-empty string.")
     text = value.strip()
-    if any(ord(character) < 32 or ord(character) == 127 for character in text):
+    # Non-printable Unicode such as a non-breaking space is allowed. Only C0 and DEL fail.
+    if not text.isprintable() and any(ord(c) < 32 or ord(c) == 127 for c in text):
         raise CaptureRegisterError(f"{field} must not contain control characters.")
     return text
 
