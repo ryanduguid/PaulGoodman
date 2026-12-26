@@ -144,13 +144,15 @@ const INSTRUMENT: &str = r"(?:Act|Regulations?|Rules|Approval|Certificate|Declar
 /// Schedule 1 to the *Taxation Administration Act 1953*, cited from another title.
 const POINTED_AT: &str = r"(?:that\s+Schedule|(?:that|those|the\s+(?:[a-z][\w‐‑-]*|(?:18|19|20)\d{2}))\s+(?:Acts?|Regulations?|Rules?))\b";
 /// The 2 sources cited by section whose names end in no instrument word.
-const OTHER_NAME: &str = r"(?:[A-Z]\w*\s+)?(?:Criminal\s+Code|Constitution)\b(?![^\S\n]+[A-Z])";
+const OTHER_NAME: &str = r"(?:[A-Z]\w*\s+)?(?:Criminal\s+Code|Constitution)\b";
 
 fn cited() -> String {
     // A year, or the `(No. 1) 2007` of `Act (No. 1) 2007`.
     let year = format!(r"(?:\s+\(No\.\s+\d+\))?\s+{YEAR}");
     // The rest of a name after a bracket, as in `(1997 Act) Regulations 2021`.
     let rest = format!(r"\)\s+(?:[A-Z][\w‐‑-]*\s+){{0,3}}{INSTRUMENT}{year}");
+    // Keep a longer name such as Constitution (Sample) Act 2099 intact.
+    let other = format!(r"{OTHER_NAME}(?![^\S\n]+(?:[A-Z]|\([^()\n]*{rest}))");
     // No stop but that of `No. 2`, and no comma but one in a list of capitalised words, as in
     // `Public Governance, Performance and Accountability Act 2013`, or in brackets.
     let character = format!(
@@ -160,7 +162,7 @@ fn cited() -> String {
         r"\b(?!{INSTRUMENT}(?:\s+{YEAR})?{rest})(?:(?:Act|Regulations?|Rules)\b(?:{year})?|{INSTRUMENT}{year})"
     );
     format!(
-        r"(?:the\s+)?\*?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|{OTHER_NAME}|(?=[A-Z]){character}{{0,150}}?{end}|{POINTED_AT})"
+        r"(?:the\s+)?\*?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|{other}|(?=[A-Z]){character}{{0,150}}?{end}|{POINTED_AT})"
     )
 }
 

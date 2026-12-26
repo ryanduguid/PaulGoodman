@@ -1184,6 +1184,11 @@ fn a_citation_of_another_instrument_is_never_a_bare_one() {
             "5",
             "Criminal Code Act 2099",
         ),
+        (
+            "section 5 of the Constitution (Sample) Act 2099",
+            "5",
+            "Constitution (Sample) Act 2099",
+        ),
     ] {
         let (_, found, named) = &cited(text)[0];
         assert_eq!((&**found, named.as_deref()), (key, Some(act)), "{text}");
