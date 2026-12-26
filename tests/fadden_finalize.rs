@@ -727,12 +727,18 @@ fn a_preset_build_describes_its_named_selection() {
         "{readme}"
     );
     assert!(
-        readme.contains("2 in-force principal titles named by the `python -m fadden quick` preset"),
+        readme.contains("2 in-force principal titles selected by Register ID"),
         "{readme}"
     );
+    assert!(
+        readme.contains("and 1 legislative and notifiable"),
+        "{readme}"
+    );
+    assert!(!readme.contains("every regulation"), "{readme}");
+    assert!(!readme.contains("fadden quick"), "{readme}");
     let selection = preset.sources()["selection"].as_str().unwrap().to_string();
     assert!(
-        selection.contains("`python -m fadden quick` preset"),
+        selection.contains("Principal titles selected by Register ID"),
         "{selection}"
     );
     assert!(
