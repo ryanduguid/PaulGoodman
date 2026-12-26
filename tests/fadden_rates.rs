@@ -418,6 +418,10 @@ fn a_rate_table_without_a_section_is_indexed_without_one() {
 
 #[test]
 fn an_amount_keeps_its_million_or_billion() {
+    assert_eq!(
+        strings(rates::money_values(&p("$25  million and $4 billionaires"))),
+        ["$25  million", "$4"]
+    );
     let text = "The threshold is $25 million, $1.5\u{a0}billion or $30 a month.";
     let (records, markdown) =
         export_with(&[with(&row(), json!({"text": text}))], &[], "\n").unwrap();

@@ -188,7 +188,10 @@ fn fraction_tail(text: &[u32], index: usize) -> usize {
 
 /// Where a `million` or `billion` ends that scales the number ending at `index`.
 fn scale_tail(text: &[u32], index: usize) -> usize {
-    let word = index + usize::from(text.get(index).is_some_and(|c| is_space(*c)));
+    let mut word = index;
+    while word < text.len() && is_space(text[word]) {
+        word += 1;
+    }
     word_end(text, word, &["million", "billion"]).unwrap_or(index)
 }
 
