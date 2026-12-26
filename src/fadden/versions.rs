@@ -342,7 +342,7 @@ fn check_resolution(resolved: usize, failed: &[Json], run: &mut Run) -> Result<(
 /// Why a title has no earlier compilation to fetch for a date.
 const IN_FORCE_NOW: &str = "in force now, so the default build holds it";
 const NO_DOCUMENT: &str = "the Register published no compilation for the version in force then";
-const NOT_IN_FORCE: &str = "no version was in force then";
+pub(super) const NOT_IN_FORCE: &str = "no version was in force then";
 const PAGE_TOO_SHORT: &str = "its newest 60 versions all start after the date";
 const NOT_STARTED: &str = "the version then starts after the current one, so is not in force yet";
 
@@ -355,6 +355,7 @@ enum DatedSkip {
         start: String,
         document: Option<String>,
     },
+    BeforeFirst(String),
     Omitted(&'static str),
 }
 
@@ -388,13 +389,13 @@ fn version_on(versions: &[Json], on: &str) -> Result<DatedVersion, Exc> {
         }
     }
     let Some((version, start, end)) = found else {
-        let truncated =
-            versions.len() >= probe13::HISTORY_PAGE && earliest.is_some_and(|e| on < e.as_str());
-        return Ok(Err(DatedSkip::Omitted(if truncated {
-            PAGE_TOO_SHORT
-        } else {
-            NOT_IN_FORCE
-        })));
+        if let Some(start) = earliest.filter(|start| on < start.as_str()) {
+            if versions.len() >= probe13::HISTORY_PAGE {
+                return Ok(Err(DatedSkip::Omitted(PAGE_TOO_SHORT)));
+            }
+            return Ok(Err(DatedSkip::BeforeFirst(start)));
+        }
+        return Ok(Err(DatedSkip::Omitted(NOT_IN_FORCE)));
     };
     match version.get("isCurrent") {
         Some(Json::Bool(true)) => {
@@ -440,7 +441,12 @@ fn older_version_on(http: &mut dyn Http, rid: &str, on: &str) -> Result<DatedVer
         return Err(Exc::value("ambiguous Register versions on the date"));
     }
     let outcome = version_on(&versions, on)?;
-    if !versions.is_empty() && matches!(outcome, Err(DatedSkip::Omitted(NOT_IN_FORCE))) {
+    if !versions.is_empty()
+        && matches!(
+            outcome,
+            Err(DatedSkip::Omitted(NOT_IN_FORCE) | DatedSkip::BeforeFirst(_))
+        )
+    {
         return Err(Exc::value(
             "Register version does not hold the requested date",
         ));
@@ -500,6 +506,7 @@ fn resolve_in_force_on(
     for (rid, skip) in &skipped {
         let reason = match skip {
             DatedSkip::Current { .. } => IN_FORCE_NOW,
+            DatedSkip::BeforeFirst(_) => NOT_IN_FORCE,
             DatedSkip::Omitted(reason) => reason,
         };
         run.print(&format!("   skipped {rid}: {reason}"));
@@ -521,7 +528,9 @@ fn dated_record(
     let versions = version_rows(payload, rid)?;
     let outcome = match version_on(&versions, on)? {
         Err(DatedSkip::Omitted(PAGE_TOO_SHORT)) => older_version_on(http, rid, on)?,
-        Err(DatedSkip::Omitted(NOT_IN_FORCE)) if has_continuation(payload) => {
+        Err(DatedSkip::Omitted(NOT_IN_FORCE) | DatedSkip::BeforeFirst(_))
+            if has_continuation(payload) =>
+        {
             older_version_on(http, rid, on)?
         }
         other => other,
@@ -564,6 +573,11 @@ fn write_dated_resolution(
                     "compilationRegisterId",
                     document.map_or(Json::Null, |id| Json::str(&id)),
                 ),
+            ])),
+            DatedSkip::BeforeFirst(start) => omissions.push(Json::obj([
+                ("register_id", Json::str(&rid)),
+                ("reason", Json::str(NOT_IN_FORCE)),
+                ("first_version_start", Json::str(&start)),
             ])),
             DatedSkip::Omitted(reason) => omissions.push(Json::obj([
                 ("register_id", Json::str(&rid)),
@@ -663,6 +677,33 @@ mod tests {
         fn today(&mut self) -> String {
             "2026-01-01".into()
         }
+    }
+
+    #[test]
+    fn only_a_short_nonempty_history_can_prove_a_date_before_inception() {
+        let row = |start: &str, end: &str| {
+            Json::obj([
+                ("start", Json::str(start)),
+                ("end", Json::str(end)),
+                ("registerId", Json::Null),
+            ])
+        };
+        let later = row("2024-07-01", "2025-07-01");
+        let earlier = row("2022-07-01", "2023-07-01");
+        let dates = [later.clone(), earlier];
+        assert!(
+            matches!(version_on(&dates, "2022-06-30").unwrap(), Err(DatedSkip::BeforeFirst(start)) if start == "2022-07-01")
+        );
+        for rows in [&dates[..], &[]] {
+            assert!(matches!(
+                version_on(rows, "2024-06-30").unwrap(),
+                Err(DatedSkip::Omitted(NOT_IN_FORCE))
+            ));
+        }
+        assert!(matches!(
+            version_on(&vec![later; probe13::HISTORY_PAGE], "2022-06-30").unwrap(),
+            Err(DatedSkip::Omitted(PAGE_TOO_SHORT))
+        ));
     }
 
     #[test]

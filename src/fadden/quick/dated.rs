@@ -202,8 +202,50 @@ fn fetch_dated(
     Ok(got)
 }
 
+/// Only a complete history can establish that a requested date predates a title.
+/// A gap, a failed lookup or an unpublished document must not waive coverage.
+fn unavailable_dates(reports: &[Json], held: &[Json]) -> Result<Option<Json>, Exc> {
+    let mut unavailable = BTreeMap::<String, Vec<Json>>::new();
+    for report in reports {
+        let on = text_field(report, "in_force_on")?;
+        for row in iterate(getitem(report, "omissions")?)? {
+            let Some(first) = row.get("first_version_start") else {
+                continue;
+            };
+            let id = text_field(&row, "register_id")?;
+            let earliest = held
+                .iter()
+                .filter(|v| v.get("id").and_then(Json::as_str) == Some(id.as_str()))
+                .map(|v| {
+                    v.get("versionStart")
+                        .and_then(Json::as_str)
+                        .unwrap_or_default()
+                })
+                .min();
+            let start = first.as_str().filter(|s| crate::fadden::as_at::is_date(s));
+            if row.get("reason").and_then(Json::as_str) != Some(super::versions::NOT_IN_FORCE)
+                || !start.is_some_and(|s| on.as_str() < s && Some(s) <= earliest)
+            {
+                return Err(quick_error(format!(
+                    "invalid first version for {id} on {on}"
+                )));
+            }
+            unavailable.entry(id).or_default().push(Json::str(&on));
+        }
+    }
+    Ok((!unavailable.is_empty()).then(|| {
+        Json::Object(
+            unavailable
+                .into_iter()
+                .map(|(id, dates)| (pyjson::PyStr::Text(id), Json::Array(dates)))
+                .collect(),
+        )
+    }))
+}
+
 /// Remove an empty `compilations/` and record each date's omissions in `sources.json`.
-fn finish(staging: &str, folder: &str, omissions: Vec<Json>) -> Result<(), Exc> {
+fn finish(staging: &str, folder: &str, omissions: Vec<Json>, held: &[Json]) -> Result<(), Exc> {
+    let unavailable = unavailable_dates(&omissions, held)?;
     let folder_path = Path::new(folder);
     if folder_path.is_dir()
         && std::fs::read_dir(folder_path)
@@ -217,6 +259,9 @@ fn finish(staging: &str, folder: &str, omissions: Vec<Json>) -> Result<(), Exc> 
     let sources_text = crate::pyio::read_text(&sources_path)?;
     let mut source = pyjson::loads_standard(&sources_text).map_err(json_error)?;
     set_field(&mut source, "historical_omissions", Json::Array(omissions));
+    if let Some(dates) = unavailable {
+        set_field(&mut source, "unavailable_dates", dates);
+    }
     write_json_atomic(&sources_path, &source, Some(1), OUTPUT_DEPTH)
 }
 
@@ -266,12 +311,51 @@ pub(super) fn add_compilations(
         rows.extend(fetch_dated(runner, &build_dir, on, wanted)?);
     }
     check_windows(&rows)?;
-    finish(staging, &folder, omissions)
+    finish(staging, &folder, omissions, &rows)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_supported_dates_are_declared_unavailable() {
+        let held = [Json::obj([
+            ("id", Json::str("A")),
+            ("versionStart", Json::str("2024-07-01")),
+        ])];
+        let omission = |reason: &str, start: &str| {
+            let mut row = Json::obj([
+                ("register_id", Json::str("A")),
+                ("reason", Json::str(reason)),
+            ]);
+            if !start.is_empty() {
+                set_field(&mut row, "first_version_start", Json::str(start));
+            }
+            [Json::obj([
+                ("in_force_on", Json::str("2021-06-30")),
+                ("omissions", Json::Array(vec![row])),
+            ])]
+        };
+        let reason = super::super::versions::NOT_IN_FORCE;
+        let declared = unavailable_dates(&omission(reason, "2022-07-01"), &held)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            declared,
+            Json::obj([("A", Json::Array(vec![Json::str("2021-06-30")]))])
+        );
+        assert!(
+            unavailable_dates(&omission(reason, ""), &held)
+                .unwrap()
+                .is_none()
+        );
+        for start in ["bad", "2021-06-30", "2025-01-01"] {
+            assert!(unavailable_dates(&omission(reason, start), &held).is_err());
+        }
+        assert!(unavailable_dates(&omission("failed", "2022-07-01"), &held).is_err());
+        assert!(unavailable_dates(&omission(reason, "2022-07-01"), &[]).is_err());
+    }
 
     #[test]
     fn dated_validation_and_empty_folder_cleanup() {
@@ -319,7 +403,7 @@ mod tests {
         let comp = dir.path().join("compilations");
         std::fs::create_dir(&comp).unwrap();
         std::fs::write(dir.path().join("sources.json"), "{}").unwrap();
-        finish(&scratch, &comp.to_string_lossy(), vec![]).unwrap();
+        finish(&scratch, &comp.to_string_lossy(), vec![], &[]).unwrap();
         assert!(!comp.exists());
     }
 }
