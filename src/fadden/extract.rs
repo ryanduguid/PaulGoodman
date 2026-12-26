@@ -45,7 +45,7 @@ const ENDNOTE_TEXT: &str = r"^(endnotes|about the endnotes|notes to the .+ act \
 const IASB_HEAD: &str = r"^(?:IASB|AASB|Conv)SectionTitle([1-4])";
 // Regulations number with full stops too, as in `6.17AA` and `30-212.01`.
 const SECNO: &str =
-    "(\\d{1,3}[A-Z]{0,4})\\s*\u{2011}\\s*(\\d{1,4}[A-Z]{0,8}(?:\\.\\d+[A-Z]{0,8})*)";
+    "(\\d{1,4}[A-Z]{0,4})\\s*\u{2011}\\s*(\\d{1,4}[A-Z]{0,8}(?:\\.\\d+[A-Z]{0,8})*)";
 const PLAIN_SECNO: &str =
     "^\\s*(\\d{1,4}[A-Z]{0,8}(?:\\.\\d+[A-Z]{0,8})*)(?=[.\\s\u{a0}\u{2011}]|$)";
 const FRONT_CLASS: &str = r"^(LongT|Preamble)";

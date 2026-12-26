@@ -386,7 +386,15 @@ fn extracted_rows_feed_rates() {
 #[test]
 fn a_section_number_with_a_full_stop_is_kept_whole() {
     let tree = pipeline();
-    let numbers = ["1.01", "6.17AA", "7.1.02", "30\u{2011}212.01", "5.", "12A"];
+    let numbers = [
+        "1.01",
+        "6.17AA",
+        "7.1.02",
+        "30\u{2011}212.01",
+        "1000\u{2011}1.01",
+        "5.",
+        "12A",
+    ];
     let headings: String = numbers
         .iter()
         .map(|n| {
@@ -401,7 +409,15 @@ fn a_section_number_with_a_full_stop_is_kept_whole() {
     let sections: Vec<&str> = rows.iter().filter_map(|r| r["section"].as_str()).collect();
     assert_eq!(
         sections,
-        ["1.01", "6.17AA", "7.1.02", "30-212.01", "5", "12A"]
+        [
+            "1.01",
+            "6.17AA",
+            "7.1.02",
+            "30-212.01",
+            "1000-1.01",
+            "5",
+            "12A"
+        ]
     );
 }
 
