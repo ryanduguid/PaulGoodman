@@ -3,7 +3,6 @@
 
 //! `fadden/quick.py`: build and index a preset of principal Acts in an empty
 //! folder, optionally holding earlier compilations under `compilations/<date>/`.
-use std::collections::HashSet;
 use std::path::Path;
 use std::process::Command;
 
@@ -258,24 +257,20 @@ fn recover_missing(runner: &mut dyn Runner, scratch: &str, epub_dir: &str) -> Re
     Ok(())
 }
 
+const CHECK_PRESET_SQL: &str = "SELECT 1 FROM rows WHERE register_id = ?1 LIMIT 1";
+
 /// Every preset Act must hold indexed rows, or the build is not the preset.
 pub fn check_preset(index: &str) -> Result<(), Exc> {
-    let conn = Connection::open_with_flags(index, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|e| Exc::Sqlite(e.to_string()))?;
-    let mut stmt = conn
-        .prepare("SELECT DISTINCT register_id FROM rows")
-        .map_err(|e| Exc::Sqlite(e.to_string()))?;
-    let mut held = HashSet::new();
-    let mut rows = stmt.query([]).map_err(|e| Exc::Sqlite(e.to_string()))?;
-    while let Some(row) = rows.next().map_err(|e| Exc::Sqlite(e.to_string()))? {
-        let rid: String = row.get(0).map_err(|e| Exc::Sqlite(e.to_string()))?;
-        held.insert(rid);
+    let to_sqlite = |e: rusqlite::Error| Exc::Sqlite(e.to_string());
+    let conn =
+        Connection::open_with_flags(index, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(to_sqlite)?;
+    let mut stmt = conn.prepare(CHECK_PRESET_SQL).map_err(to_sqlite)?;
+    let mut missing = Vec::new();
+    for rid in PRESET {
+        if !stmt.exists([rid]).map_err(to_sqlite)? {
+            missing.push(rid);
+        }
     }
-    let missing: Vec<&str> = PRESET
-        .iter()
-        .copied()
-        .filter(|rid| !held.contains(*rid))
-        .collect();
     if !missing.is_empty() {
         return Err(quick_error(format!(
             "the index holds no rows for {}",
@@ -482,6 +477,87 @@ mod tests {
     }
 
     use super::*;
+
+    fn write_indexed_rows(path: &Path, rids: &[&str]) -> Connection {
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE rows (register_id TEXT NOT NULL, section_key TEXT);
+             CREATE INDEX rows_section ON rows (register_id, section_key);",
+        )
+        .unwrap();
+        for rid in rids {
+            conn.execute(
+                "INSERT INTO rows (register_id, section_key) VALUES (?1, '1')",
+                [rid],
+            )
+            .unwrap();
+        }
+        conn
+    }
+
+    #[test]
+    fn check_preset_uses_index_search_and_checks_exact_membership() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("index.sqlite");
+        let conn = write_indexed_rows(&path, &PRESET);
+        let plan: String = conn
+            .query_row(
+                &format!("EXPLAIN QUERY PLAN {CHECK_PRESET_SQL}"),
+                [PRESET[0]],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(
+            plan.contains("SEARCH") && plan.contains("rows_section") && !plan.contains("SCAN"),
+            "unexpected query plan: {plan}"
+        );
+        drop(conn);
+
+        assert!(check_preset(path.to_str().unwrap()).is_ok());
+
+        let extra_path = dir.path().join("extra.sqlite");
+        let mut extra = Vec::from(PRESET);
+        extra.push(PRESET[0]);
+        extra.push("C1999A00001");
+        drop(write_indexed_rows(&extra_path, &extra));
+        assert!(check_preset(extra_path.to_str().unwrap()).is_ok());
+
+        let partial_path = dir.path().join("partial.sqlite");
+        let mut partial: Vec<&str> = PRESET[1..PRESET.len() - 1].to_vec();
+        partial.push("C1999A00002");
+        drop(write_indexed_rows(&partial_path, &partial));
+        let err = check_preset(partial_path.to_str().unwrap()).unwrap_err();
+        assert!(matches!(
+            err,
+            Exc::Other {
+                class: "QuickError",
+                ..
+            }
+        ));
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "the index holds no rows for {}, {}",
+                PRESET[0],
+                PRESET[PRESET.len() - 1]
+            )
+        );
+
+        let empty_path = dir.path().join("empty_rows.sqlite");
+        drop(write_indexed_rows(&empty_path, &[]));
+        let err = check_preset(empty_path.to_str().unwrap()).unwrap_err();
+        assert!(matches!(
+            err,
+            Exc::Other {
+                class: "QuickError",
+                ..
+            }
+        ));
+        assert_eq!(
+            err.to_string(),
+            format!("the index holds no rows for {}", PRESET.join(", "))
+        );
+    }
 
     pub(super) struct FailStageRunner(pub &'static str);
     impl Runner for FailStageRunner {
