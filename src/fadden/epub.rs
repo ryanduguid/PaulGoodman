@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::io::Read;
 
 use super::Exc;
+use super::download::download_error as download;
 use crate::py;
 use crate::pyos;
 use crate::pyzlib::{Decompress, crc32};
@@ -51,13 +52,6 @@ pub struct Epub {
     pub members: Vec<Member>,
     /// `_epub_member_ends`: where each member's local data must stop.
     ends: HashMap<u64, u64>,
-}
-
-fn download(message: &str) -> Exc {
-    Exc::Other {
-        class: "fadden.download.DownloadError",
-        message: message.to_string(),
-    }
 }
 
 fn bad_zip(message: String) -> Exc {

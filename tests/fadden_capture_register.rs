@@ -1585,15 +1585,18 @@ fn invalid_responses_use_fixed_fail_closed_categories() {
             "INVALID_EXCHANGE",
         ),
         (
-            exchange_with(
-                Body::Bytes(CURRENT_BODY.to_vec()),
-                status(200),
-                t,
-                default_headers(),
-                1,
-                Json::Null,
-            )
-            .tap(|e| e.attempts = Json::Bool(true)),
+            {
+                let mut exchange = exchange_with(
+                    Body::Bytes(CURRENT_BODY.to_vec()),
+                    status(200),
+                    t,
+                    default_headers(),
+                    1,
+                    Json::Null,
+                );
+                exchange.attempts = Json::Bool(true);
+                exchange
+            },
             "INVALID_EXCHANGE",
         ),
     ];
@@ -1608,15 +1611,6 @@ fn invalid_responses_use_fixed_fail_closed_categories() {
         assert_eq!(observation["run_status"], "BLOCKED");
     }
 }
-
-trait Tap: Sized {
-    fn tap(mut self, change: impl FnOnce(&mut Self)) -> Self {
-        change(&mut self);
-        self
-    }
-}
-
-impl Tap for RegisterExchange {}
 
 #[test]
 fn rows_must_match_their_request_role() {

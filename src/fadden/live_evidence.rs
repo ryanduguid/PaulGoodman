@@ -1592,8 +1592,6 @@ fn build_validated_snapshot(capture: &str) -> Result<(String, Vec<(String, Json)
             .find(|(k, _)| *k == id)
             .ok_or_else(missing)?
             .1;
-        let title = required_object(title, "baseline title")?;
-        let result = required_object(result, "capture result")?;
         let request = match get(result, "requests") {
             Json::Array(items) if !items.is_empty() => {
                 required_object(&items[0], "capture request")?

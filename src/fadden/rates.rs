@@ -135,9 +135,7 @@ fn pstr(points: P) -> Json {
 
 /// The text a pattern searches: a lone surrogate, which none of these
 /// patterns names, stands in as U+FFFD so `.` still matches it.
-fn searchable(points: &[u32]) -> String {
-    pyvalue::points_lossy(points)
-}
+use crate::pyvalue::points_lossy as searchable;
 
 fn search(pattern: &str, flags: u8, points: &[u32]) -> bool {
     pyre::re(pattern, flags).is_match(&searchable(points))

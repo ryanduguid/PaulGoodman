@@ -159,9 +159,7 @@ fn start_date(value: &Json) -> Result<String, Exc> {
 }
 
 /// `register_id(value)` from corpus_paths, a `ValueError` on refusal.
-fn register_id(value: &Json) -> Result<String, Exc> {
-    corpus_paths::register_id(value)
-}
+use super::corpus_paths::register_id;
 
 fn value_message(error: Exc) -> String {
     match error {
@@ -1540,7 +1538,10 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
                 }
                 continue;
             }
-            let digest_text = digest.as_str().filter(|d| monitor_sha256(d));
+            // `sha256:` and 64 lowercase hex digits, as `SHA256_ID` matches.
+            let digest_text = digest
+                .as_str()
+                .filter(|d| super::monitor_contract::sha256_id(&pts(d)));
             let length =
                 int(response_length).filter(|n| (0..=MAX_RESPONSE_BYTES as i64).contains(n));
             let (Some(digest_text), true, Some(length)) = (
@@ -1733,11 +1734,6 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
         }
     }
     Ok(())
-}
-
-/// `sha256:` and 64 lowercase hex digits, as `SHA256_ID` matches.
-fn monitor_sha256(text: &str) -> bool {
-    super::monitor_contract::sha256_id(&pts(text))
 }
 
 /// `_validate_staged_graph(staging)`: re-read and prove the whole staged graph.
