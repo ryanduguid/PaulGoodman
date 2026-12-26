@@ -53,17 +53,6 @@ fn stored(members: &[(String, String)]) -> Vec<u8> {
     zip(&entries)
 }
 
-/// `security.epub_bytes(*members)` and `VolumeGateTests.epub_bytes(*volumes)`:
-/// each document as `document_N.xhtml`.
-fn documents(html: &[&str]) -> Vec<u8> {
-    let members: Vec<(String, String)> = html
-        .iter()
-        .enumerate()
-        .map(|(i, h)| (format!("document_{}.xhtml", i + 1), h.to_string()))
-        .collect();
-    stored(&members)
-}
-
 /// `test_rowspan_regressions.epub_bytes(*tables)`.
 fn rowspan_epub(tables: &[&str]) -> Vec<u8> {
     let mut members = vec![("mimetype".to_string(), "application/epub+zip".to_string())];
@@ -133,7 +122,7 @@ impl Tree {
 
     /// `ExtractStageTests.title`: an EPUB of the documents and its entry.
     fn title(&self, rid: &str, html: &[&str], fields: Value) -> Value {
-        std::fs::write(self.epub(rid), documents(html)).unwrap();
+        std::fs::write(self.epub(rid), zip::epub_bytes(html)).unwrap();
         let mut entry = json!({"id": rid, "name": format!("Synthetic {rid}"),
                                "epub": format!("{rid}.epub"), "versionStart": "2099-01-01",
                                "collection": "LegislativeInstrument"});
@@ -180,7 +169,11 @@ impl Tree {
 /// `ExtractPipelineTests._fixture`: the 2-volume EPUB and its manifest.
 fn pipeline() -> Tree {
     let tree = Tree::new();
-    std::fs::write(tree.epub(REGISTER_ID), documents(&[VOLUME_1, VOLUME_2])).unwrap();
+    std::fs::write(
+        tree.epub(REGISTER_ID),
+        zip::epub_bytes(&[VOLUME_1, VOLUME_2]),
+    )
+    .unwrap();
     tree.manifest(&[json!({
         "id": REGISTER_ID, "name": "Demo Approval 2025",
         "epub": format!("{REGISTER_ID}.epub"), "versionStart": "2025-01-01",

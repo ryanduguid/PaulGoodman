@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 import base64
 import ctypes
-import datetime as dt
 import json
 import os
 import re
@@ -25,9 +24,11 @@ from .capture_register import (
     ODATA_CONTEXTS,
     ROW_FIELDS,
     CaptureRegisterError,
+    _instant_for_validation,
     _sha256_id,
     validate_capture_graph,
 )
+from .capture_register import VERSION_TIMESTAMP as _VERSION_TIMESTAMP
 from .corpus_paths import (
     _absolute,
     _details_are_reparse_point,
@@ -54,28 +55,6 @@ _CANDIDATE_ID = re.compile(
     r"bundle-frl-([a-z]\d{4}[a-z]\d{5})-([a-z]\d{4}[a-z]\d{5})-r1\Z"
 )
 _SAFE_OUTPUT_LEAF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}\Z")
-_VERSION_TIMESTAMP = re.compile(
-    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"
-    r"(?:\.\d{1,7})?(?:Z|[+-]\d{2}:\d{2})?\Z"
-)
-_TIMESTAMP_FRACTION = re.compile(r"\.\d+")
-
-
-def _instant_for_validation(text: str) -> dt.datetime:
-    """Parse a regex-validated instant identically on every supported Python.
-
-    Python 3.10 fromisoformat accepts only 3- or six-digit fractions while
-    the Register emits up to 7, so the fraction is normalised to exactly
-    6 digits for the semantic check; the original text stays the artefact
-    value.
-    """
-
-    normalised = _TIMESTAMP_FRACTION.sub(
-        lambda match: match.group(0)[:7].ljust(7, "0"),
-        text.replace("Z", "+00:00"),
-        count=1,
-    )
-    return dt.datetime.fromisoformat(normalised)
 _BASELINE_TITLE_FIELDS = (
     "register_id",
     "name",

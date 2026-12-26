@@ -362,10 +362,10 @@ class LiveRegisterCaptureTests(unittest.TestCase):
                 "complete": True,
                 "results": [result],
             }
-            capture_content = json_bytes(capture)
-            self.assertEqual(paths["capture"].read_bytes(), capture_content)
+            capture_content = paths["capture"].read_bytes()
+            self.assertEqual(capture_content, json_bytes(capture))
             self.assertEqual(
-                set(capture),
+                set(json.loads(capture_content)),
                 {
                     "schema_version",
                     "mode",
@@ -433,6 +433,12 @@ class LiveRegisterCaptureTests(unittest.TestCase):
 
 
 class LiveRegisterCaptureManifestTests(unittest.TestCase):
+    def test_manifest_text_allows_non_breaking_spaces_but_rejects_delete(self) -> None:
+        name = "Example\u00a0Act"
+        self.assertEqual(capture_module._required_text(f" {name} ", "name"), name)
+        with self.assertRaisesRegex(CaptureRegisterError, "control characters"):
+            capture_module._required_text(f"{name}\x7f", "name")
+
     def test_projects_rich_rows_in_canonical_order_with_latest_retrieval(self) -> None:
         """Input order, rich fields and per-title dates must not distort the baseline."""
         act = manifest_row(unrelated={"deep": [1, 2, 3]})

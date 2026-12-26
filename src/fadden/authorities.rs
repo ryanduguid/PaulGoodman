@@ -53,7 +53,7 @@ fn load_titles(connection: &Connection) -> Result<Vec<(String, String, bool, i64
     let mut titles = connection
         .prepare(
             "SELECT register_id, name, version_is_current, \
-             (SELECT count(*) FROM titles AS other WHERE other.name = titles.name) \
+             count(*) OVER (PARTITION BY name) \
              FROM titles ORDER BY register_id",
         )
         .map_err(sqlite)?;

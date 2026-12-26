@@ -100,16 +100,16 @@ The snapshot is a finding aid derived from the Register's EPUB reading view and 
 Releases after `v0.9.0` carry the `fadden` builder and the `tax-radar-au` review queue as executables for Linux, macOS and Windows on x86_64 and arm64, beside the source archives, with `SHA256SUMS` and provenance attestations. The installer verifies both against the attestation before it installs anything, and needs the [GitHub CLI](https://cli.github.com/) (no sign-in). Replace `<tag>` with the release's full tag, such as the newest `v*` tag on the [releases page](https://github.com/ryanduguid/PaulGoodman/releases). On Linux or macOS:
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/ryanduguid/release-policy/3c9de7be918bc9a37b90a9c2a16d028c4402bacf/scripts/install.sh | sh -s -- ryanduguid/PaulGoodman <tag>
+curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/ryanduguid/release-policy/434f8fa18424aec114b7526a7e48ae410af82410/scripts/install.sh | sh -s -- ryanduguid/PaulGoodman <tag>
 ```
 
 In PowerShell on Windows:
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/ryanduguid/release-policy/3c9de7be918bc9a37b90a9c2a16d028c4402bacf/scripts/install.ps1))) ryanduguid/PaulGoodman <tag>
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/ryanduguid/release-policy/434f8fa18424aec114b7526a7e48ae410af82410/scripts/install.ps1))) ryanduguid/PaulGoodman <tag>
 ```
 
-The command pins the installer to a reviewed [release-policy](https://github.com/ryanduguid/release-policy/blob/3c9de7be918bc9a37b90a9c2a16d028c4402bacf/docs/binary-consumers.md#installing-a-release) commit, installs into `~/.local/share/au-tax-legislation-corpus-builder` on Linux and macOS (or `%LOCALAPPDATA%\Programs\au-tax-legislation-corpus-builder` on Windows) by default and prints the directory to add to `PATH`. The executables hold no corpus. `fadden search` (including `fadden search cite-check`) and `tax-radar-au` run from any folder; the pipeline build stages still read the `fadden` folder of a [source clone](#build-from-source) (or `FADDEN_MODULE_DIR`), so run those from the checkout.
+The command pins the installer to a reviewed [release-policy](https://github.com/ryanduguid/release-policy/blob/434f8fa18424aec114b7526a7e48ae410af82410/docs/binary-consumers.md#installing-a-release) commit, installs into `~/.local/share/au-tax-legislation-corpus-builder` on Linux and macOS (or `%LOCALAPPDATA%\Programs\au-tax-legislation-corpus-builder` on Windows) by default and prints the directory to add to `PATH`. The executables hold no corpus. `fadden search` (including `fadden search cite-check`) and `tax-radar-au` run from any folder; the pipeline build stages still read the `fadden` folder of a [source clone](#build-from-source) (or `FADDEN_MODULE_DIR`), so run those from the checkout.
 
 ### Build from source
 

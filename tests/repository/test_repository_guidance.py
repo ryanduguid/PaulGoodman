@@ -60,9 +60,10 @@ do not describe a local Windows full-suite failure in those paths as a radar reg
 without proving it.
 
 The radar is the Rust `tax-radar-au` binary. The `rust` (Ubuntu) and `rust-windows`
-(Windows) jobs run its formatting, Clippy, tests and release build; `rust` uploads the
-Linux release binaries for the Ubuntu test legs and the cross-system contract test in
-`tests/corpus/test_monitor_contract.py` so Python tests do not wait for Windows. The
+(Windows) jobs run its formatting, Clippy and tests, with `rust-windows` also building the
+release profile off pull requests; `rust-release-linux` builds and uploads the Linux
+release binaries in parallel for the Ubuntu test legs and the cross-system contract test in
+`tests/corpus/test_monitor_contract.py` so Python tests do not wait for `rust` or Windows. The
 `rust-coverage` job repeats its 2 test runs under `cargo llvm-cov` on Ubuntu, holds
 their line coverage to 98% and uploads it to Codecov under the `rust` flag; the Python
 reports carry the `python` flag.
@@ -288,8 +289,22 @@ def test_workflow_commands_derive_every_matrix_test_target() -> None:
 def test_agents_reproduces_the_binary_smoke() -> None:
     guidance = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     smoke = _section(guidance, "Binary smoke")
+    # Linker setup is not a test gate; keep rejecting any other undocumented multiline block.
+    rust_lld_setup = "\n".join(
+        (
+            "set -euo pipefail",
+            """host="$(rustc -vV | awk '/^host:/{print $2}' | tr -d '\\r')" """,
+            """lld="$(cygpath -w "$(rustc --print sysroot | tr -d '\\r')/lib/rustlib/$host/bin")\\\\rust-lld.exe" """,
+            'if [[ "$host" == "x86_64-pc-windows-msvc" && -f "$lld" ]]; then',
+            '  echo "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$lld" >> "$GITHUB_ENV"',
+            '  echo "Using rust-lld at $lld"',
+            "else",
+            '  echo "Skipping rust-lld for $host; using default linker."',
+            "fi",
+        )
+    ).replace(" \n", "\n")
 
-    [gate] = _workflow_multiline_gates()
+    [gate] = [c for c in _workflow_multiline_gates() if c != rust_lld_setup]
     assert _fenced_commands(smoke) == gate.splitlines()
     assert _normalise(_without_fenced_commands(smoke)) == _normalise(
         """\

@@ -2371,129 +2371,6 @@ fn cite_check_calls_a_name_two_titles_share_ambiguous_not_absent() {
 }
 
 #[test]
-fn cite_check_does_not_give_a_name_it_cannot_read_to_the_title_flag() {
-    let c = case();
-    let connection = built(&c);
-    let draft = [
-        "See section 2-1 of the Sample Levy Ordinance.",
-        "See section 2-1 under the Fabricated Code.",
-        "See section 2-1 of that Act.",
-        "See section 2-1 of the regulations.",
-        "See section 2-1 of this Act.",
-        "See section 2-1.",
-    ]
-    .join("\n");
-    let outcomes: Vec<String> = checked(&connection, &draft, Some(ACT))
-        .into_iter()
-        .map(|(_, _, outcome, _)| outcome)
-        .collect();
-    assert_eq!(
-        outcomes,
-        ["unread", "unread", "unread", "unread", "assumed", "assumed"]
-    );
-    let inside = checked(&connection, "See section 2-1 in Division 2.", Some(ACT));
-    assert_eq!(inside[0].2, "assumed");
-}
-
-#[test]
-fn cite_check_fails_closed_on_any_source_after_a_citation() {
-    let c = case();
-    let connection = built(&c);
-    for draft in [
-        "See section 2-1 in the regulations.",
-        "See section 2-1 under the regulations.",
-        "See section 2-1 to the regulations.",
-        "See section 2-1 made under the Sample Levy Ordinance.",
-        "See section 2-1 for the purposes of the regulations.",
-        "See section 2-1 within the rules.",
-        "See section 2-1 by the Fabricated Determination.",
-        "See section 2-1 from the Fabricated Code.",
-        "See section 2-1 pursuant to the rules.",
-        "See section 2-1, in the regulations.",
-        "See section 2-1 (in the regulations).",
-        "See section 2-1, Sample Levy Ordinance.",
-        "See section 2-1 Fabricated Code.",
-        "See section 1 in Schedule 1 to the regulations.",
-    ] {
-        let report = checked(&connection, draft, Some(ACT));
-        assert_eq!(report[0].2, "unread", "{draft}");
-        assert!(report[0].3.is_empty(), "{draft}");
-    }
-    for draft in [
-        "Section 2-1 allows a deduction.",
-        "See section 2-1 under this Act.",
-        "See section 2-1 of Part 2.",
-        "See section 2-1, Division 2.",
-    ] {
-        assert_eq!(
-            checked(&connection, draft, Some(ACT))[0].2,
-            "assumed",
-            "{draft}"
-        );
-    }
-}
-
-#[test]
-fn cite_check_gives_the_title_flag_only_this_act_or_its_provisions() {
-    let c = case();
-    let connection = built(&c);
-    for draft in [
-        "See section 2-1 of this Regulation.",
-        "See section 2-1 in this Instrument.",
-        "See section 2-1 under this Regulation.",
-    ] {
-        assert_eq!(
-            checked(&connection, draft, Some(ACT))[0].2,
-            "unread",
-            "{draft}"
-        );
-    }
-    for draft in [
-        "See section 2-1 of this Act.",
-        "See section 2-1 under this Act.",
-        "See section 2-1 of this Part.",
-        "See section 2-1 under this Division.",
-    ] {
-        assert_eq!(
-            checked(&connection, draft, Some(ACT))[0].2,
-            "assumed",
-            "{draft}"
-        );
-    }
-}
-
-#[test]
-fn cite_check_keeps_a_purpose_phrase_with_the_title_flag() {
-    let c = case();
-    let connection = built(&c);
-    for draft in [
-        "See section 2-1 for this purpose.",
-        "See section 2-1 for the purposes of this Act.",
-        "See section 2-1 for the purposes of this Part.",
-        "See section 2-1 for the purposes of this section.",
-        "See section 2-1 for the purposes of Division 2.",
-    ] {
-        assert_eq!(
-            checked(&connection, draft, Some(ACT))[0].2,
-            "assumed",
-            "{draft}"
-        );
-    }
-    for draft in [
-        "See section 2-1 for this Regulation.",
-        "See section 2-1 for the purposes of this Regulation.",
-        "See section 2-1 for the purposes of the regulations.",
-        "See section 2-1 for the purposes of the Sample Levy Ordinance.",
-    ] {
-        assert_eq!(
-            checked(&connection, draft, Some(ACT))[0].2,
-            "unread",
-            "{draft}"
-        );
-    }
-}
-
-#[test]
 fn cite_check_reads_the_whole_sentence_before_trusting_the_title_flag() {
     let c = case();
     let connection = built(&c);
@@ -2557,6 +2434,7 @@ fn cite_check_reads_the_whole_sentence_before_trusting_the_title_flag() {
         "See section 2-1 of this Act.",
         "See section 2-1 under this Act.",
         "See section 2-1 of this Part.",
+        "See section 2-1 of Part 2.",
         "See section 2-1 under this Division.",
         "See section 2-1 in this section.",
         "See section 2-1 for this purpose.",
@@ -2575,8 +2453,11 @@ fn cite_check_reads_the_whole_sentence_before_trusting_the_title_flag() {
         .map(|draft| (*draft, "unread"))
         .chain(assumed.iter().map(|draft| (*draft, "assumed")))
         .filter_map(|(draft, want)| {
-            let got = checked(&connection, draft, Some(ACT)).remove(0).2;
-            (got != want).then_some((draft, got))
+            let row = checked(&connection, draft, Some(ACT)).remove(0);
+            if want == "unread" {
+                assert!(row.3.is_empty(), "{draft}");
+            }
+            (row.2 != want).then_some((draft, row.2))
         })
         .collect();
     assert!(wrong.is_empty(), "{wrong:#?}");

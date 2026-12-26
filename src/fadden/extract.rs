@@ -547,52 +547,13 @@ fn to_markdown(blocks: &[Block], meta: &Json, force_bare: bool) -> Result<Markdo
     let retrieved = getitem(meta, "retrieved")?;
     let attr = attribution(&pyvalue::py_str(retrieved));
     let id = pyvalue::py_str(getitem(meta, "id")?);
-    let version_is_current = if matches!(meta.get("version_is_current"), Some(Json::Bool(false))) {
-        "false"
-    } else {
-        "true"
-    };
-    let source_url = meta.get("sourceUrl").cloned().unwrap_or(Json::str(""));
-    let fm = [
-        "---".to_string(),
-        format!("register_id: {}", yaml_scalar(Some(getitem(meta, "id")?))?),
-        format!("title: {}", yaml_scalar(Some(getitem(meta, "name")?))?),
-        format!(
-            "long_title: {}",
-            yaml_scalar(Some(&Json::str(long_title.as_deref().unwrap_or(""))))?
-        ),
-        format!("collection: {}", yaml_scalar(meta.get("collection"))?),
-        format!(
-            "compilation_number: {}",
-            yaml_scalar(meta.get("compilationNumber"))?
-        ),
-        format!(
-            "compilation_date: {}",
-            yaml_scalar(meta.get("versionStart"))?
-        ),
-        format!("version_is_current: {version_is_current}"),
-        format!(
-            "superseded_from: {}",
-            yaml_scalar(meta.get("current_version_start"))?
-        ),
-        format!("source_url: {}", yaml_scalar(Some(&source_url))?),
-        format!(
-            "register_page: {}",
-            yaml_scalar(Some(&Json::str(&format!(
-                "https://www.legislation.gov.au/{id}/latest/text"
-            ))))?
-        ),
-        format!("retrieved: {}", yaml_scalar(Some(retrieved))?),
-        format!("licence: {}", yaml_scalar(Some(&Json::str(LICENCE)))?),
-        format!(
-            "licence_url: {}",
-            yaml_scalar(Some(&Json::str(LICENCE_URL)))?
-        ),
-        "authorised: false".to_string(),
-        format!("attribution: {}", yaml_scalar(Some(&Json::str(&attr)))?),
-        "---".to_string(),
-        String::new(),
-    ];
+    let fm = frontmatter(
+        meta,
+        &id,
+        retrieved,
+        &attr,
+        FrontmatterKind::Title(long_title.as_deref().unwrap_or("")),
+    )?;
     let mut body = points("# ");
     body.extend(markdown_text(&str_points(getitem(meta, "name")?)));
     body.push(0x0a);
@@ -601,7 +562,7 @@ fn to_markdown(blocks: &[Block], meta: &Json, force_bare: bool) -> Result<Markdo
     }
     body.extend(points(&out.lines.join("\n")));
     let body = squeeze_newlines(&body);
-    let mut md = points(&fm.join("\n"));
+    let mut md = points(&fm);
     md.extend_from_slice(strip_points(&body));
     md.push(0x0a);
     Ok(Markdown {
@@ -1024,6 +985,79 @@ pub fn section_ids(src: &str, rid: &str, name: &Json) -> Result<Vec<String>, Exc
         .collect())
 }
 
+enum FrontmatterKind<'a> {
+    Title(&'a str),
+    Endnotes(&'a Json),
+}
+
+fn push_yaml_fields(lines: &mut Vec<String>, fields: &[(&str, Option<&Json>)]) -> Result<(), Exc> {
+    for &(k, v) in fields {
+        lines.push(format!("{k}: {}", yaml_scalar(v)?));
+    }
+    Ok(())
+}
+
+fn push_provenance_fields(
+    lines: &mut Vec<String>,
+    meta: &Json,
+    rid: &str,
+    retrieved: &Json,
+    attr: &str,
+) -> Result<(), Exc> {
+    let source_url = meta.get("sourceUrl").cloned().unwrap_or(Json::str(""));
+    let page = Json::str(&format!("https://www.legislation.gov.au/{rid}/latest/text"));
+    let (lic, lic_url, attr_v) = (Json::str(LICENCE), Json::str(LICENCE_URL), Json::str(attr));
+    push_yaml_fields(
+        lines,
+        &[
+            ("source_url", Some(&source_url)),
+            ("register_page", Some(&page)),
+            ("retrieved", Some(retrieved)),
+            ("licence", Some(&lic)),
+            ("licence_url", Some(&lic_url)),
+        ],
+    )?;
+    lines.push("authorised: false".to_string());
+    push_yaml_fields(lines, &[("attribution", Some(&attr_v))])
+}
+
+/// YAML frontmatter block ending with `---\n` for a title or its endnotes.
+fn frontmatter(
+    meta: &Json,
+    rid: &str,
+    retrieved: &Json,
+    attr: &str,
+    kind: FrontmatterKind<'_>,
+) -> Result<String, Exc> {
+    let id = getitem(meta, "id")?;
+    let title_val = match kind {
+        FrontmatterKind::Title(_) => getitem(meta, "name")?,
+        FrontmatterKind::Endnotes(t) => t,
+    };
+    let mut lines = vec!["---".to_string()];
+    let head = [("register_id", Some(id)), ("title", Some(title_val))];
+    push_yaml_fields(&mut lines, &head)?;
+    if let FrontmatterKind::Title(long) = kind {
+        let long_v = Json::str(long);
+        push_yaml_fields(&mut lines, &[("long_title", Some(&long_v))])?;
+    }
+    let comp = [
+        ("collection", meta.get("collection")),
+        ("compilation_number", meta.get("compilationNumber")),
+        ("compilation_date", meta.get("versionStart")),
+    ];
+    push_yaml_fields(&mut lines, &comp)?;
+    if matches!(kind, FrontmatterKind::Title(_)) {
+        let cur = !matches!(meta.get("version_is_current"), Some(Json::Bool(false)));
+        lines.push(format!("version_is_current: {cur}"));
+        let sup = [("superseded_from", meta.get("current_version_start"))];
+        push_yaml_fields(&mut lines, &sup)?;
+    }
+    push_provenance_fields(&mut lines, meta, rid, retrieved, attr)?;
+    lines.extend(["---".to_string(), String::new()]);
+    Ok(lines.join("\n"))
+}
+
 /// A title's markdown and endnotes files, written before its rows are
 /// chosen; an exception here stops the stage. Returns the title's directory.
 fn write_markdown(
@@ -1053,43 +1087,13 @@ fn write_markdown(
                 )));
             }
         };
-        let lines = [
-            "---".to_string(),
-            format!("register_id: {}", yaml_scalar(Some(getitem(entry, "id")?))?),
-            format!("title: {}", yaml_scalar(Some(&title))?),
-            format!("collection: {}", yaml_scalar(entry.get("collection"))?),
-            format!(
-                "compilation_number: {}",
-                yaml_scalar(entry.get("compilationNumber"))?
-            ),
-            format!(
-                "compilation_date: {}",
-                yaml_scalar(entry.get("versionStart"))?
-            ),
-            format!(
-                "source_url: {}",
-                yaml_scalar(Some(
-                    &entry.get("sourceUrl").cloned().unwrap_or(Json::str(""))
-                ))?
-            ),
-            format!(
-                "register_page: {}",
-                yaml_scalar(Some(&Json::str(&format!(
-                    "https://www.legislation.gov.au/{rid}/latest/text"
-                ))))?
-            ),
-            format!("retrieved: {}", yaml_scalar(Some(&Json::str(fetched)))?),
-            format!("licence: {}", yaml_scalar(Some(&Json::str(LICENCE)))?),
-            format!(
-                "licence_url: {}",
-                yaml_scalar(Some(&Json::str(LICENCE_URL)))?
-            ),
-            "authorised: false".to_string(),
-            format!("attribution: {}", yaml_scalar(Some(&Json::str(&attr)))?),
-            "---".to_string(),
-            String::new(),
-        ];
-        let mut text = points(&lines.join("\n"));
+        let mut text = points(&frontmatter(
+            entry,
+            rid,
+            &Json::str(fetched),
+            &attr,
+            FrontmatterKind::Endnotes(&title),
+        )?);
         text.extend(points("# Endnotes: "));
         text.extend(markdown_text(&str_points(name)));
         text.extend(points(&format!("\n\n{}\n", md.endnotes)));
@@ -1231,7 +1235,8 @@ pub fn run(scratch: &str, retrieved: Option<&str>, run: &mut Run) -> Result<(), 
         let Parsed { entry, fetched, md } = match parsed {
             Ok(parsed) => parsed,
             Err(error) => {
-                record_failure(run, &mut failures, &rid, &error)?;
+                run.print(&format!("  FAIL {rid} {error}"));
+                failures.push(rid.to_string());
                 continue;
             }
         };
@@ -1332,18 +1337,6 @@ fn strip_frontmatter(md: &[u32]) -> Vec<u32> {
 
 fn find(haystack: &[u32], needle: &[u32]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
-}
-
-/// `record_failure(entry, exc)`: print it and keep it for the summary.
-fn record_failure(
-    run: &mut Run,
-    failures: &mut Vec<String>,
-    rid: &str,
-    error: &Exc,
-) -> Result<(), Exc> {
-    run.print(&format!("  FAIL {rid} {error}"));
-    failures.push(rid.to_string());
-    Ok(())
 }
 
 pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {

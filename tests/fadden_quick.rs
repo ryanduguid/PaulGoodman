@@ -31,15 +31,11 @@ struct MockStages {
     statuses: Vec<&'static str>,
     indexed: Vec<String>,
     versions: VersionMap,
-    unextracted: BTreeSet<String>,
     incomplete_report: bool,
-    invalid_omissions: bool,
     omission_reason: String,
     epub_dir: String,
-    epub_dirs: Vec<String>,
     capture_override: Option<CaptureFn>,
     printed: Vec<String>,
-    elapsed: f64,
 }
 
 impl Default for MockStages {
@@ -51,15 +47,11 @@ impl Default for MockStages {
             statuses: vec!["ok"],
             indexed: PRESET.iter().map(|s| (*s).to_string()).collect(),
             versions: BTreeMap::new(),
-            unextracted: BTreeSet::new(),
             incomplete_report: false,
-            invalid_omissions: false,
             omission_reason: "no version was in force then".into(),
             epub_dir: String::new(),
-            epub_dirs: Vec::new(),
             capture_override: None,
             printed: Vec::new(),
-            elapsed: 0.0,
         }
     }
 }
@@ -134,19 +126,14 @@ impl Runner for MockStages {
                     .filter(|rid| !resolved_ids.contains(**rid))
                     .map(|rid| json!({"register_id": rid, "reason": self.omission_reason}))
                     .collect();
-                let omissions = if self.invalid_omissions {
-                    json!({})
-                } else {
-                    if self.incomplete_report && !skipped.is_empty() {
-                        skipped.remove(0);
-                    }
-                    Value::Array(skipped)
-                };
+                if self.incomplete_report && !skipped.is_empty() {
+                    skipped.remove(0);
+                }
                 let report = json!({
                     "in_force_on": date,
                     "current": current,
                     "resolved": resolved,
-                    "omissions": omissions,
+                    "omissions": Value::Array(skipped),
                 });
                 std::fs::write(scratch_p.join("dated_resolution.json"), report.to_string())
                     .unwrap();
@@ -159,23 +146,8 @@ impl Runner for MockStages {
             }
         }
         if args[0] == "extract" {
-            let rows: Vec<Value> = serde_json::from_str(
-                &std::fs::read_to_string(scratch_p.join("acts_resolved.json")).unwrap(),
-            )
-            .unwrap();
-            let kept: Vec<Value> = rows
-                .into_iter()
-                .filter(|r| {
-                    r["id"]
-                        .as_str()
-                        .is_none_or(|id| !self.unextracted.contains(id))
-                })
-                .collect();
-            std::fs::write(
-                scratch_p.join("manifest_md.json"),
-                Value::Array(kept).to_string(),
-            )
-            .unwrap();
+            let rows = std::fs::read_to_string(scratch_p.join("acts_resolved.json")).unwrap();
+            std::fs::write(scratch_p.join("manifest_md.json"), rows).unwrap();
         }
         if args[0] == "finalize" {
             std::fs::write(scratch_p.parent().unwrap().join("sources.json"), "{}").unwrap();
@@ -199,7 +171,6 @@ impl Runner for MockStages {
         )
         .unwrap();
         self.epub_dir = epub_dir.to_string();
-        self.epub_dirs.push(epub_dir.to_string());
         Ok(())
     }
 
@@ -209,7 +180,7 @@ impl Runner for MockStages {
     }
 
     fn monotonic(&mut self) -> f64 {
-        self.elapsed
+        0.0
     }
 
     fn print(&mut self, line: &str) {
