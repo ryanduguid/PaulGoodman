@@ -310,6 +310,7 @@ fn stages_run_in_pipeline_order_with_preset_flag_and_recovery_route() {
     )
     .unwrap();
     assert_eq!(hit, HIT);
+    assert_eq!(runner.calls.last().unwrap()[3..5], SMOKE_QUERY);
     assert!(s.out.join("sources.json").is_file());
     assert!(s.out.join("index.sqlite").is_file());
     assert!(!staging(&s.out).exists());
@@ -540,8 +541,6 @@ fn dated_compilations_reuse_held_versions_detect_overlaps_and_validate_dates() {
     let mut bad_run = Run::default();
     let res = quick_main(&["--bad-flag".into()], &mut bad_run);
     assert!(res.is_err());
-    let _ = OMISSION_REASONS;
-    let _ = SMOKE_QUERY;
 }
 
 #[test]
@@ -769,6 +768,9 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
         .as_array()
         .unwrap();
     assert_eq!(omissions.len(), 2);
+    for row in omissions {
+        assert!(OMISSION_REASONS.contains(&row["reason"].as_str().unwrap()));
+    }
     assert_eq!(omissions[0]["register_id"], ordered[7]);
     assert!(omissions[0].get("first_version_start").is_none());
     assert_eq!(omissions[1]["register_id"], *ninth);

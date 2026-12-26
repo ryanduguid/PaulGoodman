@@ -11,7 +11,7 @@
 //! client's work, never a finding that the client is affected.
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use super::monitor::{QUEUE_FIELDS, verify_queue_integrity, verify_queue_markdown};
+use super::monitor::{QUEUE_FIELDS, py_format as f, verify_queue_integrity, verify_queue_markdown};
 use super::persist::{output_paths, refuse_input_overwrite, write_queue_files};
 use super::util::{SourceSnapshot, load_json_exact, safe_markdown, sha256_json};
 use super::{Error, Result};
@@ -305,10 +305,6 @@ pub fn exposure(queue_path: &PyPath, profiles_path: &PyPath) -> Result<Json> {
     let digest = format!("sha256:{}", sha256_json(&report));
     set_field(&mut report, "exposure_digest", Json::str(&digest));
     Ok(report)
-}
-
-fn f(value: &Json) -> String {
-    super::monitor::py_format(value)
 }
 
 fn md(value: &Json) -> String {
