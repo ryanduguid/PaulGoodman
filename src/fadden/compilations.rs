@@ -142,18 +142,21 @@ impl Field<'_> {
 /// The SHA-256 of each file in a title directory, by its name there.
 pub fn digests(directory: &str) -> Result<Json, Exc> {
     let (files, _) = title_tree(directory)?;
-    let mut pairs = Vec::new();
+    file_digests(directory, &files)
+}
+
+fn file_digests(directory: &str, files: &[String]) -> Result<Json, Exc> {
+    // title_tree returns resolved paths, even for a relative distribution root.
+    let root = pypath::realpath(directory)?;
+    let mut pairs = Vec::with_capacity(files.len());
     for path in files {
-        let bytes =
-            std::fs::read(&path).map_err(|e| OsError::new(&e, Some(&path), Style::Native))?;
-        pairs.push((relative(&path, directory), Json::str(&sha256(&bytes))));
+        let bytes = std::fs::read(path).map_err(|e| OsError::new(&e, Some(path), Style::Native))?;
+        pairs.push((
+            pyjson::PyStr::Text(relative(path, &root)),
+            Json::str(&sha256(&bytes)),
+        ));
     }
-    Ok(Json::Object(
-        pairs
-            .into_iter()
-            .map(|(k, v)| (crate::pyjson::PyStr::Text(k), v))
-            .collect(),
-    ))
+    Ok(Json::Object(pairs))
 }
 
 /// What the checks found across every dated folder.
@@ -473,7 +476,7 @@ fn verify_title(
     found: &mut Findings,
     label: &str,
 ) -> Result<(), Exc> {
-    let tree = match title_tree(directory) {
+    let (files, nested) = match title_tree(directory) {
         Ok(tree) => tree,
         // title_tree only fails with Exc::Os or Exc::Value.
         Err(_) => {
@@ -483,16 +486,16 @@ fn verify_title(
     };
     let (expected, metadata_ok) = expected_title_files(rid, title)?;
     let recorded = title.get("files").cloned().unwrap_or(Json::Null);
-    let actual = digests(directory)?;
-    let named: BTreeSet<String> = tree.0.iter().map(|f| relative(f, directory)).collect();
-    if !tree.1.is_empty()
-        || named != expected
+    let actual = file_digests(directory, &files)?;
+    if !nested.is_empty()
+        || files.len() != expected.len()
+        || expected.iter().any(|name| actual.get(name).is_none())
         || !metadata_ok
         || !crate::pyvalue::py_eq(&recorded, &actual)
     {
         found.digests.insert(label.to_string());
     }
-    for path in &tree.0 {
+    for path in &files {
         match pii::privacy_findings_in_file(path, rid, approved) {
             Ok((pair, contacts)) if pair || !contacts.is_empty() => {
                 found.private.insert(label.to_string());
@@ -607,6 +610,35 @@ mod tests {
                 .to_string()
                 .contains("twice")
         );
+    }
+
+    #[test]
+    fn relative_title_paths_match_the_manifest_and_still_detect_edits() {
+        let dir = tempfile::tempdir_in(".").unwrap();
+        let relative_dir = dir.path().file_name().unwrap().to_str().unwrap();
+        let rid = "C2099A00001";
+        let text = dir.path().join("C2099A00001.md");
+        std::fs::write(&text, "held").unwrap();
+        std::fs::write(dir.path().join("sections.jsonl"), "").unwrap();
+        let files = Json::obj([
+            ("C2099A00001.md", Json::str(&sha256(b"held"))),
+            ("sections.jsonl", Json::str(&sha256(b""))),
+        ]);
+        assert_eq!(digests(relative_dir).unwrap(), files);
+        let title = Json::obj([
+            ("markdown", Json::str("markdown/C2099A00001/C2099A00001.md")),
+            (
+                "sections_jsonl",
+                Json::str("markdown/C2099A00001/sections.jsonl"),
+            ),
+            ("files", files),
+        ]);
+        let mut found = Findings::default();
+        verify_title(relative_dir, rid, &title, &[], &mut found, rid).unwrap();
+        assert!(found.digests.is_empty());
+        std::fs::write(text, "edit").unwrap();
+        verify_title(relative_dir, rid, &title, &[], &mut found, rid).unwrap();
+        assert!(found.digests.contains(rid));
     }
 
     #[test]
