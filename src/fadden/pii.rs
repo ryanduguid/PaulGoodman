@@ -46,11 +46,17 @@ const TFN_BARE: &str = r"(?<![\d$])(?<![\d$][\s-])(\d{3}([\s-]?)\d{3}\2\d{3})(?!
 /// Each contact pattern without its lookarounds and backreference, so it
 /// matches wherever the exact pattern could, and more. Lookaround keeps the
 /// exact patterns off the regex crate's fast engines; these supersets run on
-/// them, and text none of them matches, nearly all of the corpus, skips the
-/// exact pattern. The matches found are unchanged.
+/// them. Only the possible start positions need the exact pattern, even in
+/// a multi-volume Act that contains a few number-like strings.
 const PHONE_ANY: &str = concat!("(?:", phone_numbers!(), r"|13[\s-]?\d{2}[\s-]?\d{2})");
 const TFN_ANY: &str = "tax file number|TFN";
 const TFN_BARE_ANY: &str = r"\d{3}[\s-]?\d{3}[\s-]?\d{3}";
+// Labelled numbers precede bare runs so the latter can exclude their spans.
+const NUMBERS: [(&str, &str, &str, u8); 3] = [
+    ("phone", PHONE, PHONE_ANY, 0),
+    ("tfn", TFN, TFN_ANY, pyre::I),
+    ("tfn", TFN_BARE, TFN_BARE_ANY, 0),
+];
 const STATUTORY: &str = concat!(
     r"\b(Act|Regulation|Schedule|Division|Subdivision|Part|Chapter|Section|",
     r"Commissioner|Minister|Treasurer|Commonwealth|Australian|Australia|Board|",
@@ -93,8 +99,10 @@ pub fn private_person_registration_details(text: &str) -> (BTreeSet<String>, BTr
 
 /// `has_private_person_registration_pair(text)`.
 pub fn has_private_person_registration_pair(text: &str) -> bool {
-    let (names, numbers) = private_person_registration_details(text);
-    !names.is_empty() && !numbers.is_empty()
+    crate::static_re!(REGNO, 0).is_match(text)
+        && crate::static_re!(&name_pattern(), 0)
+            .find_iter(text)
+            .any(|name| !is_statutory(name))
 }
 
 fn plausible_tfn(value: &str) -> bool {
@@ -283,34 +291,24 @@ fn is_acn_prefix(before: &str) -> bool {
 /// pattern order. A bare nine-digit run counts only outside a labelled TFN,
 /// not labelled as an ACN, and with a valid check digit.
 fn fingerprints_as_written(text: &str) -> Vec<(&'static str, String)> {
-    let possible = |any: &str, flags| pyre::re(any, flags).is_match(text);
-    let labelling = possible(TFN_ANY, pyre::I);
-    let labelled: Vec<(usize, usize)> = if labelling {
-        pyre::re(TFN, pyre::I)
-            .captures_iter(text)
-            .filter_map(|c| c.get(1).map(|m| (m.start(), m.end())))
-            .collect()
-    } else {
-        Vec::new()
-    };
     let mut found = Vec::new();
-    for (kind, pattern, flags, possible) in [
-        ("email", EMAIL, 0, text.contains('@')),
-        ("phone", PHONE, 0, possible(PHONE_ANY, 0)),
-        ("tfn", TFN, pyre::I, labelling),
-        ("tfn", TFN_BARE, 0, possible(TFN_BARE_ANY, 0)),
-    ] {
-        if !possible {
-            continue;
+    if text.contains('@') {
+        for email in crate::static_re!(EMAIL, 0).find_iter(text) {
+            found.push((
+                "email",
+                sha256_hex(contact_value("email", email).as_bytes()),
+            ));
         }
-        for c in pyre::re(pattern, flags).captures_iter(text) {
-            let whole = c.get(0).expect("group 0");
-            let value = if kind == "tfn" {
-                c.get(1).expect("group 1 always takes part")
-            } else {
-                whole
-            };
-            if pattern == TFN_BARE {
+    }
+    let mut labelled = Vec::new();
+    for (kind, pattern, prefix, flags) in NUMBERS {
+        let exact = pyre::re(pattern, flags);
+        let possible = pyre::re(prefix, flags);
+        for c in exact.captures_at_candidates(text, &possible) {
+            let value = c.get(usize::from(kind == "tfn")).expect("number capture");
+            if pattern == TFN {
+                labelled.push((value.start(), value.end()));
+            } else if pattern == TFN_BARE {
                 let inside = labelled
                     .iter()
                     .any(|&(s, e)| s <= value.start() && value.end() <= e);
@@ -415,7 +413,8 @@ fn expect_engines_agree(agree: bool, pattern: &str, text: &str) -> Result<(), St
 
 /// The `pattern_engines` fuzz target's invariant for one input: wherever a
 /// detector's pattern runs on the regex crate, it finds the same groups at
-/// the same places as `fancy_regex`. The unit tests replay seeds through this.
+/// the same places as `fancy_regex`. Candidate searches must also return every
+/// group at the same offset as an unrestricted search.
 #[doc(hidden)]
 pub fn check_engines(data: &[u8]) -> Result<(), String> {
     let text = String::from_utf8_lossy(data);
@@ -432,6 +431,18 @@ pub fn check_engines(data: &[u8]) -> Result<(), String> {
         (STATUTORY, 0),
         (STATUTORY, pyre::I),
     ];
+    for (_, pattern, prefix, flags) in NUMBERS {
+        let exact = pyre::re(pattern, flags);
+        let possible = pyre::re(prefix, flags);
+        let fast = exact
+            .captures_at_candidates(&text, &possible)
+            .map(pyre::Caps::spans);
+        expect_engines_agree(
+            fast.eq(exact.captures_iter(&text).map(pyre::Caps::spans)),
+            pattern,
+            &text,
+        )?;
+    }
     patterns.into_iter().try_for_each(|(pattern, flags)| {
         expect_engines_agree(
             pyre::re(pattern, flags).engines_agree(&text),
@@ -447,11 +458,13 @@ pub fn check_engines(data: &[u8]) -> Result<(), String> {
 /// the identifier. The seed corpus replays through this in the unit tests.
 pub fn check_one_input(data: &[u8]) -> Result<(), String> {
     let text = String::from_utf8_lossy(data);
-    check_findings(
+    let pair = private_person_registration_details(&text);
+    expect_engines_agree(
+        has_private_person_registration_pair(&text) == (!pair.0.is_empty() && !pair.1.is_empty()),
+        "registration pair",
         &text,
-        &private_person_registration_details(&text),
-        &contact_fingerprints(&text),
-    )
+    )?;
+    check_findings(&text, &pair, &contact_fingerprints(&text))
 }
 
 /// `check_one_input`'s invariants over what the detectors reported for `text`.
@@ -592,6 +605,24 @@ pub fn refuse_controls(text: &str) -> Result<(), Exc> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn candidate_search_matches_whole_text_including_overlaps() {
+        for text in [
+            "1.13 1300 123 456",
+            "213 13 24 68 and 13 24 68-1",
+            "13 1300 123 456",
+            "xTFN 123456789 TFN: 123 456 789",
+            "ə\u{301}TFN １２３４５６７８９ and 123 456-789 012 345",
+            "$123 456 789 012 and １２３ ４５６ ７８９",
+            "1300123456 1300123456 +61 (02) 1234 5678",
+        ] {
+            check_engines(text.as_bytes()).expect("all contact spans must agree");
+        }
+        let expected = contact_fingerprints("1300 123 456");
+        assert_eq!(expected.len(), 1);
+        assert_eq!(contact_fingerprints("1.13 1300 123 456"), expected);
+    }
 
     #[test]
     fn allowlist_reason_unreadable_os_and_engine_check() {
