@@ -168,19 +168,23 @@ fn a_name_the_gate_cannot_read_is_reported_and_left_out() {
 fn a_shared_name_and_an_old_compilation_are_reported_and_left_out() {
     let export = exported(&[
         act("C2099A00001", "Shared Name Act 2099"),
-        act("C2099A00002", "Shared Name Act 2099"),
+        act("C2099A00004", "SHARED NAME Act 2099"),
         Title {
             current: false,
-            ..act("C2099A00003", "Replaced Levy Act 2099")
+            ..act("C2099A00002", "Replaced Levy Act 2099")
+        },
+        Title {
+            current: false,
+            ..act("C2099A00003", "Shared Name Act 2099")
         },
     ]);
-    assert!(export.sections.is_empty());
+    assert_eq!(sections(&export), ["s 5 of the SHARED NAME Act 2099"]);
     assert_eq!(
         export.skipped,
         [
             "title C2099A00001 (Shared Name Act 2099): another title has this name",
-            "title C2099A00002 (Shared Name Act 2099): another title has this name",
-            "title C2099A00003 (Replaced Levy Act 2099): this build's compilation is not the current one",
+            "title C2099A00002 (Replaced Levy Act 2099): this build's compilation is not the current one",
+            "title C2099A00003 (Shared Name Act 2099): another title has this name",
         ]
     );
 }
