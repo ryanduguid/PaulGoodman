@@ -395,7 +395,7 @@ fn a_section_number_with_a_full_stop_is_kept_whole() {
             )
         })
         .collect();
-    std::fs::write(tree.epub(REGISTER_ID), documents(&[&headings])).unwrap();
+    std::fs::write(tree.epub(REGISTER_ID), zip::epub_bytes(&[&headings])).unwrap();
     tree.run(None).0.unwrap();
     let rows = tree.outputs().1;
     let sections: Vec<&str> = rows.iter().filter_map(|r| r["section"].as_str()).collect();
