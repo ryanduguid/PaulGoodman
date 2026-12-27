@@ -65,16 +65,8 @@ max-complexity = 55
 # C tracing records exception-unwinding paths that sysmon misses in the failure tests.
 core = "ctrace"
 
-[tool.coverage.paths]
-# The coverage-merged job combines data from ubuntu and Windows runners.
-source = ["fadden", "*/fadden", "*\\fadden"]
-
 [tool.coverage.report]
-# The ubuntu coverage leg runs the Windows-only live-evidence publication
-# transaction (ctypes.WinDLL, msvcrt) through tests/corpus/windows_fake.py, so
-# it holds the whole package to 100 on its own. The coverage-merged job in
-# ci.yml holds the data combined with the Windows leg, which makes the real
-# calls, to 99.
+# The Ubuntu 3.14 leg in ci.yml holds the whole package to this floor.
 fail_under = 100
 exclude_also = ['if __name__ == "__main__":']
 
@@ -83,13 +75,3 @@ python_version = "3.14"
 packages = ["fadden"]
 ignore_missing_imports = true
 pretty = true
-
-# The live-evidence exporter's official-output transaction is Windows-only and
-# reaches it through ctypes.WinDLL and msvcrt. Those names do not exist on the
-# platform mypy assumes in CI (ubuntu), so every use reports attr-defined.
-# Only that error code is disabled, and only for this module: its other checks,
-# and every check in the rest of fadden, still run. Replacing the ctypes
-# traversal is a separate, security-adjacent change.
-[[tool.mypy.overrides]]
-module = "fadden.export_live_evidence_bundles"
-disable_error_code = ["attr-defined"]

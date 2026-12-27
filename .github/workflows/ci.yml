@@ -1,3 +1,4 @@
+# removed-jobs: coverage-merged
 name: tests
 # Record the tested merge even when GitHub omits the fork link from workflow_run.
 run-name: ${{ github.event_name == 'pull_request' && format('PR {0} {1} {2} {3}', github.event.number, github.base_ref, github.event.pull_request.base.sha, github.sha) || '' }}
@@ -157,17 +158,6 @@ jobs:
         os: [ubuntu-latest]
         python: ["3.14", "3.15"]
         tests: ["tests"]
-        include:
-          - os: windows-latest
-            python: "3.14"   # where path handling can diverge
-            # The corpus half has never run on Windows: before the merge its
-            # only CI was the ubuntu-only verify workflow. It fails 15 tests
-            # there on 8.3 short paths (RUNNER~1 against runneradmin), NTFS
-            # junctions and reparse points. All pre-existing, none the radar's.
-            # Keep other corpus modules excluded; exercise the supported
-            # Windows-only live-evidence export boundary. The radar is Rust
-            # now and runs on Windows in the rust job.
-            tests: "tests/corpus/test_live_evidence_bundle_export.py tests/corpus/test_live_evidence_publication_paths.py"
     timeout-minutes: 30
     runs-on: ${{ matrix.os }}
     steps:
@@ -223,87 +213,12 @@ jobs:
           name: coverage-codecov
           path: coverage-codecov.xml
           retention-days: 1
-      - name: keep the coverage data for the merged floor
-        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-data-ubuntu
-          path: .coverage
-          include-hidden-files: true
-          retention-days: 1
       # After the upload, so Codecov still receives a report that misses the floor.
       - name: hold whole-package coverage at the configured floor
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
         run: uv run --locked --extra dev coverage report  # NOSONAR: the environment is synced from uv.lock, whose dependencies install from wheels
         env:
           UV_PYTHON: ${{ matrix.python }}
-      # The Windows leg runs a subset, so it writes its report without the
-      # whole-package floor. Codecov merges it with the ubuntu report, which
-      # cannot run the Windows-only live-evidence publication transaction.
-      - name: run the Windows tests with branch coverage
-        if: matrix.os == 'windows-latest'
-        run: uv run --locked --extra dev coverage run --branch --source=fadden -m pytest ${{ matrix.tests }}  # NOSONAR: the environment is synced from uv.lock, whose dependencies install from wheels
-        env:
-          UV_PYTHON: ${{ matrix.python }}
-      - name: write Windows coverage for Codecov
-        if: matrix.os == 'windows-latest'
-        run: uv run --locked --extra dev coverage xml --fail-under=0 -o coverage-windows.xml  # NOSONAR: the environment is synced from uv.lock, whose dependencies install from wheels
-        env:
-          UV_PYTHON: ${{ matrix.python }}
-      - name: keep the Windows coverage report for the Codecov upload
-        if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-windows
-          path: coverage-windows.xml
-          retention-days: 1
-      - name: keep the Windows coverage data for the merged floor
-        if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: coverage-data-windows
-          path: .coverage
-          include-hidden-files: true
-          retention-days: 1
-
-  # Neither leg alone shows what the two cover together: ubuntu cannot run the
-  # Windows-only publication transaction, and Windows runs a subset. This job
-  # holds their combined data to a floor above the ubuntu leg's own.
-  coverage-merged:
-    needs: test
-    permissions:
-      contents: read
-    timeout-minutes: 10
-    runs-on: ubuntu-latest
-    env:
-      UV_PYTHON: "3.14"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          allow-prereleases: true
-      - name: install the locked toolchain
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.5"
-          enable-cache: true
-          save-cache: ${{ github.ref == 'refs/heads/main' }}
-          prune-cache: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: coverage-data-ubuntu
-          path: coverage-data/ubuntu
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: coverage-data-windows
-          path: coverage-data/windows
-      - name: combine the ubuntu and Windows coverage data
-        run: uv run --locked --extra dev coverage combine coverage-data/ubuntu/.coverage coverage-data/windows/.coverage  # NOSONAR: the environment is synced from uv.lock, whose dependencies install from wheels
-      - name: hold merged coverage at its floor
-        run: uv run --locked --extra dev coverage report --fail-under=99  # NOSONAR: the environment is synced from uv.lock, whose dependencies install from wheels
 
   # The upload runs apart from the tests so the OIDC token is never available
   # while test code runs. It is exempt from tests-gates: main requires
@@ -324,13 +239,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-codecov
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: coverage-windows
       - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           use_oidc: true
-          files: coverage-codecov.xml,coverage-windows.xml
+          files: coverage-codecov.xml
           flags: python
           disable_search: true
           fail_ci_if_error: true
@@ -370,7 +282,7 @@ jobs:
       # PyPI and test a release nobody built in this job. The wheel carries the
       # corpus builder only; the radar ships as the Rust binary.
       - name: install the wheel and import the builder from outside the checkout
-        run: python -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/tax_radar_au-*.whl && cd /tmp && /tmp/venv/bin/python -c "import fadden.capture_register"
+        run: python -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/tax_radar_au-*.whl && cd /tmp && /tmp/venv/bin/python -c "import fadden.check_current"
 
   rust:
     name: rust (ubuntu-latest)
@@ -404,15 +316,15 @@ jobs:
       # The Python-parity fixtures and the download, retry13 and quick tests that
       # fetch need the scripted responses; the default run covers the rest.
       - run: cargo nextest run --locked --no-fail-fast --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
-      # Today's Python capture and export stages must still match the binary
-      # byte for byte; Windows runs the export transaction itself.
+      # The Python check_current that finalize ships must still match the binary
+      # byte for byte.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
       - run: cargo build --locked --features fake-http --bin fadden
-      # A missing binary fails here instead of skipping, and each stage must report
+      # A missing binary fails here instead of skipping, and the stage must report
       # that all of its (at least 1) cases ran with nothing skipped.
-      - name: check the Python capture and export stages against the binary
+      - name: check the Python check_current stage against the binary
         shell: bash
         run: python tests/corpus/parity_gate.py target/debug/fadden
       # The demo's debug build reuses the tests' artefacts. The samples ship in
@@ -504,7 +416,7 @@ jobs:
         with:
           python-version: "3.14"
       - run: cargo build --locked --features fake-http --bin fadden
-      - name: check the Python capture and export stages against the binary
+      - name: check the Python check_current stage against the binary
         shell: bash
         run: python tests/corpus/parity_gate.py target/debug/fadden
       # Windows compiles the release profile on main.
@@ -674,7 +586,7 @@ jobs:
     # pull request with rust=false from a passing changes job), when a job in
     # this file is missing from needs, or when a pull request removes a job
     # without adding a "# removed-jobs: <job>" comment to this file.
-    needs: [changes, test, coverage-merged, package, lint, rust, rust-release-linux, rust-windows, release-targets, release-preflight, rust-coverage]
+    needs: [changes, test, package, lint, rust, rust-release-linux, rust-windows, release-targets, release-preflight, rust-coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

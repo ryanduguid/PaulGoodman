@@ -197,8 +197,7 @@ class ReleaseTargetsSelectionTests(unittest.TestCase):
                 "README.md",
                 "docs/architecture.md",
                 "BUILD.md",
-                "fadden/export_live_evidence_bundles.py",
-                "fadden/capture_register.py",
+                "fadden/__main__.py",
                 "tests/corpus/test_ci_gates.py",
                 "tests/repository/test_repo_hygiene.py",
                 "tests/conftest.py",
@@ -283,7 +282,6 @@ class ReleaseTargetsSelectionTests(unittest.TestCase):
         base_results = {
             "changes": {"result": "success"},
             "test": {"result": "success"},
-            "coverage-merged": {"result": "success"},
             "package": {"result": "success"},
             "lint": {"result": "success"},
             "rust": {"result": "success"},

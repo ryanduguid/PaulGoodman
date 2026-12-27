@@ -14,11 +14,8 @@ class PythonMigrationChecks(unittest.TestCase):
     def _ci(self) -> str:
         return (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 
-    def test_retained_matrix_includes_the_supported_windows_subset(self) -> None:
-        ci = self._ci()
-        self.assertEqual(_workflow_matrix_values(ci, "python"), ["3.14", "3.15"])
-        self.assertRegex(ci, r'os: windows-latest\s+python: "3\.14"')
-        self.assertIn("test_live_evidence_publication_paths.py", ci)
+    def test_retained_matrix_runs_both_interpreters(self) -> None:
+        self.assertEqual(_workflow_matrix_values(self._ci(), "python"), ["3.14", "3.15"])
 
     def test_coverage_and_artifact_production_select_the_surviving_leg(self) -> None:
         ci = self._ci()
@@ -41,11 +38,9 @@ class PythonMigrationChecks(unittest.TestCase):
     def test_release_selectors_match_every_retained_test_and_package_job(self) -> None:
         release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         selected = re.findall(r"(?m)^        \.github/workflows/ci.yml: (.+)$", release)
-        # The policy matches the shortened name reported by GitHub, not the full matrix value.
-        windows = "test (windows-latest, 3.14, tests/corpus/test_live_evidence_bundle_export.py tests/corpus/test_li..."
         self.assertEqual(selected, [
             "lint", "package", "test (ubuntu-latest, 3.14, tests)",
-            "test (ubuntu-latest, 3.15, tests)", windows,
+            "test (ubuntu-latest, 3.15, tests)",
             "rust (ubuntu-latest)", "rust (windows-latest)",
             "tests-gates",
         ])

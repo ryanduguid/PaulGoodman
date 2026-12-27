@@ -105,7 +105,7 @@ def main():
             # The Register reports a repealed or ceased title as its own
             # current row rather than an empty result, so the status is the
             # in-force fact and it is read before the compilation fields. This
-            # is the same order capture_register.py already applies. Without
+            # is the same order the capture_register stage applies. Without
             # it a Repealed row with no registerId was read as an unpublished
             # compilation and the reader was told to wait for one.
             gone.append(a)

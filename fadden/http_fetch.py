@@ -15,12 +15,6 @@ another, so there is no path to thread through the callers either.
 EPUB downloads run in the Rust ``fadden`` binary (``src/fadden/download.rs``
 and ``src/fadden/http.rs``), streaming directly to a per-title ``.part`` file
 with HTTP 206 resume.
-
-capture_register.py keeps its own loop body. It is an evidence recorder, not a
-JSON reader: it refuses redirects, bounds the read, retains 4 response
-headers and the exact bytes, counts attempts into the contract, and retries
-only 408, 429 and 5xx rather than every non-2xx. The attempt budget and the
-wait between attempts are shared from here, through ``attempts``.
 """
 import http.client
 import json
@@ -34,8 +28,7 @@ import urllib.request
 # stalled socket still trips the timeout, so the looser bound is acceptable.
 TIMEOUT = 90
 UA = "au-tax-legislation-corpus (+https://github.com/ryanduguid/PaulGoodman)"
-# One attempt budget for every Register caller. capture_register.py reads these
-# through MAX_ATTEMPTS and RETRY_DELAY_SECONDS; it used to carry its own copies.
+# One attempt budget for every Register caller.
 TRIES = 3
 RETRY_DELAY = 6.0
 
