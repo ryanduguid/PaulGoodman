@@ -342,6 +342,14 @@ class ReleaseTargetsSelectionTests(unittest.TestCase):
             section,
         )
 
+    def test_slurped_gh_output_is_filtered_by_jq_itself(self) -> None:
+        # gh refuses `--slurp` with its own `--jq`, so the command never runs.
+        for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            for command in workflow_text(path.name).replace("\\\n", " ").splitlines():
+                if "--slurp" in command:
+                    with self.subTest(workflow=path.name):
+                        self.assertNotIn("--jq", command)
+
 
 if __name__ == "__main__":
     unittest.main()

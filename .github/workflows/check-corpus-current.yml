@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           tag="$(gh api --paginate --slurp "repos/${REPO}/releases?per_page=100" \
-            --jq '[.[][] | select((.draft | not) and (.prerelease | not) and (.tag_name | test("^corpus-[0-9]{4}-[0-9]{2}-[0-9]{2}$")))] | sort_by(.published_at) | last | .tag_name // empty')"
+            | jq -r '[.[][] | select((.draft | not) and (.prerelease | not) and (.tag_name | test("^corpus-[0-9]{4}-[0-9]{2}-[0-9]{2}$")))] | sort_by(.published_at) | last | .tag_name // empty')"
           if [[ -z "$tag" ]]; then
             echo "No published corpus-* release found in ${REPO}." >&2
             exit 1
