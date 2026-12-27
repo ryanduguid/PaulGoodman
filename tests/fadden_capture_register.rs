@@ -4,8 +4,7 @@
 //! `fadden capture_register`: ported from tests/corpus/test_live_register_capture.py
 //! and test_capture_register_paths.py. A [`MemorySession`] stands in for the
 //! Register, as the Python tests' session does; the production session runs
-//! against a scripted [`Http`]. The Python stage remains what the publication
-//! workflow runs, so its own tests stay too.
+//! against a scripted [`Http`].
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
@@ -289,6 +288,45 @@ fn one_title(exchange: RegisterExchange) -> (Value, Value, Vec<(String, Vec<u8>)
         &mut MemorySession::one(CURRENT_URL, exchange),
         &json!([manifest_row(json!({}))]),
     )
+}
+
+/// Live evidence must not become publishable through the synthetic exporter.
+#[test]
+fn the_synthetic_publisher_refuses_a_live_v4_observation() {
+    let w = Work::new();
+    let manifest = w.manifest(&json!([manifest_row(json!({}))]));
+    let body = version_body(
+        "C2004A00467",
+        "2026-08-01",
+        Some("33"),
+        Some("C2026C00333"),
+        true,
+        "InForce",
+    );
+    let paths = capture_register_run(
+        s(&manifest),
+        s(&w.root.join("capture")),
+        &mut MemorySession::one(
+            CURRENT_URL,
+            successful_exchange(&body, "2026-08-29T17:00:01Z"),
+        ),
+    )
+    .unwrap();
+    let publication = w.root.join("publication");
+    let done = std::process::Command::new(env!("CARGO_BIN_EXE_fadden"))
+        .args(["export_publication_bundles", &paths.baseline])
+        .args([paths.observation.as_str(), "--out", s(&publication)])
+        .output()
+        .unwrap();
+    assert_eq!(done.status.code(), Some(2));
+    let stderr = String::from_utf8(done.stderr).unwrap();
+    assert!(
+        stderr.trim_end().ends_with(
+            "export_publication_bundles: error: observation facts schema_version is unsupported."
+        ),
+        "{stderr}"
+    );
+    assert!(!publication.exists());
 }
 
 #[test]

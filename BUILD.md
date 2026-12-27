@@ -157,9 +157,7 @@ authorised.
 `fadden` binary (`src/fadden/capture_register.rs`, `src/fadden/live_evidence.rs`)
 with the same command lines, so build it first with `cargo build --locked
 --release`. The publication workflow builds that binary and runs both stages
-from it. `fadden/capture_register.py` and `fadden/export_live_evidence_bundles.py`
-remain until a live publication run has used the binary;
-`tests/corpus/test_rust_parity.py` keeps them byte for byte equal to it; see [PORTING.md](PORTING.md) for the hosted HTTPS and platform parity limits.
+from it; see [PORTING.md](PORTING.md) for the hosted HTTPS run and platform parity limits.
 
 ## Exporting publication evidence bundles
 

@@ -82,7 +82,9 @@
 //! "about 1 minute" where Python said "1 minutes" and "retrieval dates can
 //! vary" where Python said they "vary", and its README and `sources.json`
 //! selection add the reviewed named titles `discover` appends. The fixtures
-//! refresh the shipped http_fetch.py digest for the PaulGoodman contact URL.
+//! refresh the shipped http_fetch.py digest for the PaulGoodman contact URL, and
+//! all 3 shipped modules' digests for the retirement of the Python capture and
+//! export stages.
 //! `build/build-record.json` holds a timestamp and the binary's digest, so it
 //! is checked whole by `check_build_record` rather than by a recorded hash.
 //!

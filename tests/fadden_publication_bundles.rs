@@ -3,8 +3,7 @@
 
 //! `fadden export_publication_bundles`: ported from
 //! tests/corpus/test_publication_bundle_export.py and
-//! test_publication_bundle_paths.py. The check that a live export leaves the
-//! synthetic fixture unchanged stays with the Python live exporter.
+//! test_publication_bundle_paths.py.
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};

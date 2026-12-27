@@ -11,9 +11,6 @@
 //! operations: a no-replace rename of the held staging directory and deletion
 //! of exactly the held children. Publication is Windows only; elsewhere it
 //! fails before creating an output parent or a staging directory.
-//!
-//! The publication workflow still runs the Python stage; this port is verified
-//! against it before any workflow change.
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::io::{Read, Write};

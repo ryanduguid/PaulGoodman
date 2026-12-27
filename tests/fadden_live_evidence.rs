@@ -5,9 +5,7 @@
 //! tests/corpus/test_live_evidence_bundle_export.py and the refusal paths of
 //! test_live_evidence_paths.py and test_live_evidence_publication_paths.py.
 //! Publication is Windows only, so tests that publish run on Windows; the
-//! snapshot, the graph proof and the candidate checks run everywhere. The
-//! Python stage remains what the publication workflow runs, so its own tests
-//! stay too.
+//! snapshot, the graph proof and the candidate checks run everywhere.
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -383,6 +381,10 @@ fn exports_the_live_only_contract_and_reviewed_golden_bytes() {
             "licence_url": "https://creativecommons.org/licenses/by/4.0/"
         })
     );
+    // Stage 3B requires the publisher to hold these exact bytes. `producer.version`
+    // tracks this package's VERSION, so a release changes the fixture: copy it to
+    // the publisher's test/fixtures/evidence-bundle.v2.json and update the digest
+    // recorded there in the same change.
     let golden = std::fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/corpus/fixtures/live-evidence/evidence-bundle.v2.json"),

@@ -9,9 +9,6 @@
 //! exact bounded response bytes, and publishes the baseline, the capture
 //! record, the observation and the evidence into one absent directory after
 //! re-reading and proving the staged graph. Tests replace only the session.
-//!
-//! The publication workflow still runs the Python stage; this port is
-//! verified against it before any workflow change.
 use crate::pyjson::{obj, text_json};
 use std::cell::RefCell;
 use std::collections::BTreeSet;

@@ -36,16 +36,13 @@ Register captures and publication candidates as different contracts.
 ## CI gates
 
 `ci.yml` runs the full locked pytest suite on Ubuntu for Python 3.14 and 3.15, then the
-package build and the linters. Its Windows 3.14 matrix runs
-`tests/corpus/test_live_evidence_bundle_export.py` and
-`tests/corpus/test_live_evidence_publication_paths.py` under branch coverage so the
-supported live-evidence export boundary is exercised. Codecov merges that report with the
-Ubuntu 3.14 report. The Ubuntu report alone is held to the `fail_under` floor, because the
-Windows leg runs a subset, and the `coverage-merged` job holds the 2 legs' combined data to
-99%. Other corpus modules remain excluded because
-of pre-existing Windows failures around 8.3 short paths, junctions and reparse points;
-do not describe a local Windows full-suite failure in those paths as a radar regression
-without proving it.
+package build and the linters. The Python 3.14 report goes to Codecov and is held to the
+`fail_under` floor. No job runs the suite on Windows, where earlier versions of it failed
+around 8.3 short paths, junctions and reparse points; do not describe a local Windows
+full-suite failure in those paths as a radar regression without proving it. The supported
+live-evidence export boundary is exercised by `tests/fadden_live_evidence.rs` in
+`rust-windows`, and `tests/corpus/parity_gate.py` compares the Python `check_current` with
+the binary on both systems.
 
 The radar is the Rust `tax-radar-au` binary. The `rust` (Ubuntu) and `rust-windows`
 (Windows) jobs run its formatting, Clippy and tests, with `rust-windows` also building the
@@ -68,16 +65,11 @@ is reproduced exactly in the next section.
 ```bash
 chmod +x target/release/tax-radar-au target/release/fadden
 uv run --locked --extra dev pytest tests
-uv run --locked --extra dev pytest tests/corpus/test_live_evidence_bundle_export.py tests/corpus/test_live_evidence_publication_paths.py
 uv run --locked --extra dev coverage run --branch --source=fadden -m pytest tests
 uv run --locked --extra dev coverage xml -o coverage-codecov.xml
 uv run --locked --extra dev coverage report
-uv run --locked --extra dev coverage run --branch --source=fadden -m pytest tests/corpus/test_live_evidence_bundle_export.py tests/corpus/test_live_evidence_publication_paths.py
-uv run --locked --extra dev coverage xml --fail-under=0 -o coverage-windows.xml
-uv run --locked --extra dev coverage combine coverage-data/ubuntu/.coverage coverage-data/windows/.coverage
-uv run --locked --extra dev coverage report --fail-under=99
 uv run --locked --extra dev --python 3.14 python -m build
-python -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/tax_radar_au-*.whl && cd /tmp && /tmp/venv/bin/python -c "import fadden.capture_register"
+python -m venv /tmp/venv && /tmp/venv/bin/pip install --no-index dist/tax_radar_au-*.whl && cd /tmp && /tmp/venv/bin/python -c "import fadden.check_current"
 rustup toolchain install
 cargo fmt --check
 cargo clippy --locked --all-targets --all-features -- -D warnings

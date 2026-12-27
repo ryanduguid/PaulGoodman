@@ -1,13 +1,12 @@
 # Copyright 2026 Ryan Duguid
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run one Python stage as the binary's fake-http build runs.
+"""Run the Python ``check_current`` as the binary's fake-http build runs.
 
 ``python parity_stage.py <stage> <argv...>``. With ``FADDEN_FAKE_HTTP`` naming
 a script (the format ``src/fadden/http.rs`` documents), every Register request
-is answered from it, each request and wait is logged to
-``FADDEN_FAKE_HTTP_LOG``, and the clock stands still: ``monotonic`` is 0 and
-the UTC time is the script's ``now``.
+is answered from it, and each request and wait is logged to
+``FADDEN_FAKE_HTTP_LOG``.
 """
 
 from __future__ import annotations
@@ -46,7 +45,6 @@ class _Script:
     def __init__(self, path: str, log: str | None) -> None:
         with open(path, encoding="utf-8") as handle:
             script = json.load(handle)
-        self.now = script.get("now", "2099-01-01T00:00:00Z")
         self._responses = iter(script.get("responses", []))
         self._log_path = log
 
@@ -55,7 +53,7 @@ class _Script:
             with open(self._log_path, "a", encoding="utf-8", newline="\n") as handle:
                 handle.write(line + "\n")
 
-    # ``urlopen`` passes the data and timeout positionally; capture's opener by keyword.
+    # ``urlopen`` passes the data and timeout positionally.
     def open(
         self, request: urllib.request.Request, data: object = None, timeout: float | None = None
     ) -> _Response:
@@ -76,25 +74,16 @@ class _Script:
 
 
 def main(stage: str, argv: list[str]) -> int:
-    from fadden import capture_register, check_current, export_live_evidence_bundles
+    from fadden import check_current
 
     path = os.environ.get("FADDEN_FAKE_HTTP")
     if path:
         script = _Script(path, os.environ.get("FADDEN_FAKE_HTTP_LOG"))
         urllib.request.build_opener = lambda *_: script  # type: ignore[assignment]
-        time.monotonic = lambda: 0.0
         time.sleep = lambda seconds: script.log(f"sleep {seconds!r}")
-        capture_register._utc_now = lambda: script.now
-    # As ``python -m fadden`` dispatches, so argparse names the stage.
+    # A script run: it reads sys.argv and returns None.
     sys.argv = [stage, *argv]
-    if stage == "check_current":
-        # A script run: it reads sys.argv and returns None.
-        return check_current.main() or 0
-    modules = {
-        "capture_register": capture_register,
-        "export_live_evidence_bundles": export_live_evidence_bundles,
-    }
-    return modules[stage].main(argv)
+    return check_current.main() or 0
 
 
 if __name__ == "__main__":
