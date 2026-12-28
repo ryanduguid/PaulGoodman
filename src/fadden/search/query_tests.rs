@@ -127,6 +127,31 @@ fn refs_inbound_keeps_kind_order_when_one_row_cites_all_three_levels() {
 }
 
 #[test]
+fn inbound_citations_of_the_same_kind_keep_first_appearance_order() {
+    let conn = inbound_fixture();
+    conn.execute_batch(
+        "INSERT INTO refs VALUES \
+         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,'section 1(2)'),\
+         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,'section 1');\
+         CREATE INDEX by_citation ON refs \
+         (to_register_id, kind, to_key, citation DESC, from_row_id);",
+    )
+    .unwrap();
+    let report = refs(&conn, "C2099A00001:0001:1").unwrap();
+    let Json::Array(rows) = report.at("cited_by") else {
+        panic!("expected a list of inbound references");
+    };
+    let citations: Vec<_> = rows
+        .iter()
+        .map(|r| r.at("citation").as_str().unwrap())
+        .collect();
+    assert_eq!(
+        citations,
+        ["division 7", "section 1", "section 1(2)", "subdivision 7-A"]
+    );
+}
+
+#[test]
 fn refs_inbound_uses_composite_refs_to_index() {
     let conn = inbound_fixture();
     let joined = query_plan(
@@ -142,8 +167,6 @@ fn refs_inbound_uses_composite_refs_to_index() {
             Sql::Text("C2099A00001:0001:1".into()),
         ],
     );
-    assert!(
-        joined.contains("refs_to (to_register_id=? AND kind=? AND to_key=?)"),
-        "{joined}"
-    );
+    let full_index = "refs_to (to_register_id=? AND kind=? AND to_key=?)";
+    assert_eq!(joined.matches(full_index).count(), 3, "{joined}");
 }

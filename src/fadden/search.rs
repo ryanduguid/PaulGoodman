@@ -2743,18 +2743,20 @@ JOIN titles t ON t.register_id = r.register_id WHERE r.row_id = ?";
     refs_for_row(connection, &row_id, row)
 }
 
-const REFS_INBOUND_SQL: &str = "SELECT DISTINCT r.row_id, r.heading, r.text, f.kind, f.citation, \
+// References are inserted in reading order. Show repeated citations at their first occurrence.
+const REFS_INBOUND_SQL: &str = "SELECT r.row_id, r.heading, r.text, f.kind, f.citation, \
 t.register_page, t.source_url FROM (\
-SELECT from_row_id, kind, citation FROM refs \
+SELECT rowid AS seq, from_row_id, kind, citation FROM refs \
 WHERE to_register_id = ? AND kind = 'division' AND to_key = ? \
 UNION ALL \
-SELECT from_row_id, kind, citation FROM refs \
+SELECT rowid, from_row_id, kind, citation FROM refs \
 WHERE to_register_id = ? AND kind = 'section' AND to_key = ? \
 UNION ALL \
-SELECT from_row_id, kind, citation FROM refs \
+SELECT rowid, from_row_id, kind, citation FROM refs \
 WHERE to_register_id = ? AND kind = 'subdivision' AND to_key = ?\
 ) f JOIN rows r ON r.row_id = f.from_row_id \
-JOIN titles t ON t.register_id = r.register_id WHERE r.row_id != ? ORDER BY r.id, f.kind";
+JOIN titles t ON t.register_id = r.register_id WHERE r.row_id != ? \
+GROUP BY r.id, f.kind, f.citation ORDER BY r.id, f.kind, MIN(f.seq)";
 
 fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json, Exc> {
     let mut outbound = Vec::new();
