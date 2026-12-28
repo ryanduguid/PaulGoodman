@@ -43,10 +43,6 @@ pub enum Block {
     File,
 }
 
-fn value_error(message: &str) -> Exc {
-    Exc::value(message)
-}
-
 /// The table state `Doc` saves when a nested table opens.
 #[derive(Default)]
 struct Frame {
@@ -156,7 +152,7 @@ impl<'a> Doc<'a> {
             self.sectno = true;
         } else if tag == "td" || tag == "th" {
             if !self.f.in_row || self.f.in_td {
-                return Err(value_error(
+                return Err(Exc::value(
                     "table cell outside a row or inside another cell",
                 ));
             }
@@ -165,20 +161,20 @@ impl<'a> Doc<'a> {
             self.f.buf.clear();
             let span = attr_or(attrs, "colspan", "1");
             if py::char_len(span) > 32 {
-                return Err(value_error("table colspan exceeds the supported budget"));
+                return Err(Exc::value("table colspan exceeds the supported budget"));
             }
             self.f.colspan = span_int(span).map_or(1, |v| v.max(1));
             if self.f.colspan > MAX_COLSPAN {
-                return Err(value_error("table colspan exceeds the supported budget"));
+                return Err(Exc::value("table colspan exceeds the supported budget"));
             }
             let span = attr_or(attrs, "rowspan", "1");
             if py::char_len(span) > 32 {
-                return Err(value_error("table rowspan exceeds the supported budget"));
+                return Err(Exc::value("table rowspan exceeds the supported budget"));
             }
             self.f.rowspan = span_int(span).map_or(1, |v| if v < 0 { 1 } else { v });
         } else if tag == "tr" {
             if self.tables.is_empty() || self.f.in_row {
-                return Err(value_error(
+                return Err(Exc::value(
                     "table row outside a table or inside another row",
                 ));
             }
@@ -190,21 +186,21 @@ impl<'a> Doc<'a> {
             self.f.in_row = true;
         } else if matches!(tag, "thead" | "tbody" | "tfoot") {
             if self.tables.is_empty() || self.f.in_row || !self.group_open() {
-                return Err(value_error("table row group is unbalanced"));
+                return Err(Exc::value("table row group is unbalanced"));
             }
             self.finish_group()?;
             self.f.group = Some(tag.into());
         } else if matches!(tag, "caption" | "colgroup") && !self.tables.is_empty() {
             if self.f.in_row || !self.group_open() {
-                return Err(value_error("table row group is unbalanced"));
+                return Err(Exc::value("table row group is unbalanced"));
             }
             self.finish_group()?;
         } else if tag == "table" {
             if !self.tables.is_empty() && !self.f.in_td {
-                return Err(value_error("nested table outside a cell"));
+                return Err(Exc::value("nested table outside a cell"));
             }
             if self.tables.len() >= MAX_TABLE_DEPTH {
-                return Err(value_error(
+                return Err(Exc::value(
                     "table nesting exceeds the supported depth budget",
                 ));
             }
@@ -285,7 +281,7 @@ impl<'a> Doc<'a> {
             self.end_row()?;
         } else if matches!(tag, "thead" | "tbody" | "tfoot") {
             if self.f.group.as_deref() != Some(tag) || self.f.in_row {
-                return Err(value_error("table row group is unbalanced"));
+                return Err(Exc::value("table row group is unbalanced"));
             }
             self.finish_group()?;
         } else if tag == "table" && !self.tables.is_empty() {
@@ -296,7 +292,7 @@ impl<'a> Doc<'a> {
 
     fn end_cell(&mut self) -> Result<(), Exc> {
         if !self.f.in_td {
-            return Err(value_error("table cell is unbalanced"));
+            return Err(Exc::value("table cell is unbalanced"));
         }
         self.flush();
         let mut column = self.f.row.len();
@@ -305,10 +301,10 @@ impl<'a> Doc<'a> {
         }
         let end = column + self.f.colspan as usize;
         if end > MAX_TABLE_COLUMNS {
-            return Err(value_error("table row exceeds the supported column budget"));
+            return Err(Exc::value("table row exceeds the supported column budget"));
         }
         if self.f.spans.range(column..end).next().is_some() {
-            return Err(value_error("table cell spans overlap"));
+            return Err(Exc::value("table cell spans overlap"));
         }
         let growth = (end - self.f.row.len()) as i128;
         self.check_buffer_growth(growth)?;
@@ -343,7 +339,7 @@ impl<'a> Doc<'a> {
 
     fn end_row(&mut self) -> Result<(), Exc> {
         if !self.f.in_row || self.f.in_td {
-            return Err(value_error("table row is unbalanced"));
+            return Err(Exc::value("table row is unbalanced"));
         }
         let span_width = self.f.spans.keys().next_back().map_or(0, |c| c + 1);
         let width = self.f.row.len().max(span_width);
@@ -365,7 +361,7 @@ impl<'a> Doc<'a> {
 
     fn end_table(&mut self) -> Result<(), Exc> {
         if self.f.in_row || !self.group_open() {
-            return Err(value_error("table is unbalanced"));
+            return Err(Exc::value("table is unbalanced"));
         }
         self.finish_group()?;
         let rows: Vec<Vec<String>> = std::mem::take(&mut self.f.table)
@@ -376,7 +372,7 @@ impl<'a> Doc<'a> {
             let widest = rows.iter().map(Vec::len).max().unwrap_or(0);
             let rendered = rows.len() as i128 * widest as i128;
             if rendered > MAX_TABLE_CELLS - self.counts.rendered {
-                return Err(value_error(
+                return Err(Exc::value(
                     "document exceeds the supported padded table budget",
                 ));
             }
@@ -396,7 +392,7 @@ impl<'a> Doc<'a> {
 
     fn charge_cells(&mut self, count: i128) -> Result<(), Exc> {
         if count > MAX_TABLE_CELLS - self.counts.expanded {
-            return Err(value_error(
+            return Err(Exc::value(
                 "document exceeds the supported table cell budget",
             ));
         }
@@ -406,7 +402,7 @@ impl<'a> Doc<'a> {
 
     fn check_buffer_growth(&self, count: i128) -> Result<(), Exc> {
         if count > MAX_TABLE_CELLS - self.counts.buffered {
-            return Err(value_error(
+            return Err(Exc::value(
                 "document exceeds the supported buffered table cell budget",
             ));
         }
@@ -474,7 +470,7 @@ impl<'a> Doc<'a> {
             _ => Ok(()),
         })?;
         if !self.tables.is_empty() {
-            return Err(value_error("table is unbalanced at end of document"));
+            return Err(Exc::value("table is unbalanced at end of document"));
         }
         self.flush();
         Ok(())
@@ -485,10 +481,10 @@ impl<'a> Doc<'a> {
 pub fn md_table(rows: &[Vec<String>]) -> Result<Vec<String>, Exc> {
     // The parser emits only tables with rows; an empty one fails as `max()` does.
     let Some(w) = rows.iter().map(Vec::len).max() else {
-        return Err(value_error("max() iterable argument is empty"));
+        return Err(Exc::value("max() iterable argument is empty"));
     };
     if w > MAX_TABLE_COLUMNS || (w * rows.len()) as i128 > MAX_TABLE_CELLS {
-        return Err(value_error(
+        return Err(Exc::value(
             "table exceeds the supported rectangular cell budget",
         ));
     }

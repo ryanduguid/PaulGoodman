@@ -19,7 +19,7 @@ use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyjson::{Json, PyStr};
 use crate::pyos::{self, OsError, Style};
 use crate::pypath::{self, PyPath};
-use crate::pyvalue::{self, dumps_with};
+use crate::pyvalue::{self, dumps_with, points_lossy as shown};
 use crate::radar::util::{MAX_JSON_BYTES, SourceSnapshot, load_json};
 
 const CLASS: &str = "fadden.export_publication_bundles.PublicationBundleError";
@@ -30,10 +30,6 @@ pub fn bundle_error(message: impl Into<String>) -> Exc {
 }
 
 type P = Vec<u32>;
-
-fn shown(points: &[u32]) -> String {
-    pyvalue::points_lossy(points)
-}
 
 /// `re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,N}")`, over code points.
 fn safe_name(text: &[u32], max_rest: usize, lower_only: bool, min_rest: usize) -> bool {

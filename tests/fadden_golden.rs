@@ -78,11 +78,18 @@
 //! names the error (`URLError`) where Python named curl's exit status
 //! (`curl exit 7`); that one wording is recorded as the binary prints it.
 //!
+//! `extract` and `rates`: 1 fix in each departs from Python on purpose, for input
+//! that no golden case holds. `extract` keeps the full stops of a section number
+//! such as `6.17AA`, where Python cut it to `6` (`tests/fadden_extract.rs`), and
+//! `rates` keeps the `million` or `billion` of an amount (`tests/fadden_rates.rs`).
+//!
 //! `finalize`: 3 wording fixes depart from Python on purpose. Its README says
 //! "about 1 minute" where Python said "1 minutes" and "retrieval dates can
 //! vary" where Python said they "vary", and its README and `sources.json`
 //! selection add the reviewed named titles `discover` appends. The fixtures
-//! refresh the shipped http_fetch.py digest for the PaulGoodman contact URL.
+//! refresh the shipped http_fetch.py digest for the PaulGoodman contact URL, and
+//! all 3 shipped modules' digests for the retirement of the Python capture and
+//! export stages.
 //! `build/build-record.json` holds a timestamp and the binary's digest, so it
 //! is checked whole by `check_build_record` rather than by a recorded hash.
 //!

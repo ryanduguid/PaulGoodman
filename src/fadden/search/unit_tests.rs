@@ -529,8 +529,7 @@ fn define_queries_use_definitions_key_index_and_match_literal_metacharacters() {
     assert!(define(&conn, "aXb%c\\d", None).unwrap().is_empty());
 }
 
-#[test]
-fn refs_inbound_uses_composite_refs_to_index() {
+fn inbound_fixture() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
     conn.execute_batch(SCHEMA_SQL).unwrap();
     conn.execute(
@@ -542,7 +541,7 @@ fn refs_inbound_uses_composite_refs_to_index() {
     .unwrap();
     conn.execute(
         "INSERT INTO rows VALUES \
-         (1,'C2099A00001:0001:1','C2099A00001','1','1','1','1-A','1 A',NULL,'target')",
+         (1,'C2099A00001:0001:1','C2099A00001','1','1','7','7-A','1 A',NULL,'target')",
         [],
     )
     .unwrap();
@@ -554,10 +553,31 @@ fn refs_inbound_uses_composite_refs_to_index() {
     .unwrap();
     conn.execute(
         "INSERT INTO refs VALUES \
-         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,'section 1')",
+         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,'section 1'),\
+         ('C2099A00001:0002:2','subdivision','C2099A00001','7-A',NULL,'subdivision 7-A'),\
+         ('C2099A00001:0002:2','division','C2099A00001','7',NULL,'division 7')",
         [],
     )
     .unwrap();
+    conn
+}
+
+#[test]
+fn refs_inbound_keeps_kind_order_when_one_row_cites_all_three_levels() {
+    let report = refs(&inbound_fixture(), "C2099A00001:0001:1").unwrap();
+    let Json::Array(rows) = report.at("cited_by") else {
+        panic!("expected a list of inbound references");
+    };
+    let kinds: Vec<_> = rows
+        .iter()
+        .map(|r| r.at("kind").as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["division", "section", "subdivision"]);
+}
+
+#[test]
+fn refs_inbound_uses_composite_refs_to_index() {
+    let conn = inbound_fixture();
     let mut stmt = conn
         .prepare(&format!("EXPLAIN QUERY PLAN {REFS_INBOUND_SQL}"))
         .unwrap();
@@ -565,11 +585,11 @@ fn refs_inbound_uses_composite_refs_to_index() {
         .query_map(
             params_from_iter([
                 Sql::Text("C2099A00001".into()),
-                Sql::Text("1".into()),
+                Sql::Text("7".into()),
                 Sql::Text("C2099A00001".into()),
                 Sql::Text("1".into()),
                 Sql::Text("C2099A00001".into()),
-                Sql::Text("1-A".into()),
+                Sql::Text("7-A".into()),
                 Sql::Text("C2099A00001:0001:1".into()),
             ]),
             |r| r.get(3),
@@ -582,6 +602,4 @@ fn refs_inbound_uses_composite_refs_to_index() {
         joined.contains("refs_to (to_register_id=? AND kind=? AND to_key=?)"),
         "{joined}"
     );
-    let rep = refs(&conn, "C2099A00001:0001:1").unwrap();
-    assert!(matches!(rep.at("cited_by"), Json::Array(v) if v.len() == 1));
 }

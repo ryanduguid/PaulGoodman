@@ -1,4 +1,4 @@
-"""Retry timing checks with synthetic responses and no network traffic."""
+"""Retry timing checks with synthetic responses and a loopback server."""
 
 import io
 import socket
@@ -106,10 +106,19 @@ class HttpFetchTests(unittest.TestCase):
                 except OSError:
                     break
                 with conn:
-                    data = conn.recv(4096).decode("latin1", "replace")
-                    if not data:
+                    conn.settimeout(1)
+                    data = bytearray()
+                    while b"\r\n\r\n" not in data and len(data) < 4096:
+                        try:
+                            chunk = conn.recv(4096 - len(data))
+                        except TimeoutError:
+                            break
+                        if not chunk:
+                            break
+                        data.extend(chunk)
+                    if b"\r\n\r\n" not in data:
                         continue
-                    path = data.splitlines()[0].split(" ")[1]
+                    path = data.splitlines()[0].split()[1].decode("ascii")
                     counts[path] = counts.get(path, 0) + 1
                     if path == "/404":
                         conn.sendall(

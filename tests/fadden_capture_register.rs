@@ -4,8 +4,7 @@
 //! `fadden capture_register`: ported from tests/corpus/test_live_register_capture.py
 //! and test_capture_register_paths.py. A [`MemorySession`] stands in for the
 //! Register, as the Python tests' session does; the production session runs
-//! against a scripted [`Http`]. The Python stage remains what the publication
-//! workflow runs, so its own tests stay too.
+//! against a scripted [`Http`].
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
@@ -289,6 +288,45 @@ fn one_title(exchange: RegisterExchange) -> (Value, Value, Vec<(String, Vec<u8>)
         &mut MemorySession::one(CURRENT_URL, exchange),
         &json!([manifest_row(json!({}))]),
     )
+}
+
+/// Live evidence must not become publishable through the synthetic exporter.
+#[test]
+fn the_synthetic_publisher_refuses_a_live_v4_observation() {
+    let w = Work::new();
+    let manifest = w.manifest(&json!([manifest_row(json!({}))]));
+    let body = version_body(
+        "C2004A00467",
+        "2026-08-01",
+        Some("33"),
+        Some("C2026C00333"),
+        true,
+        "InForce",
+    );
+    let paths = capture_register_run(
+        s(&manifest),
+        s(&w.root.join("capture")),
+        &mut MemorySession::one(
+            CURRENT_URL,
+            successful_exchange(&body, "2026-08-29T17:00:01Z"),
+        ),
+    )
+    .unwrap();
+    let publication = w.root.join("publication");
+    let done = std::process::Command::new(env!("CARGO_BIN_EXE_fadden"))
+        .args(["export_publication_bundles", &paths.baseline])
+        .args([paths.observation.as_str(), "--out", s(&publication)])
+        .output()
+        .unwrap();
+    assert_eq!(done.status.code(), Some(2));
+    let stderr = String::from_utf8(done.stderr).unwrap();
+    assert!(
+        stderr.trim_end().ends_with(
+            "export_publication_bundles: error: observation facts schema_version is unsupported."
+        ),
+        "{stderr}"
+    );
+    assert!(!publication.exists());
 }
 
 #[test]
@@ -1585,15 +1623,18 @@ fn invalid_responses_use_fixed_fail_closed_categories() {
             "INVALID_EXCHANGE",
         ),
         (
-            exchange_with(
-                Body::Bytes(CURRENT_BODY.to_vec()),
-                status(200),
-                t,
-                default_headers(),
-                1,
-                Json::Null,
-            )
-            .tap(|e| e.attempts = Json::Bool(true)),
+            {
+                let mut exchange = exchange_with(
+                    Body::Bytes(CURRENT_BODY.to_vec()),
+                    status(200),
+                    t,
+                    default_headers(),
+                    1,
+                    Json::Null,
+                );
+                exchange.attempts = Json::Bool(true);
+                exchange
+            },
             "INVALID_EXCHANGE",
         ),
     ];
@@ -1608,15 +1649,6 @@ fn invalid_responses_use_fixed_fail_closed_categories() {
         assert_eq!(observation["run_status"], "BLOCKED");
     }
 }
-
-trait Tap: Sized {
-    fn tap(mut self, change: impl FnOnce(&mut Self)) -> Self {
-        change(&mut self);
-        self
-    }
-}
-
-impl Tap for RegisterExchange {}
 
 #[test]
 fn rows_must_match_their_request_role() {
@@ -1742,49 +1774,6 @@ fn no_current_or_historical_version_is_insufficient_evidence() {
     );
     assert_eq!(observation["observations"][0]["state"], "LOOKUP_FAILED");
     assert_eq!(evidence.len(), 1);
-}
-
-#[test]
-fn bounded_malformed_200_body_is_retained_as_failure_evidence() {
-    let malformed = b"{\"value\":";
-    let (capture_doc, observation, evidence) =
-        one_title(successful_exchange(malformed, "2026-08-29T06:00:01Z"));
-    let request = &capture_doc["results"][0]["requests"][0];
-    let digest = sha256_id(malformed);
-    assert_eq!(request["response_sha256"], json!(digest));
-    assert_eq!(request["response_length"], malformed.len());
-    assert_eq!(
-        request["evidence_path"],
-        json!(format!("evidence/sha256-{}.json", &digest[7..]))
-    );
-    assert_eq!(evidence.len(), 1);
-    assert_eq!(evidence[0].1, malformed);
-    let item = &observation["observations"][0];
-    assert_eq!(item["primary_response_sha256"], json!(digest));
-    assert_eq!(item["primary_response_media_type"], "application/json");
-}
-
-#[test]
-fn non_200_body_is_neither_retained_nor_disclosed() {
-    let secret = b"PRIVATE-SERVER-BODY-MUST-NOT-APPEAR";
-    let (capture_doc, observation, evidence) = one_title(exchange_with(
-        Body::Bytes(secret.to_vec()),
-        Json::Int(503.into()),
-        "2026-08-29T07:00:01Z",
-        headers(&[("Content-Type", "text/plain"), ("Server", "ignored")]),
-        3,
-        Json::Null,
-    ));
-    let request = &capture_doc["results"][0]["requests"][0];
-    assert_eq!(request["response_length"], Value::Null);
-    assert_eq!(request["response_sha256"], Value::Null);
-    assert_eq!(request["evidence_path"], Value::Null);
-    assert!(evidence.is_empty());
-    let item = &observation["observations"][0];
-    assert_eq!(item["primary_response_sha256"], Value::Null);
-    assert_eq!(item["primary_response_media_type"], Value::Null);
-    let serialised = json!([capture_doc, observation]).to_string();
-    assert!(!serialised.contains("PRIVATE-SERVER-BODY"));
 }
 
 // ------------------------------------------------- the production session

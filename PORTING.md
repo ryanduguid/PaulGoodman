@@ -11,6 +11,8 @@ files and exit statuses.
 | `fadden/download.py` | `src/fadden/download.rs`, with the rollback journal in `download/snapshot.rs` and the JSON envelope decoder in `download/envelope.rs` |
 | `fadden/retry13.py` | `src/fadden/retry13.rs` |
 | `fadden/quick.py` | `src/fadden/quick.rs`, with `--in-force-on` compilations in `quick/dated.rs` |
+| `fadden/capture_register.py` | `src/fadden/capture_register.rs` |
+| `fadden/export_live_evidence_bundles.py` | `src/fadden/live_evidence.rs`, with the Windows transaction through `windows-sys` |
 | `tools/stage3a_diagnostics.py` | `src/fadden/stage3a_diagnostics.rs` (`fadden stage3a-diagnostics`), pure stdin-to-stdout with zero filesystem I/O |
 
 ## How parity is checked
@@ -33,6 +35,17 @@ the transfer limits, HTTPS-only redirects, rollback failures and a full 9-Act
 `quick` build over scripted responses. `tests/fadden_stage3a_diagnostics.rs`
 replays the 54 frozen cases in `tests/golden/stage3a_diagnostics.cases.json`
 captured from `tools/stage3a_diagnostics.py` before its retirement.
+
+`capture_register.py` and `export_live_evidence_bundles.py` were retired on
+27 December 2026, once a live publication run had used the binary. Run
+49663444490, on 301a867a on 16 December 2026, captured from the Register over
+HTTPS on the hosted Windows runner, then exported and attested 30 bundles and
+uploaded them to a draft release. The TLS provider changed after that run
+(#428). `tests/golden/capture_register.cases.json` and
+`export_live_evidence_bundles.cases.json` still hold the binary to what Python
+did at 43b5e0c. They cover the capture cases on Linux and Windows, and the
+export transaction's success cases on Windows only (on Linux all 20 export
+cases are refusals).
 
 ## Intended differences
 
@@ -57,15 +70,3 @@ captured from `tools/stage3a_diagnostics.py` before its retirement.
   `python -m fadden check_current` runs `src/fadden/check_current.rs`, and
   `tests/corpus/test_rust_parity.py` keeps the two equal case by case. The
   Python module retires only if finalize stops shipping a Python checker.
-- `capture_register.py` and `export_live_evidence_bundles.py`, until a live
-  publication run has used the binary. `python -m fadden` and the publication
-  workflow run `src/fadden/capture_register.rs` and `src/fadden/live_evidence.rs`
-  (the Windows transaction included, through `windows-sys`);
-  `tests/corpus/test_rust_parity.py` keeps the Python modules equal to the
-  binary until they are retired. The binary's live HTTPS path from the hosted
-  runner is not yet proven: every parity case runs the `fake-http` build against
-  scripted responses, so the first live publication run is the proof, and the
-  Python modules stay until that run succeeds. The parity evidence covers the
-  capture cases on Linux and Windows, and the export transaction's success cases
-  on Windows only (on Linux all 20 export cases are refusals); the publication
-  workflow runs on Windows.

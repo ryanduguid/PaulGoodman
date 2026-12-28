@@ -17,7 +17,7 @@ use crate::argparse::{Action, Exit, Get, Parser};
 use crate::pyio::Lines;
 use crate::pyjson::{self, DecodeError, Json, PyStr};
 use crate::pyos::{OsError, Style};
-use crate::pyvalue::{self, Key, dumps_line, py_eq, str_points, type_name};
+use crate::pyvalue::{self, Key, dumps_line, py_eq, str_points as text, type_name};
 
 /// `titles(root)`: the register ids under `root` that hold a sections.jsonl.
 pub fn titles(root: &str) -> Result<BTreeSet<String>, Exc> {
@@ -47,7 +47,7 @@ pub fn load_rows(root: &str, rid: &str) -> Result<Vec<Json>, Exc> {
     let id = register_id_str(rid)?;
     let path = child(root, &["markdown", &id, "sections.jsonl"])?;
     let mut lines = Lines::open(&path)?;
-    let mut rows = Vec::new();
+    let mut rows: Vec<Json> = Vec::new();
     let mut number = 0;
     while let Some(line) = lines.next_line() {
         let line = line?;
@@ -87,7 +87,7 @@ pub fn load_rows(root: &str, rid: &str) -> Result<Vec<Json>, Exc> {
         if let Some(first) = rows.first()
             && ["compilation_number", "compilation_date"]
                 .into_iter()
-                .any(|name| !py_eq(field(&row, name), field(first, name)))
+                .any(|name| !py_eq(row.at(name), first.at(name)))
         {
             return Err(Exc::value(format!(
                 "{path}:{number} has inconsistent compilation metadata"
@@ -111,16 +111,6 @@ fn has_lone_surrogate(value: &Json) -> bool {
     }
 }
 
-/// `row.get(field)`, None when absent.
-fn field<'a>(row: &'a Json, name: &str) -> &'a Json {
-    row.get(name).unwrap_or(&Json::Null)
-}
-
-/// `f"{value}"` as code points.
-fn text(value: &Json) -> Vec<u32> {
-    str_points(value)
-}
-
 fn prefixed(prefix: &str, value: &Json) -> Vec<u32> {
     let mut out: Vec<u32> = prefix.chars().map(u32::from).collect();
     out.extend(text(value));
@@ -132,10 +122,10 @@ fn keyed(rows: &[Json]) -> Result<Vec<(Key, usize)>, Exc> {
     let mut seen: HashMap<(Key, Key), usize> = HashMap::new();
     let mut result = Vec::with_capacity(rows.len());
     for (index, row) in rows.iter().enumerate() {
-        let label = if field(row, "section").truthy() {
-            prefixed("s ", field(row, "section"))
+        let label = if row.at("section").truthy() {
+            prefixed("s ", row.at("section"))
         } else {
-            let heading = field(row, "heading");
+            let heading = row.at("heading");
             let shown = if heading.truthy() {
                 text(heading)
             } else {
@@ -145,7 +135,7 @@ fn keyed(rows: &[Json]) -> Result<Vec<(Key, usize)>, Exc> {
             out.extend(shown);
             out
         };
-        let container = field(row, "container");
+        let container = row.at("container");
         let container = if container.truthy() {
             container.clone()
         } else {
@@ -172,9 +162,9 @@ fn keyed(rows: &[Json]) -> Result<Vec<(Key, usize)>, Exc> {
 
 fn place(row: &Json) -> Vec<(&'static str, Json)> {
     vec![
-        ("container", field(row, "container").clone()),
-        ("section", field(row, "section").clone()),
-        ("heading", field(row, "heading").clone()),
+        ("container", row.at("container").clone()),
+        ("section", row.at("section").clone()),
+        ("heading", row.at("heading").clone()),
     ]
 }
 
@@ -182,8 +172,8 @@ fn compilation(rows: &[Json]) -> Json {
     match rows.first() {
         None => Json::Null,
         Some(row) => object(vec![
-            ("number", field(row, "compilation_number").clone()),
-            ("date", field(row, "compilation_date").clone()),
+            ("number", row.at("compilation_number").clone()),
+            ("date", row.at("compilation_date").clone()),
         ]),
     }
 }
@@ -203,8 +193,8 @@ pub fn compare_title(old_rows: &[Json], new_rows: &[Json]) -> Result<Json, Exc> 
             continue;
         };
         let before = &old_rows[at];
-        let text_changed = !py_eq(field(before, "text"), field(row, "text"));
-        let heading_changed = !py_eq(field(before, "heading"), field(row, "heading"));
+        let text_changed = !py_eq(before.at("text"), row.at("text"));
+        let heading_changed = !py_eq(before.at("heading"), row.at("heading"));
         if text_changed || heading_changed {
             let change = match (text_changed, heading_changed) {
                 (true, true) => "text and heading",
@@ -233,7 +223,7 @@ pub fn compare_title(old_rows: &[Json], new_rows: &[Json]) -> Result<Json, Exc> 
 /// `_describe(place)`: "<container>, s <section>" or the heading.
 fn describe(place: &Json) -> Result<Vec<u32>, Exc> {
     let mut parts: Vec<Vec<u32>> = Vec::new();
-    let container = field(place, "container");
+    let container = place.at("container");
     if container.truthy() {
         match container {
             Json::Str(s) => parts.push(s.code_points()),
@@ -245,11 +235,11 @@ fn describe(place: &Json) -> Result<Vec<u32>, Exc> {
             }
         }
     }
-    let section = field(place, "section");
+    let section = place.at("section");
     parts.push(if section.truthy() {
         prefixed("s ", section)
     } else {
-        text(field(place, "heading"))
+        text(place.at("heading"))
     });
     Ok(parts.join(&[u32::from(','), u32::from(' ')][..]))
 }
@@ -304,14 +294,6 @@ pub fn main(argv: &[String], run: &mut Run) -> Result<i32, Exit> {
     }
 }
 
-fn list_len(value: &Json) -> usize {
-    if let Json::Array(items) = value {
-        items.len()
-    } else {
-        0
-    }
-}
-
 fn report(
     run: &mut Run,
     args: &crate::argparse::Namespace,
@@ -350,13 +332,16 @@ fn report(
     for (rid, report) in reports {
         let entries =
             ["added", "removed", "changed"].map(|k| report.get(k).cloned().unwrap_or(Json::Null));
-        if entries.iter().all(|e| list_len(e) == 0) {
+        if entries
+            .iter()
+            .all(|e| !matches!(e, Json::Array(items) if !items.is_empty()))
+        {
             continue;
         }
         differing += 1;
         let compilation = |name: &str, part: &str| -> Vec<u32> {
             match report.get(name) {
-                Some(value @ Json::Object(_)) => text(field(value, part)),
+                Some(value @ Json::Object(_)) => text(value.at(part)),
                 _ => points("None"),
             }
         };
@@ -374,7 +359,7 @@ fn report(
         if let Json::Array(items) = &changed {
             for place in items {
                 let mut line = points("  changed (");
-                line.extend(text(field(place, "change")));
+                line.extend(text(place.at("change")));
                 line.extend(points("): "));
                 line.extend(describe(place)?);
                 run.print_points(&line)?;

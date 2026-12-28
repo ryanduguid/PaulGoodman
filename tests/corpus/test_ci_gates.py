@@ -94,8 +94,12 @@ class ReleasePolicyGateTests(unittest.TestCase):
         ci = workflow_text("ci.yml")
         test_job = job_section(ci, "test")
         rust_linux = job_section(ci, "rust")
+        rust_release_linux = job_section(ci, "rust-release-linux")
         rust_windows = job_section(ci, "rust-windows")
-        self.assertIn("    needs: rust\n", test_job)
+        self.assertIn("    needs: rust-release-linux\n", test_job)
+        self.assertIn("    name: rust release binaries (ubuntu-latest)\n", rust_release_linux)
+        self.assertIn("    runs-on: ubuntu-latest\n", rust_release_linux)
+        self.assertNotIn("windows-latest", rust_release_linux)
         self.assertIn("    name: rust (ubuntu-latest)\n", rust_linux)
         self.assertIn("    runs-on: ubuntu-latest\n", rust_linux)
         self.assertNotIn("windows-latest", rust_linux)
@@ -193,8 +197,7 @@ class ReleaseTargetsSelectionTests(unittest.TestCase):
                 "README.md",
                 "docs/architecture.md",
                 "BUILD.md",
-                "fadden/export_live_evidence_bundles.py",
-                "fadden/capture_register.py",
+                "fadden/__main__.py",
                 "tests/corpus/test_ci_gates.py",
                 "tests/repository/test_repo_hygiene.py",
                 "tests/conftest.py",
@@ -279,7 +282,6 @@ class ReleaseTargetsSelectionTests(unittest.TestCase):
         base_results = {
             "changes": {"result": "success"},
             "test": {"result": "success"},
-            "coverage-merged": {"result": "success"},
             "package": {"result": "success"},
             "lint": {"result": "success"},
             "rust": {"result": "success"},
@@ -337,6 +339,14 @@ class ReleaseTargetsSelectionTests(unittest.TestCase):
             "cargo llvm-cov report --summary-only --fail-under-lines 98",
             section,
         )
+
+    def test_slurped_gh_output_is_filtered_by_jq_itself(self) -> None:
+        # gh refuses `--slurp` with its own `--jq`, so the command never runs.
+        for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            for command in workflow_text(path.name).replace("\\\n", " ").splitlines():
+                if "--slurp" in command:
+                    with self.subTest(workflow=path.name):
+                        self.assertNotIn("--jq", command)
 
 
 if __name__ == "__main__":

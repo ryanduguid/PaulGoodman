@@ -9,9 +9,6 @@
 //! exact bounded response bytes, and publishes the baseline, the capture
 //! record, the observation and the evidence into one absent directory after
 //! re-reading and proving the staged graph. Tests replace only the session.
-//!
-//! The publication workflow still runs the Python stage; this port is
-//! verified against it before any workflow change.
 use crate::pyjson::{obj, text_json};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -159,9 +156,7 @@ fn start_date(value: &Json) -> Result<String, Exc> {
 }
 
 /// `register_id(value)` from corpus_paths, a `ValueError` on refusal.
-fn register_id(value: &Json) -> Result<String, Exc> {
-    corpus_paths::register_id(value)
-}
+use super::corpus_paths::register_id;
 
 fn value_message(error: Exc) -> String {
     match error {
@@ -1255,16 +1250,6 @@ fn entry_names(path: &str) -> std::io::Result<Vec<Option<String>>> {
         .collect()
 }
 
-fn object_keys(value: &Json) -> Vec<String> {
-    match value {
-        Json::Object(pairs) => pairs
-            .iter()
-            .map(|(k, _)| pyvalue::points_lossy(&k.code_points()))
-            .collect(),
-        _ => Vec::new(),
-    }
-}
-
 pub(super) const TITLE_FIELDS: [&str; 10] = [
     "register_id",
     "name",
@@ -1516,9 +1501,10 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
             };
             let metadata_ok = int(get(request, "attempt_count"))
                 .is_some_and(|a| (0..=i64::from(MAX_ATTEMPTS)).contains(&a))
-                && object_keys(headers)
-                    .iter()
-                    .all(|k| RETAINED_HEADER_NAMES.contains(&k.as_str()));
+                && pairs.iter().all(|(k, _)| {
+                    k.as_str()
+                        .is_some_and(|s| RETAINED_HEADER_NAMES.contains(&s))
+                });
             if !metadata_ok {
                 return Err(capture_error("staged capture request metadata is invalid"));
             }
@@ -1549,7 +1535,10 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
                 }
                 continue;
             }
-            let digest_text = digest.as_str().filter(|d| monitor_sha256(d));
+            // `sha256:` and 64 lowercase hex digits, as `SHA256_ID` matches.
+            let digest_text = digest
+                .as_str()
+                .filter(|d| super::monitor_contract::sha256_id(&pts(d)));
             let length =
                 int(response_length).filter(|n| (0..=MAX_RESPONSE_BYTES as i64).contains(n));
             let (Some(digest_text), true, Some(length)) = (
@@ -1742,11 +1731,6 @@ fn validate_staged_graph_inner(staging: &PyPath) -> Result<(), Exc> {
         }
     }
     Ok(())
-}
-
-/// `sha256:` and 64 lowercase hex digits, as `SHA256_ID` matches.
-fn monitor_sha256(text: &str) -> bool {
-    super::monitor_contract::sha256_id(&pts(text))
 }
 
 /// `_validate_staged_graph(staging)`: re-read and prove the whole staged graph.
@@ -2236,7 +2220,6 @@ mod tests {
     #[test]
     fn uncaught_http_session_and_odata_cover_edge_errors() {
         assert_eq!(value_message(Exc::Runtime("boom".into())), "boom");
-        assert!(object_keys(&Json::Null).is_empty());
         let mut raw_http = UncaughtHttp;
         assert!(
             raw_http

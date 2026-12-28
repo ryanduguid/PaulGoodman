@@ -1,18 +1,17 @@
 # Copyright 2026 Ryan Duguid
 # SPDX-License-Identifier: Apache-2.0
 
-"""Live parity: the Python capture, export and staleness stages against the Rust binary.
+"""Live parity: the Python staleness stage against the Rust binary.
 
 ``tests/fadden_golden.rs`` holds the binary to Python's output as it was when
-the binary was written. This runs today's Python stages, the binary and the
+the binary was written. This runs today's Python stage, the binary and the
 binary through ``python -m fadden`` side by side over the same golden case
 inputs and requires the same exit statuses, the same output and the same file
 bytes, so neither twin can drift whilst both remain. ``FADDEN_PARITY_BIN`` names a build
 with the ``fake-http`` feature; without it the test is skipped, unless
 ``FADDEN_PARITY_REQUIRED`` is set (as CI does), when a missing binary fails.
-Each family reports how many of its cases ran, and all of them must.
-The rust CI job runs it on Linux and Windows only (not macOS); the export
-cases succeed, rather than refuse, on Windows alone.
+The family reports how many of its cases ran, and all of them must.
+The rust CI jobs run it on Linux and Windows only (not macOS).
 """
 
 from __future__ import annotations
@@ -32,9 +31,9 @@ MODULE = REPO / "fadden"
 RUNNER = Path(__file__).resolve().with_name("parity_stage.py")
 BINARY = os.environ.get("FADDEN_PARITY_BIN")
 REQUIRED = bool(os.environ.get("FADDEN_PARITY_REQUIRED"))
-FAMILIES = ("capture_register", "check_current", "export_live_evidence_bundles")
+FAMILIES = ("check_current",)
 # Generated staging, backup and temporary names differ run to run.
-MANAGED = re.compile(r"\.(stage|backup|live-evidence|register-capture)-[0-9a-f]{32}")
+MANAGED = re.compile(r"\.(stage|backup)-[0-9a-f]{32}")
 TEMPORARY = re.compile(r"\.[0-9a-f]{32}\.tmp")
 
 
@@ -131,8 +130,8 @@ def run_case(family: str, case: dict, root: Path) -> list[tuple[list, dict]]:
                 env["FADDEN_MODULE_DIR"] = str(module)
                 command = [str(Path(BINARY).resolve()), family, *argv]
             else:
-                # The publication route: the dispatcher picks the binary from
-                # FADDEN_BIN and sets FADDEN_MODULE_DIR to the imported package.
+                # The dispatcher picks the binary from FADDEN_BIN and sets
+                # FADDEN_MODULE_DIR to the imported package.
                 env["PYTHONPATH"] = str(module.parent)
                 env["FADDEN_BIN"] = str(Path(BINARY).resolve())
                 command = [sys.executable, "-m", "fadden", family, "--", *argv]

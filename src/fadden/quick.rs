@@ -145,21 +145,28 @@ pub struct RealRunner<'a> {
 }
 
 impl<'a> RealRunner<'a> {
-    fn run_inprocess(&mut self, stage: &str, scratch: &str, args: &[&str]) -> Result<(), Exc> {
+    fn run_child<T>(&mut self, body: impl FnOnce(&mut dyn Http, &mut Run) -> T) -> T {
         let mut child_run = Run::default();
-        let argv: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
-        let exit = if stage == "versions" {
-            versions::run_cli(self.http, scratch, &argv, &mut child_run)
-        } else {
-            match probe13::run(self.http, scratch, &mut child_run) {
-                Ok(()) => Ok(0),
-                Err(err) => Ok(child_run.uncaught(&err)),
-            }
-        };
+        let outcome = body(self.http, &mut child_run);
         let stdout = String::from_utf8_lossy(&child_run.stdout).replace("\r\n", "\n");
         let stderr = String::from_utf8_lossy(&child_run.stderr).replace("\r\n", "\n");
         self.run.stdout.extend_from_slice(stdout.as_bytes());
         self.run.stderr.extend_from_slice(stderr.as_bytes());
+        outcome
+    }
+
+    fn run_inprocess(&mut self, stage: &str, scratch: &str, args: &[&str]) -> Result<(), Exc> {
+        let argv: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+        let exit = self.run_child(|http, child_run| {
+            if stage == "versions" {
+                versions::run_cli(http, scratch, &argv, child_run)
+            } else {
+                match probe13::run(http, scratch, child_run) {
+                    Ok(()) => Ok(0),
+                    Err(err) => Ok(child_run.uncaught(&err)),
+                }
+            }
+        });
         let code = match exit {
             Ok(c) => c,
             Err(Exit::Help(text)) => {
@@ -218,35 +225,15 @@ impl<'a> Runner for RealRunner<'a> {
     }
 
     fn download(&mut self, scratch: &str, epub_dir: &str) -> Result<(), Exc> {
-        let mut child_run = Run::default();
-        let outcome = download::run(
-            self.http,
-            scratch,
-            epub_dir,
-            download::CRAWL_DELAY,
-            &mut child_run,
-        );
-        let stdout = String::from_utf8_lossy(&child_run.stdout).replace("\r\n", "\n");
-        let stderr = String::from_utf8_lossy(&child_run.stderr).replace("\r\n", "\n");
-        self.run.stdout.extend_from_slice(stdout.as_bytes());
-        self.run.stderr.extend_from_slice(stderr.as_bytes());
-        outcome
+        self.run_child(|http, child_run| {
+            download::run(http, scratch, epub_dir, download::CRAWL_DELAY, child_run)
+        })
     }
 
     fn retry13(&mut self, scratch: &str, epub_dir: &str) -> Result<(), Exc> {
-        let mut child_run = Run::default();
-        let outcome = retry13::run(
-            self.http,
-            scratch,
-            epub_dir,
-            download::CRAWL_DELAY,
-            &mut child_run,
-        );
-        let stdout = String::from_utf8_lossy(&child_run.stdout).replace("\r\n", "\n");
-        let stderr = String::from_utf8_lossy(&child_run.stderr).replace("\r\n", "\n");
-        self.run.stdout.extend_from_slice(stdout.as_bytes());
-        self.run.stderr.extend_from_slice(stderr.as_bytes());
-        outcome
+        self.run_child(|http, child_run| {
+            retry13::run(http, scratch, epub_dir, download::CRAWL_DELAY, child_run)
+        })
     }
 
     fn monotonic(&mut self) -> f64 {
