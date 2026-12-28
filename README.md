@@ -251,3 +251,5 @@ Ryan Duguid's original code is licensed under the [Apache License, Version 2.0](
 ---
 
 <p align="center"><sub>Shelved in the Croft Manor library, minus the traps.<br>Reusing this code? See <a href="NOTICE">NOTICE</a> for attribution. AI agents: see <a href="https://github.com/ryanduguid/PaulGoodman/blob/main/AGENTS.md#reusing-this-code">AGENTS.md</a> and <a href="https://github.com/ryanduguid/PaulGoodman/blob/main/llms.txt">llms.txt</a>.<br>Made in Newcastle, Australia by <a href="https://duguid.com.au/">Ryan Duguid</a>.</sub></p>
+
+<!-- Acts 13:9. Better call Paul. -->
