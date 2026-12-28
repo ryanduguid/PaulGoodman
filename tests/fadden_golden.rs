@@ -55,7 +55,12 @@
 //! Python counterpart: a named title the Register no longer holds in force, and
 //! one a keyword already matches. Every request also selects the title's
 //! `hasCommencedUnincorporatedAmendments`, which 43b5e0c did not, so the
-//! request log is compared with that one field name removed.
+//! request log is compared with that one field name removed. `fetch_json` no
+//! longer retries non-retryable HTTP statuses (outside 408, 429 and 5xx), so
+//! the retry scripts in `discover` (cases 4, 5 and 6), `versions` (cases 7, 13
+//! and 23) and `probe13` (cases 3, 11, 13, 15, 17 and 19) substitute 503 for
+//! 404; non-retryable fail-fast behaviour is covered by
+//! `src/fadden/http/opener_tests.rs` and `tests/corpus/test_http_fetch.py`.
 //!
 //! `dist`: 2 wording fixes depart from Python on purpose. REMOVED.md names the
 //! contact allowlist's size as that, where Python called it the contacts the
