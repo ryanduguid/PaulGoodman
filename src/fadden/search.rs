@@ -4495,4 +4495,6 @@ fn execute(args: &crate::argparse::Namespace, run: &mut Run) -> Result<i32, Exc>
 }
 
 #[cfg(test)]
+mod query_tests;
+#[cfg(test)]
 mod unit_tests;
