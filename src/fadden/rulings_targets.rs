@@ -15,7 +15,6 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
-use sha2::{Digest, Sha256};
 
 use super::http::{self, Http};
 use super::rulings::{self, BASE_URL, MAX_BYTES, MAX_TARGETS};
@@ -261,10 +260,7 @@ pub fn run(http: &mut dyn Http, feed: &str, out: &str, run: &mut Run) -> Result<
         return Err(Exc::value(format!("{out} already exists; name a new file")));
     }
     let bytes = read_feed(http, feed)?;
-    let digest: String = Sha256::digest(&bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let digest = super::sha256_hex(&bytes);
     let text = String::from_utf8(bytes).map_err(|_| Exc::value(format!("{feed} is not UTF-8")))?;
     let entries =
         entries(&text).map_err(|reason| Exc::value(format!("{feed} cannot be read: {reason}")))?;

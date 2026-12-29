@@ -137,9 +137,32 @@ const ABBREVIATIONS: [(&str, &str); 5] = [
     ("FBTAA 1986", "Fringe Benefits Tax Assessment Act 1986"),
 ];
 
+/// The last word of an instrument's name.
+const INSTRUMENT: &str = r"(?:Act|Regulations?|Rules|Approval|Certificate|Declaration|Determination|Instrument|Notice|Orders?|Principles|Standard)";
+/// An instrument named only by a word that points to it, as in `that Act` or `the 1936 Act`.
+/// It is not the citing title, which calls itself `this Act`. `that Schedule` is most often
+/// Schedule 1 to the *Taxation Administration Act 1953*, cited from another title.
+const POINTED_AT: &str = r"(?:that\s+Schedule|(?:that|those|the\s+(?:[a-z][\w‐‑-]*|(?:18|19|20)\d{2}))\s+(?:Acts?|Regulations?|Rules?))\b";
+/// The 2 sources cited by section whose names end in no instrument word.
+const OTHER_NAME: &str = r"(?:[A-Z]\w*\s+)?(?:Criminal\s+Code|Constitution)\b";
+
 fn cited() -> String {
+    // A year, or the `(No. 1) 2007` of `Act (No. 1) 2007`.
+    let year = format!(r"(?:\s+\(No\.\s+\d+\))?\s+{YEAR}");
+    // The rest of a name after a bracket, as in `(1997 Act) Regulations 2021`.
+    let rest = format!(r"\)\s+(?:[A-Z][\w‐‑-]*\s+){{0,3}}{INSTRUMENT}{year}");
+    // Keep a longer name such as Constitution (Sample) Act 2099 intact.
+    let other = format!(r"{OTHER_NAME}(?![^\S\n]+(?:[A-Z]|\([^()\n]*{rest}))");
+    // No stop but that of `No. 2`, and no comma but one in a list of capitalised words, as in
+    // `Public Governance, Performance and Accountability Act 2013`, or in brackets.
+    let character = format!(
+        r"(?:[^.;:,\n]|(?<=\bNo)\.|,(?=\s+[A-Z][\w’'‐‑-]*(?:,|\s+and\s+[A-Z])|[^().;:\n]{{0,150}}{rest}))"
+    );
+    let end = format!(
+        r"\b(?!{INSTRUMENT}(?:\s+{YEAR})?{rest})(?:(?:Act|Regulations?|Rules)\b(?:{year})?|{INSTRUMENT}{year})"
+    );
     format!(
-        r"(?:the\s+)?\*?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|(?=[A-Z])[^.;:,\n]{{0,150}}?\b(?:Act|Regulations?|Rules)\b(?:\s+{YEAR})?)"
+        r"(?:the\s+)?\*?([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){{0,3}}\s+{YEAR}|{other}|(?=[A-Z]){character}{{0,150}}?{end}|{POINTED_AT})"
     )
 }
 
@@ -227,11 +250,15 @@ const KEYWORD: &str = r"(?i:(?:sub)?(?:section|paragraph|subparagraph)|subdivisi
 /// A subsection or paragraph named after its section, as `(4)` in `6(1) and (4)`.
 const PART: &str = r"\([0-9A-Za-z]{1,6}\)(?:\([0-9A-Za-z]{1,6}\))*";
 
+/// Up to 3 Parts and the like that may stand between a provision and its title, as in
+/// `Division 6 of Part III of the ITAA 1936`.
+const CONTAINERS: &str = r"(?:(?:the\s+)?(?:(?:former|old|new)\s+)?(?:Part|Chapter|Division|Subdivision)\s+[0-9IVXLC][\w.‐‑-]*\s+(?:of|in)\s+){0,3}";
+
 /// `of` or `in` and the title cited; its 2 groups hold a cited name.
 fn in_title() -> String {
     let c = cited();
     format!(
-        r"\s+(?:of|in)\s+(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
+        r"\s+(?:of|in)\s+{CONTAINERS}(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
     )
 }
 
@@ -392,12 +419,13 @@ fn hyphenated_label(label: &str) -> bool {
     section_key(label.split('(').next().unwrap_or("")).contains('-')
 }
 
-/// The cited name in the first of `groups` that holds one, single-spaced.
+/// The cited name in the first of `groups` that holds one, single-spaced and without the
+/// `the` of `the former Act`.
 fn cited_in(found: &pyre::Caps<'_>, groups: [usize; 2]) -> Option<String> {
     groups
         .into_iter()
         .find_map(|g| found.get(g).map(|m| m.as_str()).filter(|s| !s.is_empty()))
-        .map(|a| crate::py::split_whitespace(a).join(" "))
+        .map(|a| crate::py::split_whitespace(a.strip_prefix("the").unwrap_or(a)).join(" "))
 }
 
 /// (kind, key, cited act or None, citation text, where the citation ends in `text`)
@@ -645,7 +673,7 @@ fn check_row(row: &Json, place: &str, rid: &str, ordinal: usize, title: &Json) -
     Ok(())
 }
 
-/// `"%s" % value`: `str()`, with a lone surrogate kept for binding to refuse.
+/// A title's rows and Markdown, each row checked against its record in `sources.json`.
 fn read_title(root: &str, title: &Json, source: Option<&Source>) -> Result<Title, Exc> {
     let rid = title_id(source, get(title, "register_id"))?;
     let data = read_bytes(root, &rid, "sections.jsonl")?;
@@ -1725,14 +1753,23 @@ WHERE rows_fts MATCH ? AND (? IS NULL OR r.register_id = ?) \
 AND (? IS NULL OR r.register_id IN (SELECT value FROM json_each(?))) \
 ORDER BY r.section_key IN (SELECT value FROM json_each(?)) DESC, \
 t.version_is_current DESC, bm25(rows_fts, 4.0, 1.0), r.id LIMIT ?";
-const DEFINE_SQL: &str = "SELECT d.term, d.text AS definition, r.row_id, r.register_id, r.section, r.heading, \
+macro_rules! define_sql {
+    ($cond:literal) => {
+        concat!(
+            "SELECT d.term, d.text AS definition, r.row_id, r.register_id, r.section, r.heading, \
 t.name AS act, t.collection, t.compilation_number, t.compilation_date, \
 t.version_is_current, t.retrieved, t.register_page, t.source_url, t.sections_sha256 \
 FROM definitions d JOIN rows r ON r.row_id = d.row_id \
 JOIN titles t ON t.register_id = r.register_id \
-WHERE ((? = 0 AND d.term_key = ?) OR (? = 1 AND d.term_key LIKE ? ESCAPE '\\')) \
-AND (? IS NULL OR r.register_id = ?) \
-ORDER BY t.version_is_current DESC, t.name, r.id, d.position";
+WHERE ",
+            $cond,
+            " AND (? IS NULL OR r.register_id = ?) \
+ORDER BY t.version_is_current DESC, t.name, r.id, d.position"
+        )
+    };
+}
+const DEFINE_EXACT_SQL: &str = define_sql!("d.term_key = ?");
+const DEFINE_PREFIX_SQL: &str = define_sql!("d.term_key >= ? AND d.term_key < ?");
 
 fn target_sql(kind: &str) -> String {
     let column = match kind {
@@ -2222,33 +2259,20 @@ pub fn define(connection: &Connection, term: &str, title: Option<&str>) -> Resul
         return Err(refused("the term is empty"));
     }
     let rid = optional_rid(connection, title)?;
-    let exact_params = [
-        Sql::Integer(0),
-        Sql::Text(key.clone()),
-        Sql::Integer(0),
-        Sql::Null,
-        rid.clone(),
-        rid.clone(),
-    ];
-    let exact = rows_of(connection, DEFINE_SQL, &exact_params)?;
+    let exact_params = [Sql::Text(key.clone()), rid.clone(), rid.clone()];
+    let exact = rows_of(connection, DEFINE_EXACT_SQL, &exact_params)?;
     if !exact.is_empty() {
         return Ok(exact.into_iter().map(hit).collect());
     }
-    let prefix = format!(
-        "{} %",
-        key.replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_")
-    );
+    // Space (0x20) is immediately followed by '!' (0x21), so this binary range
+    // matches `"{key} "` prefixes exactly while using `definitions_key`.
     let prefix_params = [
-        Sql::Integer(1),
-        Sql::Null,
-        Sql::Integer(1),
-        Sql::Text(prefix),
+        Sql::Text(format!("{key} ")),
+        Sql::Text(format!("{key}!")),
         rid.clone(),
         rid,
     ];
-    let found = rows_of(connection, DEFINE_SQL, &prefix_params)?;
+    let found = rows_of(connection, DEFINE_PREFIX_SQL, &prefix_params)?;
     Ok(found.into_iter().map(hit).collect())
 }
 
@@ -2719,25 +2743,38 @@ JOIN titles t ON t.register_id = r.register_id WHERE r.row_id = ?";
     refs_for_row(connection, &row_id, row)
 }
 
+// References are inserted in reading order. Show repeated citations at their first occurrence.
+const REFS_INBOUND_SQL: &str = "SELECT r.row_id, r.heading, r.text, f.kind, f.citation, \
+t.register_page, t.source_url FROM (\
+SELECT rowid AS seq, from_row_id, kind, citation FROM refs \
+WHERE to_register_id = ? AND kind = 'division' AND to_key = ? \
+UNION ALL \
+SELECT rowid, from_row_id, kind, citation FROM refs \
+WHERE to_register_id = ? AND kind = 'section' AND to_key = ? \
+UNION ALL \
+SELECT rowid, from_row_id, kind, citation FROM refs \
+WHERE to_register_id = ? AND kind = 'subdivision' AND to_key = ?\
+) f JOIN rows r ON r.row_id = f.from_row_id \
+JOIN titles t ON t.register_id = r.register_id WHERE r.row_id != ? \
+GROUP BY r.id, f.kind, f.citation ORDER BY r.id, f.kind, MIN(f.seq)";
+
 fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json, Exc> {
     let mut outbound = Vec::new();
     let out_sql = "SELECT * FROM refs WHERE from_row_id = ? ORDER BY rowid";
     for reference in rows_of(connection, out_sql, &[Sql::Text(row_id.into())])? {
         outbound.push(cited_entry(connection, &reference)?);
     }
-    let in_sql = "SELECT DISTINCT r.row_id, r.heading, r.text, f.kind, f.citation, t.register_page, \
-t.source_url FROM refs f JOIN rows r ON r.row_id = f.from_row_id \
-JOIN titles t ON t.register_id = r.register_id WHERE f.to_register_id = ? AND r.row_id != ? \
-AND ((f.kind = 'section' AND f.to_key = ?) OR (f.kind = 'division' AND f.to_key = ?) \
-OR (f.kind = 'subdivision' AND f.to_key = ?)) ORDER BY r.id";
+    let reg = sql_value(field(&row, "register_id"));
     let in_params = [
-        sql_value(field(&row, "register_id")),
-        Sql::Text(row_id.into()),
-        sql_value(field(&row, "section_key")),
+        reg.clone(),
         sql_value(field(&row, "division_key")),
+        reg.clone(),
+        sql_value(field(&row, "section_key")),
+        reg,
         sql_value(field(&row, "subdivision_key")),
+        Sql::Text(row_id.into()),
     ];
-    let inbound: Vec<Json> = rows_of(connection, in_sql, &in_params)?
+    let inbound: Vec<Json> = rows_of(connection, REFS_INBOUND_SQL, &in_params)?
         .into_iter()
         .map(object)
         .collect();
@@ -4459,5 +4496,7 @@ fn execute(args: &crate::argparse::Namespace, run: &mut Run) -> Result<i32, Exc>
     }
 }
 
+#[cfg(test)]
+mod query_tests;
 #[cfg(test)]
 mod unit_tests;

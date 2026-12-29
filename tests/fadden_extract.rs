@@ -53,17 +53,6 @@ fn stored(members: &[(String, String)]) -> Vec<u8> {
     zip(&entries)
 }
 
-/// `security.epub_bytes(*members)` and `VolumeGateTests.epub_bytes(*volumes)`:
-/// each document as `document_N.xhtml`.
-fn documents(html: &[&str]) -> Vec<u8> {
-    let members: Vec<(String, String)> = html
-        .iter()
-        .enumerate()
-        .map(|(i, h)| (format!("document_{}.xhtml", i + 1), h.to_string()))
-        .collect();
-    stored(&members)
-}
-
 /// `test_rowspan_regressions.epub_bytes(*tables)`.
 fn rowspan_epub(tables: &[&str]) -> Vec<u8> {
     let mut members = vec![("mimetype".to_string(), "application/epub+zip".to_string())];
@@ -133,7 +122,7 @@ impl Tree {
 
     /// `ExtractStageTests.title`: an EPUB of the documents and its entry.
     fn title(&self, rid: &str, html: &[&str], fields: Value) -> Value {
-        std::fs::write(self.epub(rid), documents(html)).unwrap();
+        std::fs::write(self.epub(rid), zip::epub_bytes(html)).unwrap();
         let mut entry = json!({"id": rid, "name": format!("Synthetic {rid}"),
                                "epub": format!("{rid}.epub"), "versionStart": "2099-01-01",
                                "collection": "LegislativeInstrument"});
@@ -180,7 +169,11 @@ impl Tree {
 /// `ExtractPipelineTests._fixture`: the 2-volume EPUB and its manifest.
 fn pipeline() -> Tree {
     let tree = Tree::new();
-    std::fs::write(tree.epub(REGISTER_ID), documents(&[VOLUME_1, VOLUME_2])).unwrap();
+    std::fs::write(
+        tree.epub(REGISTER_ID),
+        zip::epub_bytes(&[VOLUME_1, VOLUME_2]),
+    )
+    .unwrap();
     tree.manifest(&[json!({
         "id": REGISTER_ID, "name": "Demo Approval 2025",
         "epub": format!("{REGISTER_ID}.epub"), "versionStart": "2025-01-01",
@@ -386,6 +379,46 @@ fn extracted_rows_feed_rates() {
     ] {
         assert_eq!(record[key], section[key], "{key}");
     }
+}
+
+/// Regulations number their sections with a full stop, as in regulation 6.17AA of the
+/// Superannuation Industry (Supervision) Regulations 1994.
+#[test]
+fn a_section_number_with_a_full_stop_is_kept_whole() {
+    let tree = pipeline();
+    let numbers = [
+        "1.01",
+        "6.17AA",
+        "7.1.02",
+        "30\u{2011}212.01",
+        "1000\u{2011}1.01",
+        "5.",
+        "12A",
+    ];
+    let headings: String = numbers
+        .iter()
+        .map(|n| {
+            format!(
+                r#"<p class="ActHead5"><span class="CharSectno">{n}</span> Name</p><p>Text</p>"#
+            )
+        })
+        .collect();
+    std::fs::write(tree.epub(REGISTER_ID), zip::epub_bytes(&[&headings])).unwrap();
+    tree.run(None).0.unwrap();
+    let rows = tree.outputs().1;
+    let sections: Vec<&str> = rows.iter().filter_map(|r| r["section"].as_str()).collect();
+    assert_eq!(
+        sections,
+        [
+            "1.01",
+            "6.17AA",
+            "7.1.02",
+            "30-212.01",
+            "1000-1.01",
+            "5",
+            "12A"
+        ]
+    );
 }
 
 #[test]

@@ -26,20 +26,19 @@ real defect. The short version:
 - **Never filter images by byte size.** Doing so deleted a GST decision
   flowchart and a maintenance-income formula.
 - **The same-named helpers in the evidence stages are not duplicates.**
-  `capture_register.py`, `export_live_evidence_bundles.py` (now run by the
-  binary as `src/fadden/capture_register.rs` and `src/fadden/live_evidence.rs`)
-  and the publication and monitor exporters (now `src/fadden/publication_bundles.rs`
-  and `src/fadden/monitor_contract.rs`) shared 14 private helper names when
-  all 4 were Python, and every one of them had drifted. None of the pairs was
-  byte-identical, so none belongs in a shared helper module. Some carry a
-  different rule, not just a different error class: the live-evidence
-  `_json_bytes` sets `allow_nan=False`, its `_write_new` creates at mode 0o600
-  through `os.open` rather than `open(path, "xb")`, and its
-  `_same_regular_file_identity` also rejects a file with more than one link.
-  `_required_text` has 3 incompatible definitions: capture strips before
-  validating and rejects control characters, the live-evidence version rejects
-  untrimmed input but allows control characters, and the publication version
-  rejects both. Lifting any of them silently rewrites one caller's contract.
+  `src/fadden/capture_register.rs`, `src/fadden/live_evidence.rs`,
+  `src/fadden/publication_bundles.rs` and `src/fadden/monitor_contract.rs`
+  shared 14 private helper names when all 4 were Python, and every one of them
+  had drifted. None of the pairs was byte-identical, so none belongs in a
+  shared helper module. Some carried a different rule, not just a different
+  error class: the live-evidence `_json_bytes` set `allow_nan=False`, its
+  `_write_new` created at mode 0o600 through `os.open` rather than
+  `open(path, "xb")`, and its `_same_regular_file_identity` also rejected a
+  file with more than one link. `required_text` still has 3 incompatible
+  definitions: capture strips before validating and rejects control
+  characters, the live-evidence version rejects untrimmed input but allows
+  control characters, and the publication version rejects both. Lifting any of
+  them silently rewrites one caller's contract.
   Diff a pair before assuming the repetition is accidental.
 
 ## Planned: 1 index per snapshot

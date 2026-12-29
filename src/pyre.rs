@@ -154,10 +154,42 @@ impl Re {
     /// rather than an unanchored one checked afterwards, stops at `pos` instead of
     /// scanning the rest of the text whenever nothing matches there.
     pub fn match_at<'t>(&self, text: &'t str, pos: usize) -> Option<Caps<'t>> {
-        self.engine(text)
+        Self::anchored(self.engine(text), text, pos)
+    }
+
+    fn anchored<'t>(engine: &Regex, text: &'t str, pos: usize) -> Option<Caps<'t>> {
+        engine
             .captures_input(RegexInput::new(text).from_pos(pos).anchored(true))
             .expect("unbounded backtracking")
             .map(Caps::Fancy)
+    }
+
+    /// Match a non-empty pattern whose possible starts are all found by `prefix`.
+    /// Keep the full text for lookbehind and choose the boundary engine only once.
+    pub(crate) fn captures_at_candidates<'r, 't: 'r>(
+        &'r self,
+        text: &'t str,
+        prefix: &'r Re,
+    ) -> impl Iterator<Item = Caps<'t>> + 'r {
+        let mut pos = 0;
+        let mut engine = None;
+        std::iter::from_fn(move || {
+            while pos < text.len() {
+                let start = prefix
+                    .search_at(text, pos)?
+                    .get(0)
+                    .expect("whole match")
+                    .start();
+                let exact = *engine.get_or_insert_with(|| self.engine(text));
+                // A rejected prefix can overlap the next match.
+                pos = text.ceil_char_boundary(start + 1);
+                if let Some(hit) = Self::anchored(exact, text, start) {
+                    pos = pos.max(hit.get(0).expect("whole match").end());
+                    return Some(hit);
+                }
+            }
+            None
+        })
     }
 
     pub fn is_match(&self, text: &str) -> bool {
@@ -191,19 +223,14 @@ impl Re {
         let Some(plain) = self.plain(text) else {
             return true;
         };
-        let spans = |c: &Caps<'_>| -> Vec<Option<(usize, usize)>> {
-            (0..c.len())
-                .map(|i| c.get(i).map(|m| (m.start(), m.end())))
-                .collect()
-        };
         let fast: Vec<_> = plain
             .captures_iter(text)
-            .map(|c| spans(&Caps::Plain(c)))
+            .map(|c| Caps::Plain(c).spans())
             .collect();
         let slow: Vec<_> = self
             .engine(text)
             .captures_iter(text)
-            .map(|c| spans(&Caps::Fancy(c.expect("unbounded backtracking"))))
+            .map(|c| Caps::Fancy(c.expect("unbounded backtracking")).spans())
             .collect();
         fast == slow
     }
@@ -307,6 +334,12 @@ impl<'t> Span<'t> {
 }
 
 impl<'t> Caps<'t> {
+    pub(crate) fn spans(self) -> Vec<Option<(usize, usize)>> {
+        (0..self.len())
+            .map(|i| self.get(i).map(|m| (m.start(), m.end())))
+            .collect()
+    }
+
     /// Group `i`, or None where it did not take part.
     pub fn get(&self, i: usize) -> Option<Span<'t>> {
         match self {

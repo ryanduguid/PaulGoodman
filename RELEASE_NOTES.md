@@ -1,3 +1,18 @@
+# Unreleased
+
+- The Python modules `fadden/capture_register.py` and `fadden/export_live_evidence_bundles.py` are removed, with their helpers in `fadden/corpus_paths.py`, so `import fadden.capture_register` and `import fadden.export_live_evidence_bundles` no longer work. The commands are unchanged: `python -m fadden capture_register` and `python -m fadden export_live_evidence_bundles` already ran the Rust `fadden` binary, with the same options, output and exit statuses. [PORTING.md](PORTING.md) records the live run that came first.
+
+# v0.18.0
+
+This release contains the builder source and the `fadden` and `tax-radar-au` executables. Legislation snapshots and live evidence have separate releases.
+
+- Rebuild the index after extracting regulations. Numbers such as `1.01` and `30-212.01` now survive extraction, so their row IDs change. Use the new row IDs for references. The citation parser still has limited support for decimal provision numbers.
+- The reference index keeps the cited title when a Part intervenes and leaves ambiguous names such as `that Act` unresolved. This can also leave a reference to the same Schedule unresolved. Citation checks now handle Windows line endings and a leading byte order mark.
+- Extracted amounts retain `million` and `billion`. Check the provision before using a rate.
+- A date before a title’s first version is distinguished from an unpublished compilation. A missing document can no longer be reported as held. Both absolute and relative paths work when verifying dated distributions.
+- The privacy scan checks exact number patterns only at possible starts. Fixed lists describe the Acts and instruments they hold. The quick preset still selects 9 Acts.
+- State register extraction keeps empty headings and cells separate. The crawler recognises a byte order mark and ignores delays that cannot be represented.
+
 # v0.17.0
 
 This release contains the corpus builder source and the `fadden` and `tax-radar-au` executables, and excludes generated legislation and live evidence.

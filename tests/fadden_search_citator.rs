@@ -187,10 +187,6 @@ fn fadden(args: &[&str], cwd: &Path) -> (i32, String, String) {
     )
 }
 
-fn s(path: &Path) -> String {
-    path.to_string_lossy().into_owned()
-}
-
 /// A temporary folder holding `corpus`, and an index built with `rulings`.
 fn indexed(rulings: &[&Path]) -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
@@ -198,7 +194,7 @@ fn indexed(rulings: &[&Path]) -> (tempfile::TempDir, String) {
     let mut args = vec!["search".to_string(), "build".into(), "corpus".into()];
     args.extend(["--out".into(), "index.sqlite".into()]);
     for run in rulings {
-        args.extend(["--rulings".into(), s(run)]);
+        args.extend(["--rulings".into(), run.to_string_lossy().into_owned()]);
     }
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let (code, out, err) = fadden(&args, dir.path());

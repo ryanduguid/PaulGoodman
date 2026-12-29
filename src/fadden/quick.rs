@@ -3,7 +3,6 @@
 
 //! `fadden/quick.py`: build and index a preset of principal Acts in an empty
 //! folder, optionally holding earlier compilations under `compilations/<date>/`.
-use std::collections::HashSet;
 use std::path::Path;
 use std::process::Command;
 
@@ -145,21 +144,28 @@ pub struct RealRunner<'a> {
 }
 
 impl<'a> RealRunner<'a> {
-    fn run_inprocess(&mut self, stage: &str, scratch: &str, args: &[&str]) -> Result<(), Exc> {
+    fn run_child<T>(&mut self, body: impl FnOnce(&mut dyn Http, &mut Run) -> T) -> T {
         let mut child_run = Run::default();
-        let argv: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
-        let exit = if stage == "versions" {
-            versions::run_cli(self.http, scratch, &argv, &mut child_run)
-        } else {
-            match probe13::run(self.http, scratch, &mut child_run) {
-                Ok(()) => Ok(0),
-                Err(err) => Ok(child_run.uncaught(&err)),
-            }
-        };
+        let outcome = body(self.http, &mut child_run);
         let stdout = String::from_utf8_lossy(&child_run.stdout).replace("\r\n", "\n");
         let stderr = String::from_utf8_lossy(&child_run.stderr).replace("\r\n", "\n");
         self.run.stdout.extend_from_slice(stdout.as_bytes());
         self.run.stderr.extend_from_slice(stderr.as_bytes());
+        outcome
+    }
+
+    fn run_inprocess(&mut self, stage: &str, scratch: &str, args: &[&str]) -> Result<(), Exc> {
+        let argv: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+        let exit = self.run_child(|http, child_run| {
+            if stage == "versions" {
+                versions::run_cli(http, scratch, &argv, child_run)
+            } else {
+                match probe13::run(http, scratch, child_run) {
+                    Ok(()) => Ok(0),
+                    Err(err) => Ok(child_run.uncaught(&err)),
+                }
+            }
+        });
         let code = match exit {
             Ok(c) => c,
             Err(Exit::Help(text)) => {
@@ -218,35 +224,15 @@ impl<'a> Runner for RealRunner<'a> {
     }
 
     fn download(&mut self, scratch: &str, epub_dir: &str) -> Result<(), Exc> {
-        let mut child_run = Run::default();
-        let outcome = download::run(
-            self.http,
-            scratch,
-            epub_dir,
-            download::CRAWL_DELAY,
-            &mut child_run,
-        );
-        let stdout = String::from_utf8_lossy(&child_run.stdout).replace("\r\n", "\n");
-        let stderr = String::from_utf8_lossy(&child_run.stderr).replace("\r\n", "\n");
-        self.run.stdout.extend_from_slice(stdout.as_bytes());
-        self.run.stderr.extend_from_slice(stderr.as_bytes());
-        outcome
+        self.run_child(|http, child_run| {
+            download::run(http, scratch, epub_dir, download::CRAWL_DELAY, child_run)
+        })
     }
 
     fn retry13(&mut self, scratch: &str, epub_dir: &str) -> Result<(), Exc> {
-        let mut child_run = Run::default();
-        let outcome = retry13::run(
-            self.http,
-            scratch,
-            epub_dir,
-            download::CRAWL_DELAY,
-            &mut child_run,
-        );
-        let stdout = String::from_utf8_lossy(&child_run.stdout).replace("\r\n", "\n");
-        let stderr = String::from_utf8_lossy(&child_run.stderr).replace("\r\n", "\n");
-        self.run.stdout.extend_from_slice(stdout.as_bytes());
-        self.run.stderr.extend_from_slice(stderr.as_bytes());
-        outcome
+        self.run_child(|http, child_run| {
+            retry13::run(http, scratch, epub_dir, download::CRAWL_DELAY, child_run)
+        })
     }
 
     fn monotonic(&mut self) -> f64 {
@@ -271,24 +257,20 @@ fn recover_missing(runner: &mut dyn Runner, scratch: &str, epub_dir: &str) -> Re
     Ok(())
 }
 
+const CHECK_PRESET_SQL: &str = "SELECT 1 FROM rows WHERE register_id = ?1 LIMIT 1";
+
 /// Every preset Act must hold indexed rows, or the build is not the preset.
 pub fn check_preset(index: &str) -> Result<(), Exc> {
-    let conn = Connection::open_with_flags(index, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|e| Exc::Sqlite(e.to_string()))?;
-    let mut stmt = conn
-        .prepare("SELECT DISTINCT register_id FROM rows")
-        .map_err(|e| Exc::Sqlite(e.to_string()))?;
-    let mut held = HashSet::new();
-    let mut rows = stmt.query([]).map_err(|e| Exc::Sqlite(e.to_string()))?;
-    while let Some(row) = rows.next().map_err(|e| Exc::Sqlite(e.to_string()))? {
-        let rid: String = row.get(0).map_err(|e| Exc::Sqlite(e.to_string()))?;
-        held.insert(rid);
+    let to_sqlite = |e: rusqlite::Error| Exc::Sqlite(e.to_string());
+    let conn =
+        Connection::open_with_flags(index, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(to_sqlite)?;
+    let mut stmt = conn.prepare(CHECK_PRESET_SQL).map_err(to_sqlite)?;
+    let mut missing = Vec::new();
+    for rid in PRESET {
+        if !stmt.exists([rid]).map_err(to_sqlite)? {
+            missing.push(rid);
+        }
     }
-    let missing: Vec<&str> = PRESET
-        .iter()
-        .copied()
-        .filter(|rid| !held.contains(*rid))
-        .collect();
     if !missing.is_empty() {
         return Err(quick_error(format!(
             "the index holds no rows for {}",
@@ -495,6 +477,91 @@ mod tests {
     }
 
     use super::*;
+
+    fn write_indexed_rows(path: &Path, rids: &[&str]) -> Connection {
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE rows (register_id TEXT NOT NULL, section_key TEXT);
+             CREATE INDEX rows_section ON rows (register_id, section_key);",
+        )
+        .unwrap();
+        for rid in rids {
+            conn.execute(
+                "INSERT INTO rows (register_id, section_key) VALUES (?1, '1')",
+                [rid],
+            )
+            .unwrap();
+        }
+        conn
+    }
+
+    #[test]
+    fn check_preset_uses_index_search_and_accepts_complete_or_superset() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("index.sqlite");
+        let conn = write_indexed_rows(&path, &PRESET);
+        let plan: String = conn
+            .query_row(
+                &format!("EXPLAIN QUERY PLAN {CHECK_PRESET_SQL}"),
+                [PRESET[0]],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(
+            plan.contains("SEARCH") && plan.contains("rows_section") && !plan.contains("SCAN"),
+            "unexpected query plan: {plan}"
+        );
+        drop(conn);
+
+        assert!(check_preset(path.to_str().unwrap()).is_ok());
+
+        let extra_path = dir.path().join("extra.sqlite");
+        let mut extra = Vec::from(PRESET);
+        extra.push(PRESET[0]);
+        extra.push("C1999A00001");
+        drop(write_indexed_rows(&extra_path, &extra));
+        assert!(check_preset(extra_path.to_str().unwrap()).is_ok());
+    }
+
+    #[test]
+    fn check_preset_reports_missing_ids_for_partial_or_empty_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let partial_path = dir.path().join("partial.sqlite");
+        let mut partial: Vec<&str> = PRESET[1..PRESET.len() - 1].to_vec();
+        partial.push("C1999A00002");
+        drop(write_indexed_rows(&partial_path, &partial));
+        let err = check_preset(partial_path.to_str().unwrap()).unwrap_err();
+        assert!(matches!(
+            err,
+            Exc::Other {
+                class: "QuickError",
+                ..
+            }
+        ));
+        assert_eq!(
+            err.to_string(),
+            format!(
+                "the index holds no rows for {}, {}",
+                PRESET[0],
+                PRESET[PRESET.len() - 1]
+            )
+        );
+
+        let empty_path = dir.path().join("empty_rows.sqlite");
+        drop(write_indexed_rows(&empty_path, &[]));
+        let err = check_preset(empty_path.to_str().unwrap()).unwrap_err();
+        assert!(matches!(
+            err,
+            Exc::Other {
+                class: "QuickError",
+                ..
+            }
+        ));
+        assert_eq!(
+            err.to_string(),
+            format!("the index holds no rows for {}", PRESET.join(", "))
+        );
+    }
 
     pub(super) struct FailStageRunner(pub &'static str);
     impl Runner for FailStageRunner {

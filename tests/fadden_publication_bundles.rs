@@ -3,8 +3,7 @@
 
 //! `fadden export_publication_bundles`: ported from
 //! tests/corpus/test_publication_bundle_export.py and
-//! test_publication_bundle_paths.py. The check that a live export leaves the
-//! synthetic fixture unchanged stays with the Python live exporter.
+//! test_publication_bundle_paths.py.
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
@@ -14,7 +13,7 @@ use tax_radar_au::fadden::publication_bundles::{
 };
 use tax_radar_au::fadden::{Exc, Run};
 use tax_radar_au::pyjson::{self, Json};
-use tax_radar_au::pyos::OsError;
+use tax_radar_au::pyos::{OsError, set_fixed_hex as exporter_fixed_hex};
 use tax_radar_au::pypath::PyPath;
 
 #[path = "support/destinations.rs"]
@@ -404,12 +403,25 @@ fn reversing_supported_observations_keeps_sorted_bundle_bytes() {
         .as_array_mut()
         .unwrap()
         .push(second);
-    let forward = build(&baseline, &observation).unwrap();
+    let bytes = |observation: &Value| -> Vec<Vec<u8>> {
+        build_publication_bundles(
+            &j(&baseline),
+            &j(observation),
+            DIGEST,
+            DIGEST,
+            &Json::str("1.0.0"),
+        )
+        .unwrap()
+        .iter()
+        .map(|b| bundle_bytes(b).unwrap())
+        .collect()
+    };
+    let forward = bytes(&observation);
     observation["observations"]
         .as_array_mut()
         .unwrap()
         .reverse();
-    assert_eq!(build(&baseline, &observation).unwrap(), forward);
+    assert_eq!(bytes(&observation), forward);
     assert_eq!(forward.len(), 2);
 }
 
@@ -1103,10 +1115,6 @@ fn staging_collision_preserves_the_existing_directory() {
     assert!(!w.root.join("output").exists());
 }
 
-fn exporter_fixed_hex(value: Option<&str>) {
-    tax_radar_au::pyos::set_fixed_hex(value);
-}
-
 #[test]
 fn linked_staging_is_not_recursively_removed() {
     let w = Work::new();
@@ -1187,51 +1195,6 @@ fn reparse_staging_is_not_recursively_removed() {
     );
     assert!(message(outcome.unwrap_err()).contains("no longer an ordinary directory"));
     assert!(staging.symlink_metadata().is_ok());
-}
-
-// Added for the Part A final review.
-
-#[test]
-fn reversing_observations_keeps_the_exact_bundle_bytes() {
-    let (mut baseline, mut observation) = projected();
-    let mut second_title = baseline["titles"][0].clone();
-    second_title["register_id"] = json!("C2099A00002");
-    baseline["titles"]
-        .as_array_mut()
-        .unwrap()
-        .push(second_title);
-    let mut second = observation["observations"][0].clone();
-    second["register_id"] = json!("C2099A00002");
-    second["observed_register_document_id"] = json!("C2099C00003");
-    second["evidence_id"] = json!("ev-c2099a00002-01");
-    second["evidence_url"] = json!("https://www.legislation.gov.au/C2099A00002/latest/text");
-    observation["expected_register_ids"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!("C2099A00002"));
-    observation["observations"]
-        .as_array_mut()
-        .unwrap()
-        .push(second);
-    let bytes = |observation: &Value| -> Vec<Vec<u8>> {
-        build_publication_bundles(
-            &j(&baseline),
-            &j(observation),
-            DIGEST,
-            DIGEST,
-            &Json::str("1.0.0"),
-        )
-        .unwrap()
-        .iter()
-        .map(|b| bundle_bytes(b).unwrap())
-        .collect()
-    };
-    let forward = bytes(&observation);
-    observation["observations"]
-        .as_array_mut()
-        .unwrap()
-        .reverse();
-    assert_eq!(bytes(&observation), forward);
 }
 
 #[test]

@@ -310,6 +310,7 @@ fn stages_run_in_pipeline_order_with_preset_flag_and_recovery_route() {
     )
     .unwrap();
     assert_eq!(hit, HIT);
+    assert_eq!(runner.calls.last().unwrap()[3..5], SMOKE_QUERY);
     assert!(s.out.join("sources.json").is_file());
     assert!(s.out.join("index.sqlite").is_file());
     assert!(!staging(&s.out).exists());
@@ -540,8 +541,6 @@ fn dated_compilations_reuse_held_versions_detect_overlaps_and_validate_dates() {
     let mut bad_run = Run::default();
     let res = quick_main(&["--bad-flag".into()], &mut bad_run);
     assert!(res.is_err());
-    let _ = OMISSION_REASONS;
-    let _ = SMOKE_QUERY;
 }
 
 #[test]
@@ -680,13 +679,14 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
         }));
     }
     // 5. probe13 for 9th title
+    let ninth_history = json!([
+        {"titleId": ninth, "start": "2026-10-01T00:00:00Z", "end": null, "isCurrent": true, "compilationNumber": "2", "registerId": null},
+        {"titleId": ninth, "start": "2025-01-01T00:00:00Z", "end": "2026-10-01T00:00:00Z", "isCurrent": false, "compilationNumber": "1", "registerId": "C2025C00009"},
+    ]);
     responses.push(json!({
         "status": 200,
         "type": "application/json",
-        "body": json!({"value": [
-            {"titleId": ninth, "start": "2026-10-01T00:00:00Z", "end": null, "isCurrent": true, "compilationNumber": "2", "registerId": null},
-            {"titleId": ninth, "start": "2025-01-01T00:00:00Z", "end": "2026-10-01T00:00:00Z", "isCurrent": false, "compilationNumber": "1", "registerId": "C2025C00009"},
-        ]}).to_string(),
+        "body": json!({"value": ninth_history}).to_string(),
     }));
     // 6. retry13 EPUB for 9th title
     responses.push(json!({
@@ -700,12 +700,14 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
             json!([
                 {"titleId": id, "start": "2024-01-01T00:00:00Z", "end": "2026-10-01T00:00:00Z", "isCurrent": false, "compilationNumber": "1", "registerId": "C2024C00001"}
             ])
-        } else if idx < 8 {
+        } else if idx == 7 {
+            json!([])
+        } else if idx == 8 {
+            ninth_history.clone()
+        } else {
             json!([
                 {"titleId": id, "start": "2024-01-01T00:00:00Z", "end": null, "isCurrent": true, "compilationNumber": "2", "registerId": format!("C2026C0000{}", idx + 1)}
             ])
-        } else {
-            json!([])
         };
         responses.push(json!({
             "status": 200,
@@ -754,6 +756,26 @@ fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilation
         stdout.contains(&format!("AUS_ACCOUNTING_CORPUS_ROOT={}", s.out.display())),
         "{stdout}"
     );
+    // Both titles are omitted. Only the ninth has evidence of a later first version.
+    let sources: Value =
+        serde_json::from_str(&std::fs::read_to_string(s.out.join("sources.json")).unwrap())
+            .unwrap();
+    assert_eq!(
+        sources["unavailable_dates"],
+        json!({(ninth): ["2024-07-01"]})
+    );
+    let omissions = sources["historical_omissions"][0]["omissions"]
+        .as_array()
+        .unwrap();
+    assert_eq!(omissions.len(), 2);
+    for row in omissions {
+        assert!(OMISSION_REASONS.contains(&row["reason"].as_str().unwrap()));
+    }
+    assert_eq!(omissions[0]["register_id"], ordered[7]);
+    assert!(omissions[0].get("first_version_start").is_none());
+    assert_eq!(omissions[1]["register_id"], *ninth);
+    assert_eq!(omissions[1]["first_version_start"], "2025-01-01");
+
     let index_path = s.out.join("index.sqlite");
     assert!(index_path.is_file());
     let dated_dir = s.out.join("compilations").join("2024-07-01");

@@ -30,7 +30,7 @@ use crate::pyio::Lines;
 use crate::pyjson::{self, Json, PyStr, set_field};
 use crate::pyos::{self, OsError, Style};
 use crate::pypath;
-use crate::pyvalue::{self, Key, Stop, dumps_line, str_points, type_name};
+use crate::pyvalue::{self, Key, Stop, dumps_line, type_name};
 
 type P = Vec<u32>;
 
@@ -48,9 +48,7 @@ fn realpath(path: &str) -> Result<String, Exc> {
 }
 
 /// `os.path.abspath(path)`.
-fn abspath(path: &str) -> String {
-    pypath::abspath(path)
-}
+use crate::pypath::abspath;
 
 // ----------------------------------------------------------- test hooks
 
@@ -344,9 +342,7 @@ pub fn reject_unapproved_contacts(
 // ------------------------------------------------------------ rendering
 
 /// `str(value)` for `%s`.
-fn s(value: &Json) -> P {
-    str_points(value)
-}
+use crate::pyvalue::str_points as s;
 
 /// `value or default`.
 fn or<'a>(value: &'a Json, default: &'a Json) -> &'a Json {
@@ -1197,11 +1193,6 @@ pub fn copyxattr(src: &str, dst: &str) -> Result<(), OsError> {
     )
 }
 
-/// `len(text.split())` on a row's text, or the AttributeError a non-str raises.
-fn word_count(text: &Json) -> Result<usize, Exc> {
-    Ok(dist_verify::words(&str_field(text, "split")?))
-}
-
 /// Sections of finalize's README that describe what the distribution leaves
 /// out (the staleness checker, `build/` and the EPUBs), each with the text that
 /// replaces it here. finalize's tests check the headings are in its template.
@@ -1538,6 +1529,16 @@ struct Paths {
     policy: String,
 }
 
+fn check_set_element(value: &Json) -> Result<(), Exc> {
+    if matches!(value, Json::Array(_) | Json::Object(_)) {
+        return Err(Exc::Type(format!(
+            "cannot use '{0}' as a set element (unhashable type: '{0}')",
+            type_name(value)
+        )));
+    }
+    Ok(())
+}
+
 /// `_build_distribution(staging)`.
 fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(), Exc> {
     let approved = pii::load_contact_allowlist(&paths.policy)?;
@@ -1556,12 +1557,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     let mut licensed: Vec<(String, Json)> = Vec::new();
     for t in &source_titles {
         let value = getitem(t, "register_id")?;
-        if matches!(value, Json::Array(_) | Json::Object(_)) {
-            return Err(Exc::Type(format!(
-                "cannot use '{0}' as a set element (unhashable type: '{0}')",
-                type_name(value)
-            )));
-        }
+        check_set_element(value)?;
         if value
             .as_str()
             .is_some_and(|v| LICENCE_EXCLUDED.contains(&v))
@@ -1580,12 +1576,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         .chain(licensed.iter().map(|(k, _)| k.clone()))
         .collect();
     let in_removed = |value: &Json| -> Result<bool, Exc> {
-        if matches!(value, Json::Array(_) | Json::Object(_)) {
-            return Err(Exc::Type(format!(
-                "cannot use '{0}' as a set element (unhashable type: '{0}')",
-                type_name(value)
-            )));
-        }
+        check_set_element(value)?;
         Ok(value.as_str().is_some_and(|v| removed.contains(v)))
     };
 
@@ -1640,7 +1631,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
             )
             .clone();
             kept_rows += 1;
-            let words = word_count(&text)?;
+            let words = dist_verify::words(&str_field(&text, "split")?);
             kept_words += words;
             rows_by_coll.add(&coll, 1)?;
             words_by_coll.add(&coll, words)?;
@@ -1939,6 +1930,7 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
     write_text(&child(staging, &["INDEX.md"])?, &pts(&txt))?;
 
     let mut rd = crate::pyio::read_text(&child(&paths.root, &["README.md"])?)?;
+    let rulings_docs = rulings.as_ref().map_or(0, |p| p.documents);
     // Compare original sections before global rewrites can erase custom text.
     rd = replace_sections(
         &rd,
@@ -1948,6 +1940,16 @@ fn build_distribution(paths: &Paths, staging: &str, run: &mut Run) -> Result<(),
         "README.md",
         run,
     )?;
+    if rulings_docs > 0 {
+        if rd.starts_with(README_TITLE) || rd.contains(super::finalize::LEGISLATION_ONLY) {
+            rd = super::finalize::with_rulings_limits(&rd, rulings_docs)?;
+        } else {
+            run.print(
+                "README.md: legislation-only paragraph left as given, since it does not open as \
+                 finalize writes it",
+            );
+        }
+    }
     rd = sub_all(
         &format!("{} in-force principal titles", source_titles.len()),
         &format!("{} in-force principal titles", titles.len()),

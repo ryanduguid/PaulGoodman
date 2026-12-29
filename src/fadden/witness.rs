@@ -29,32 +29,28 @@ mod word;
 
 const TOLERANCE: &str = "the <w:noBreakHyphen/> element in a Word section number reads as '-'";
 
-fn refuse(message: impl Into<String>) -> Exc {
-    Exc::value(message)
-}
-
 /// The sampled titles as (register id, name), in register id order. A list
 /// that is empty, or holds an invalid id, a title without a name or a
 /// repeated id, is refused.
 pub fn load_sample(path: &str) -> Result<Vec<(String, Json)>, Exc> {
     let sample = pyjson::loads_standard(&crate::pyio::read_text(path)?).map_err(json_error)?;
     let Json::Array(items) = &sample else {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{path}: the sample must be a JSON list of titles"
         )));
     };
     if items.is_empty() {
-        return Err(refuse(format!("{path}: the sample lists no titles")));
+        return Err(Exc::value(format!("{path}: the sample lists no titles")));
     }
     let mut titles = BTreeMap::new();
     for item in items {
         let rid = register_id(item.get("id").unwrap_or(&Json::Null))
-            .map_err(|e| refuse(format!("{path}: {e}")))?;
+            .map_err(|e| Exc::value(format!("{path}: {e}")))?;
         let Some(name @ Json::Str(_)) = item.get("name") else {
-            return Err(refuse(format!("{path}: {rid} has no name")));
+            return Err(Exc::value(format!("{path}: {rid} has no name")));
         };
         if titles.insert(rid.clone(), name.clone()).is_some() {
-            return Err(refuse(format!("{path}: {rid} is listed twice")));
+            return Err(Exc::value(format!("{path}: {rid} is listed twice")));
         }
     }
     Ok(titles.into_iter().collect())
@@ -75,13 +71,13 @@ fn listed(row: &Json, key: &str) -> Option<String> {
 fn listing_rows(path: &str) -> Result<Vec<Json>, Exc> {
     let listing = pyjson::loads_standard(&crate::pyio::read_text(path)?).map_err(json_error)?;
     if listing.get("@odata.nextLink").is_some() {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{path} is one page of a longer listing (it has @odata.nextLink); filter it to the compilation's start date so it fits on one page"
         )));
     }
     match listing.get("value") {
         Some(Json::Array(rows)) => Ok(rows.clone()),
-        _ => Err(refuse(format!(
+        _ => Err(Exc::value(format!(
             "{path}: not a documents listing (no \"value\" list)"
         ))),
     }
@@ -104,7 +100,7 @@ fn version_document(
 ) -> Result<Option<Document>, Exc> {
     let title = listed(row, "titleId");
     if title.as_deref() != Some(rid) {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{path} lists a document of {}, not {rid}",
             title.as_deref().unwrap_or("no title")
         )));
@@ -120,7 +116,7 @@ fn version_document(
         Some("Word") => Some(Document::Word(
             listed(row, "volumeNumber")
                 .and_then(|v| v.parse::<u32>().ok())
-                .ok_or_else(|| refuse(format!("{path}: a Word row has no volumeNumber")))?,
+                .ok_or_else(|| Exc::value(format!("{path}: a Word row has no volumeNumber")))?,
         )),
         _ => None,
     })
@@ -159,19 +155,21 @@ fn listed_volumes(
         match version_document(row, path, rid, &version)? {
             Some(Document::Epub) => epubs += 1,
             Some(Document::Word(volume)) if volumes.contains(&volume) => {
-                return Err(refuse(format!("{path} lists Word volume {volume} twice")));
+                return Err(Exc::value(format!(
+                    "{path} lists Word volume {volume} twice"
+                )));
             }
             Some(Document::Word(volume)) => volumes.push(volume),
             None => {}
         }
     }
     if epubs != 1 {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{path} lists {epubs} EPUB rows of {described}, the version download fetches; it must list exactly 1"
         )));
     }
     if volumes.is_empty() {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{path} lists no Word document of {described}"
         )));
     }
@@ -211,7 +209,7 @@ fn sidecar_text(meta: &Json, key: &str, side: &str) -> Result<String, Exc> {
         .and_then(Json::as_str)
         .filter(|s| !s.is_empty())
         .map(str::to_string)
-        .ok_or_else(|| refuse(format!("{side} records no {key}")))
+        .ok_or_else(|| Exc::value(format!("{side} records no {key}")))
 }
 
 /// The `.docx` files in a title's Word directory, which must be exactly the
@@ -226,20 +224,20 @@ fn volume_files(volumes_dir: &str, expected: &[String]) -> Result<Vec<String>, E
             .map_err(os_error)?
             .file_name()
             .into_string()
-            .map_err(|_| refuse(format!("{volumes_dir}: a file name is not valid Unicode")))?;
+            .map_err(|_| Exc::value(format!("{volumes_dir}: a file name is not valid Unicode")))?;
         if name.ends_with(".docx") {
             names.push(name);
         }
     }
     names.sort();
     if let Some(extra) = names.iter().find(|n| !expected.contains(n)) {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{volumes_dir}: {extra} is not a Word volume documents.json lists ({})",
             expected.join(", ")
         )));
     }
     if let Some(missing) = expected.iter().find(|n| !names.contains(n)) {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{volumes_dir}: documents.json lists {missing}, which is missing"
         )));
     }
@@ -253,18 +251,18 @@ fn volume_sections(path: &str, number: &str, rid: &str, sampled: &str) -> Result
     match volume.compilation {
         Some(found) if found == number => {}
         Some(found) => {
-            return Err(refuse(format!(
+            return Err(Exc::value(format!(
                 "{path} is compilation {found}; the EPUB is compilation {number}"
             )));
         }
         None => {
-            return Err(refuse(format!(
+            return Err(Exc::value(format!(
                 "{path} records no CompilationNumber, so it cannot be matched to the EPUB's compilation"
             )));
         }
     }
     if volume.title.as_deref() != Some(sampled) {
-        return Err(refuse(format!(
+        return Err(Exc::value(format!(
             "{path} is titled {}; the sample names {rid} {sampled}",
             volume
                 .title
@@ -396,7 +394,7 @@ fn witness(
     for (rid, name) in load_sample(sample)? {
         titles.push(
             witness_title(&rid, &name, epub_dir, word_dir)
-                .map_err(|e| refuse(format!("{rid}: {e}")))?,
+                .map_err(|e| Exc::value(format!("{rid}: {e}")))?,
         );
     }
     write_json_atomic(out, &report(&titles), Some(1), 8)?;
