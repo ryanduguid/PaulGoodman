@@ -496,7 +496,7 @@ mod tests {
     }
 
     #[test]
-    fn check_preset_uses_index_search_and_checks_exact_membership() {
+    fn check_preset_uses_index_search_and_accepts_complete_or_superset() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("index.sqlite");
         let conn = write_indexed_rows(&path, &PRESET);
@@ -521,7 +521,11 @@ mod tests {
         extra.push("C1999A00001");
         drop(write_indexed_rows(&extra_path, &extra));
         assert!(check_preset(extra_path.to_str().unwrap()).is_ok());
+    }
 
+    #[test]
+    fn check_preset_reports_missing_ids_for_partial_or_empty_index() {
+        let dir = tempfile::tempdir().unwrap();
         let partial_path = dir.path().join("partial.sqlite");
         let mut partial: Vec<&str> = PRESET[1..PRESET.len() - 1].to_vec();
         partial.push("C1999A00002");
