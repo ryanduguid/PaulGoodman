@@ -41,45 +41,52 @@ AI agents reach a finished build through the [`aus-accounting-mcp`](https://gith
 
 ### Give an agent the law from the published snapshot
 
-Release [`corpus-2026-12-22`](https://github.com/ryanduguid/PaulGoodman/releases/tag/corpus-2026-12-22) carries one 46.1 MB archive with a `SHA256SUMS` file: 9 principal tax Acts at their current compilation on 22 December 2026 (9,439 section rows, 1,664 rate rows), the compilations of those Acts in force on each 1 July from 2020 to 2026 that the Register publishes, and 1,513 paragraph rows from 16 ATO rulings, determinations and practical compliance guidelines captured on 22 December 2026. Download, verify and unpack it outside any checkout. On Linux (on macOS, use `shasum -a 256 -c SHA256SUMS` for the third line):
+[Get the 26 December 2026 snapshot](https://github.com/ryanduguid/PaulGoodman/releases/tag/corpus-2026-12-26) to search 15 Acts and 9 legislative instruments without building a corpus. The 79.0 MB archive includes 10,784 section rows and 1,894 rate rows from the editions checked that day, 139 earlier compilations and 1,513 paragraphs from 16 ATO documents captured on 27 December 2026 (AEDT).
+
+Start in an empty folder outside any checkout with the [GitHub CLI](https://cli.github.com/) signed in. On Linux, run the block below. On macOS, use `shasum -a 256 -c SHA256SUMS &&` for the third line.
 
 ```bash
-curl -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/au-tax-legislation-corpus-dist-2026-12-22.tar.gz
-curl -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/SHA256SUMS
-sha256sum -c SHA256SUMS
-gh release verify-asset corpus-2026-12-22 au-tax-legislation-corpus-dist-2026-12-22.tar.gz -R ryanduguid/PaulGoodman
-tar -xzf au-tax-legislation-corpus-dist-2026-12-22.tar.gz
+curl -fLO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-26/au-tax-legislation-corpus-dist-2026-12-26.tar.gz &&
+curl -fLO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-26/SHA256SUMS &&
+sha256sum -c SHA256SUMS &&
+gh release verify-asset corpus-2026-12-26 au-tax-legislation-corpus-dist-2026-12-26.tar.gz -R ryanduguid/PaulGoodman &&
+tar -xzf au-tax-legislation-corpus-dist-2026-12-26.tar.gz
 ```
 
-In PowerShell on Windows, with the `curl.exe` and `tar.exe` that Windows 10 and 11 include:
+On Windows 10 or 11, run this block in PowerShell.
 
 ```powershell
-curl.exe -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/au-tax-legislation-corpus-dist-2026-12-22.tar.gz
-curl.exe -LO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-22/SHA256SUMS
-$expected = (Get-Content SHA256SUMS).Split(' ')[0]
-if ((Get-FileHash au-tax-legislation-corpus-dist-2026-12-22.tar.gz -Algorithm SHA256).Hash -ne $expected) { throw 'checksum mismatch' }
-gh release verify-asset corpus-2026-12-22 au-tax-legislation-corpus-dist-2026-12-22.tar.gz -R ryanduguid/PaulGoodman
-if ($LASTEXITCODE -ne 0) { throw 'not the release asset' }
-tar.exe -xzf au-tax-legislation-corpus-dist-2026-12-22.tar.gz
+& {
+    $ErrorActionPreference = 'Stop'
+    curl.exe -fLO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-26/au-tax-legislation-corpus-dist-2026-12-26.tar.gz
+    if ($LASTEXITCODE -ne 0) { throw 'archive download failed' }
+    curl.exe -fLO https://github.com/ryanduguid/PaulGoodman/releases/download/corpus-2026-12-26/SHA256SUMS
+    if ($LASTEXITCODE -ne 0) { throw 'checksums download failed' }
+    $expected = (Get-Content SHA256SUMS).Split(' ')[0]
+    if ((Get-FileHash au-tax-legislation-corpus-dist-2026-12-26.tar.gz -Algorithm SHA256).Hash -ne $expected) { throw 'checksum mismatch' }
+    gh release verify-asset corpus-2026-12-26 au-tax-legislation-corpus-dist-2026-12-26.tar.gz -R ryanduguid/PaulGoodman
+    if ($LASTEXITCODE -ne 0) { throw 'not the release asset' }
+    tar.exe -xzf au-tax-legislation-corpus-dist-2026-12-26.tar.gz
+    if ($LASTEXITCODE -ne 0) { throw 'extraction failed' }
+}
 ```
 
-Do not unpack the archive if a check fails. `gh release verify-asset` needs a signed-in [GitHub CLI](https://cli.github.com/). It proves that the file belongs to this release, not how the archive was built.
+Both blocks stop before extraction if a download or check fails. `gh release verify-asset` confirms the file belongs to this release. It does not establish how the archive was built.
 
-Then add the [`aus-accounting-mcp`](https://github.com/ryanduguid/australian-accounting/tree/main/apps/aus-accounting-mcp) server, which needs Python 3.14+ and [uv](https://docs.astral.sh/uv/), with `AUS_ACCOUNTING_CORPUS_ROOT` set to the unpacked `dist` folder and `AUS_ACCOUNTING_RULINGS_ROOT` to its `rulings` folder. Run one of these from the folder that holds `dist` (in PowerShell, write `"$PWD\dist"` and `"$PWD\dist\rulings"`):
+Install the [`aus-accounting-mcp` 1.0.2 executable](https://github.com/ryanduguid/australian-accounting/releases/tag/aus-accounting-mcp/v1.0.2) for your platform and put it on your `PATH`. Set `AUS_ACCOUNTING_CORPUS_ROOT` to the unpacked `dist` folder and `AUS_ACCOUNTING_RULINGS_ROOT` to its `rulings` folder. From the folder containing `dist`, run the command for your client. In PowerShell use `"$PWD\dist"` and `"$PWD\dist\rulings"`.
 
 ```bash
-claude mcp add --scope user aus-accounting -e AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" -e AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" -- uvx --from 'aus-accounting-mcp==0.16.0' aus-accounting-mcp
-codex mcp add aus-accounting --env AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" --env AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" -- uvx --from 'aus-accounting-mcp==0.16.0' aus-accounting-mcp
+claude mcp add --scope user aus-accounting -e AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" -e AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" -- aus-accounting-mcp
+codex mcp add aus-accounting --env AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" --env AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" -- aus-accounting-mcp
 ```
 
-For Claude Desktop and other hosts that read a JSON file, add this entry with the absolute path of `dist`, then restart the host:
+For Claude Desktop and other hosts that read a JSON file, set both folder paths in the entry below. Use the executable’s full path if the host cannot find it. Restart the host after saving.
 
 ```json
 {
   "mcpServers": {
     "aus-accounting": {
-      "command": "uvx",
-      "args": ["--from", "aus-accounting-mcp==0.16.0", "aus-accounting-mcp"],
+      "command": "aus-accounting-mcp",
       "env": {
         "AUS_ACCOUNTING_CORPUS_ROOT": "/absolute/path/to/dist",
         "AUS_ACCOUNTING_RULINGS_ROOT": "/absolute/path/to/dist/rulings"
@@ -89,11 +96,13 @@ For Claude Desktop and other hosts that read a JSON file, add this entry with th
 }
 ```
 
-To check the folders before asking anything, run the server's `doctor` with the same settings: `AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" uvx --from 'aus-accounting-mcp==0.16.0' aus-accounting-mcp doctor` (in PowerShell, set `$env:AUS_ACCOUNTING_CORPUS_ROOT` and `$env:AUS_ACCOUNTING_RULINGS_ROOT` first). It reports `9439 section rows in 9 title indexes, 1664 rate rows` and `1513 paragraph rows from 16 documents in 1 runs, 0 documents withheld`. `search_tax_legislation`, `read_tax_legislation_section`, `define_tax_term`, `search_tax_rates`, `search_ato_rulings` and `read_ato_ruling` then answer from those folders ([evidence](docs/build-evidence.md#published-snapshot-as-an-mcp-corpus)).
+Check both folders with `AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" AUS_ACCOUNTING_RULINGS_ROOT="$PWD/dist/rulings" aus-accounting-mcp doctor`. In PowerShell, set `$env:AUS_ACCOUNTING_CORPUS_ROOT` and `$env:AUS_ACCOUNTING_RULINGS_ROOT` first, then run `aus-accounting-mcp doctor`. For this snapshot, expect 10,784 section rows in 24 title indexes, 1,894 rate rows and 1,513 paragraphs from 16 ATO documents. The [reader checks](docs/build-evidence.md#published-snapshot-as-an-mcp-corpus) cover `search_tax_legislation`, `read_tax_legislation_section`, `define_tax_term`, `search_tax_rates`, `search_ato_rulings` and `read_ato_ruling`.
 
-Without the server, an agent that can run commands uses this repository's own `fadden` binary ([Install a release binary](#install-a-release-binary) or [Build from source](#build-from-source)): `fadden search build dist --out law.sqlite` indexes the snapshot's Acts once, then `fadden search query`, `define`, `refs` and `cite-check` answer from `law.sqlite`, each with `--json`. `cite-check` is the check for another assistant's answer: for the citations it recognises ([the forms it reads](BUILD.md#searching-a-built-corpus)), it reports whether each cited section is held and whether each quotation is in it. It says how many it read and can miss others, so a person still reads the draft. `unread` means 'check this by hand', as for a regulation, an ATO ruling or a section with no Act beside it. A number in a listed shape that is not a citation, such as a date, an amount or `clause 5 of the lease`, is `skipped`, with no effect on the exit code. Any other number it reads, such as 5 in `5 clients`, is `unread`. It exits 0 only if it read at least 1 citation, found no fault and left nothing unread ([exit codes](BUILD.md#searching-a-built-corpus)).
+You can also [install `fadden`](#install-a-release-binary) or [build it from source](#build-from-source). Run `fadden search build dist --out law.sqlite` to index the snapshot's Acts and instruments once. Then use `fadden search query`, `define`, `refs` and `cite-check` on `law.sqlite`, each with `--json`. For [citations it recognises](BUILD.md#searching-a-built-corpus), `cite-check` reports whether the index holds the cited section and whether the quotation appears there. It says how many it read and can miss others, so a person still reads the draft. `unread` means 'check this by hand', as for a regulation, an ATO ruling or a section with no Act beside it. A number in a listed shape that is not a citation, such as a date, an amount or `clause 5 of the lease`, is `skipped`, with no effect on the exit code. Any other number it reads, such as 5 in `5 clients`, is `unread`. It exits 0 only if it read at least 1 citation, found no fault and left nothing unread ([exit codes](BUILD.md#searching-a-built-corpus)).
 
-The snapshot is a finding aid derived from the Register's EPUB reading view and the ATO's Legal Database, not authorised text or tax advice. It holds no instruments or cases, only the rulings listed in the release notes, and a later amendment can outdate it. For past dates it holds the compilations in force on each 1 July, not every compilation: from 1 July 2020 to 22 December 2026 it covers about 23% of days for the Income Tax Assessment Act 1997 and 17% for the Taxation Administration Act 1953, and no 30 June from 2021 to 2026 for either. For a balance-date question on those Acts, read the compilation in force on that date on the Register. [`quick`](#search-real-law-from-an-empty-folder) builds the current compilations instead. Its legislation is licensed CC BY 4.0 by the Federal Register of Legislation, and its rulings rows are reproduced under the ATO's copyright notice, with the attribution and notices in the release notes and the archive.
+**Dates and limits.** For each of these 24 titles, the snapshot covers 30 June from 2021 to 2026 and 1 July from 2020 to 2026 where the title was in force. The reader returned a passage for 296 of the 312 requests. The other 16 predate the first versions of 4 instruments. For other dates, check the compilation dates on the returned row. A later amendment can change the answer. [`quick`](#search-real-law-from-an-empty-folder) builds 9 principal Acts locally by default.
+
+Use the snapshot to find sources. It contains no cases and provides neither authorised text nor tax advice. Check the compilation on the Register and each ATO document's status before relying on it. The Federal Register of Legislation licenses the legislation under CC BY 4.0. The ATO's copyright notice covers the rulings rows. The release notes and archive contain the attribution and notices.
 
 ### Install a release binary
 
@@ -159,7 +168,13 @@ not quotation matches. `--exact` matches only the words as typed. See
 
 `python -m fadden quick --out <empty folder>` builds and indexes 9 principal Acts on your machine and prints the `AUS_ACCOUNTING_CORPUS_ROOT` setting for the MCP server, which then answers `search_tax_legislation` from that folder. One run on 6 November 2026 took 116 seconds on a Windows desktop PC, 90 of them the Crawl-delay ([evidence](docs/build-evidence.md#one-command-preset-build)). It fetches each Act from the Register, builds beside that folder, moves the result in only once all 9 Acts are indexed and publishes nothing. The command needs network access; [BUILD.md](BUILD.md#one-command-preset-build) lists the Acts.
 
-To answer for a past date or income year from the text of the time, add `--in-force-on YYYY-MM-DD` (repeatable): the build also holds each Act's compilation in force on that date under `compilations/<date>/`. An Act whose Register history does not reach the date is listed and left out; on 14 November 2026 the Income Tax Assessment Act 1997's reached back to 1 July 2020. The search index holds only the current compilations, so only a reader of `compilations/` answers from the earlier ones; the `corpus-2026-12-22` snapshot holds those of each 1 July from 2020 to 2026 that the Register publishes ([BUILD.md](BUILD.md#earlier-compilations)). To see what changed in a provision between 2 dates, `fadden diff ROOT REGISTER_ID SECTION FROM_DATE TO_DATE` names the compilation in force on each date and prints a line diff of the section between them; when both dates fall in one compilation it says so and lists the windows the corpus holds, and it refuses a date no held compilation covers. `fadden diff_title ROOT REGISTER_ID FROM_DATE TO_DATE` does the same for a whole title: it lists the sections added, removed and changed between the 2 dates, each with its heading and no text, and `fadden diff` on a section then shows the text. It matches sections on container and label, so a section that moved or whose container was retitled appears as removed and added, and a closing note names it.
+For a local build, add `--in-force-on YYYY-MM-DD` for each past date you need. Earlier compilations go under `compilations/<date>/`. The build lists and omits Acts whose Register history does not reach the date. On 14 November 2026 the Register’s history for the Income Tax Assessment Act 1997 reached back to 1 July 2020.
+
+The search index covers current compilations only. To read earlier ones, use a reader that checks `compilations/`. The [published snapshot](#give-an-agent-the-law-from-the-published-snapshot) covers 30 June from 2021 to 2026 and 1 July from 2020 to 2026 for the titles then in force. See [earlier compilations](BUILD.md#earlier-compilations).
+
+To compare 2 dates, run `fadden diff ROOT REGISTER_ID SECTION FROM_DATE TO_DATE`. It names each compilation and shows the lines that changed. If both dates fall in one compilation, it says so and lists the periods held. It refuses dates outside those periods.
+
+For a whole title, `fadden diff_title ROOT REGISTER_ID FROM_DATE TO_DATE` lists added, removed and changed sections by heading. Use `fadden diff` for the text. It matches sections by container and label. Moving a section or renaming its container can make it appear as both removed and added. A closing note names that section.
 
 ### Querying as at a date
 
@@ -191,7 +206,7 @@ Titles against 2099-06-30: 0 captured, 1 before_compilation, 0 superseded, 0 aft
 
 The corpus builder (`python -m fadden`) produces retrieval material from Commonwealth legislation. Its `rulings` stage derives paragraph JSONL from named ATO rulings and related documents under the ATO's reuse notice ([docs/rulings.md](docs/rulings.md)), using an RSS target list (`rulings_targets`), the reviewed candidate list in `fadden/rulings_targets.json` (`fadden/rulings_manifest.json`) or a hand-written list. The change-review queue (`tax-radar-au`) consumes a reviewed observation contract and raises items for a person to assess. Documented network access is 7 builder stages that reach the Federal Register, `quick`, which runs some of them, `rulings` and `rulings_targets`, which reach the ATO Legal Database, and `state`, which fetches named Queensland and Tasmanian revenue legislation; the review queue itself makes no network request.
 
-**Package lifecycle:** source-only. The builder is not published to PyPI; code releases carry source archives and, after `v0.9.0`, [executables](#install-a-release-binary), not a builder wheel. Corpus snapshots are separate `corpus-` releases, such as [`corpus-2026-12-22`](#give-an-agent-the-law-from-the-published-snapshot). The queue has its own package identity; this source install does not download legislation.
+**Package lifecycle:** source-only. The builder is not published to PyPI. Code releases carry source archives and, after `v0.9.0`, [executables](#install-a-release-binary). Corpus snapshots are separate `corpus-` releases, such as [`corpus-2026-12-26`](#give-an-agent-the-law-from-the-published-snapshot). The queue has its own package identity. Installing from source does not download legislation.
 
 ## Guides and reference
 
@@ -236,3 +251,5 @@ Ryan Duguid's original code is licensed under the [Apache License, Version 2.0](
 ---
 
 <p align="center"><sub>Shelved in the Croft Manor library, minus the traps.<br>Reusing this code? See <a href="NOTICE">NOTICE</a> for attribution. AI agents: see <a href="https://github.com/ryanduguid/PaulGoodman/blob/main/AGENTS.md#reusing-this-code">AGENTS.md</a> and <a href="https://github.com/ryanduguid/PaulGoodman/blob/main/llms.txt">llms.txt</a>.<br>Made in Newcastle, Australia by <a href="https://duguid.com.au/">Ryan Duguid</a>.</sub></p>
+
+<!-- Acts 13:9. Better call Paul. -->

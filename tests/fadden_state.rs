@@ -207,6 +207,31 @@ fn a_title_the_list_does_not_expect_is_refused() {
 }
 
 #[test]
+fn an_empty_last_cell_does_not_take_the_next_rows_text() {
+    let xml = STRUCTURED
+        .replace("<block><txt>nil</txt></block>", "")
+        .replace("<tbody>", "<tbody><row><entry/><entry/></row>");
+    let parsed = state::parse(&xml, "act-2099-001", "Sample Duties Act 2099").unwrap();
+    assert_eq!(parsed.rows[1].text, "Value up to $10 |\n\nmore | $1");
+}
+
+#[test]
+fn an_empty_heading_does_not_take_the_sections_text() {
+    let xml = STRUCTURED.replace("<heading>Rate of duty</heading>", "<heading/>");
+    let parsed = state::parse(&xml, "act-2099-001", "Sample Duties Act 2099").unwrap();
+    assert_eq!(parsed.rows[0].heading, "8");
+    assert!(parsed.rows[0].text.starts_with("(1) Duty is payable"));
+    assert_eq!(parsed.rows[1].heading, "Schedule 1 Rates");
+}
+
+#[test]
+fn robots_rules_survive_a_byte_order_mark_and_an_unusable_crawl_delay() {
+    let robots = Robots::parse("\u{feff}User-agent: *\nDisallow: /secret\nCrawl-delay: inf\n");
+    assert!(!robots.allows("/secret/x"));
+    assert_eq!(robots.crawl_delay, None);
+}
+
+#[test]
 fn robots_rules_follow_the_longest_match_and_the_agents_own_group() {
     let robots = Robots::parse(
         "User-agent: *\nDisallow: /admin/\nDisallow: /view/pdf/\nAllow: /view/pdf/ok$\n\

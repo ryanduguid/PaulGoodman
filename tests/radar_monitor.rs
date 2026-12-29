@@ -1506,3 +1506,36 @@ fn unsupported_observation_schema_version_is_rejected() {
         );
     }
 }
+
+#[test]
+fn indexed_mappings_preserve_order_and_require_matching_collection() {
+    let dir = tempdir().unwrap();
+    let mut mapping = payload("mappings", "sample-source-skill-map.json");
+    let first = mapping["entries"][0].clone();
+    let mut second = first.clone();
+    second["mapping_id"] = json!("map-second-match");
+    second["skill_ref"] = json!("skill-second");
+    let mut wrong_collection = first.clone();
+    wrong_collection["mapping_id"] = json!("map-wrong-collection");
+    wrong_collection["collection"] = json!("LegislativeInstrument");
+    mapping["entries"] = json!([first, wrong_collection, second]);
+    let queue = compare_fixtures(dir.path(), None, None, Some(&mapping)).unwrap();
+    let items = queue["items"].as_array().unwrap();
+    let matched = items
+        .iter()
+        .find(|item| !item["impact_candidates"].as_array().unwrap().is_empty())
+        .expect("mapped item");
+    let ids: Vec<&str> = matched["impact_candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["mapping_id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            mapping["entries"][0]["mapping_id"].as_str().unwrap(),
+            "map-second-match"
+        ]
+    );
+}

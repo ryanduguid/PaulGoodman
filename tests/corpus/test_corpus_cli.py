@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import importlib.util
 import io
 import re
@@ -13,8 +12,6 @@ from unittest import mock
 
 from fadden import STAGES
 from fadden.__main__ import main
-from fadden.export_live_evidence_bundles import LiveEvidenceBundleError
-from fadden.export_live_evidence_bundles import main as export_live_evidence_main
 
 
 class FaddenCliTests(unittest.TestCase):
@@ -39,29 +36,6 @@ class FaddenCliTests(unittest.TestCase):
             with self.subTest(stage=stage):
                 importlib.import_module(f"fadden.{stage}")
 
-    def test_live_evidence_stages_run_the_binary_and_never_fall_back_to_python(self) -> None:
-        import fadden.__main__ as dispatcher
-
-        for stage in ("capture_register", "export_live_evidence_bundles"):
-            with self.subTest(stage=stage), \
-                    mock.patch(f"fadden.{stage}.main") as python_stage, \
-                    mock.patch.object(dispatcher, "rust_binary", return_value="fadden-bin"), \
-                    mock.patch.object(dispatcher.subprocess, "run") as run:
-                run.return_value.returncode = 0
-                self.assertEqual(main([stage, "--", "a.json", "--out", "out"]), 0)
-                self.assertEqual(run.call_args.args[0], ["fadden-bin", stage, "a.json", "--out", "out"])
-                python_stage.assert_not_called()
-            # No binary: exit 1 with the build command, and the Python stage is not run.
-            with self.subTest(stage=stage, binary=None), \
-                    mock.patch(f"fadden.{stage}.main") as python_stage, \
-                    mock.patch.object(dispatcher, "rust_binary", return_value=None), \
-                    mock.patch.object(dispatcher.subprocess, "run") as run, \
-                    mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
-                self.assertEqual(main([stage, "--", "a.json", "--out", "out"]), 1)
-                self.assertIn(f"the {stage} stage is the Rust fadden binary", stderr.getvalue())
-                python_stage.assert_not_called()
-                run.assert_not_called()
-
     def test_the_dispatcher_sends_the_binary_exactly_the_stages_it_runs(self) -> None:
         import fadden.__main__ as dispatcher
 
@@ -76,13 +50,11 @@ class FaddenCliTests(unittest.TestCase):
     def test_an_unknown_stage_is_refused_before_anything_runs(self) -> None:
         import fadden.__main__ as dispatcher
 
-        with mock.patch("fadden.capture_register.main") as python_stage, \
-                mock.patch.object(dispatcher.subprocess, "run") as run, \
+        with mock.patch.object(dispatcher.subprocess, "run") as run, \
                 mock.patch("sys.stderr", new_callable=io.StringIO), \
                 self.assertRaises(SystemExit) as raised:
             main(["capture_registers", "a.json"])
         self.assertEqual(raised.exception.code, 2)
-        python_stage.assert_not_called()
         run.assert_not_called()
 
     def test_rust_stages_run_the_fadden_binary_with_their_arguments(self) -> None:
@@ -174,34 +146,6 @@ class FaddenCliTests(unittest.TestCase):
                 "quick",
             ),
         )
-
-    def test_live_export_usage_errors_return_two_and_contract_errors_return_one(self) -> None:
-        """The stage keeps parser failures distinct from bounded exporter failures."""
-        with self.assertRaises(SystemExit) as usage:
-            export_live_evidence_main(["capture-only"])
-        self.assertEqual(usage.exception.code, 2)
-
-        stderr = io.StringIO()
-        with mock.patch(
-            "fadden.export_live_evidence_bundles.export_live_evidence_bundles",
-            side_effect=LiveEvidenceBundleError("output directory must not already exist"),
-        ), contextlib.redirect_stderr(stderr):
-            result = export_live_evidence_main(["capture", "--out", "output"])
-
-        self.assertEqual(result, 1)
-        self.assertEqual(stderr.getvalue(), "error: output directory must not already exist\n")
-
-    def test_live_export_raw_filesystem_error_is_bounded(self) -> None:
-        """No raw filesystem exception may escape the command-line boundary."""
-        stderr = io.StringIO()
-        with mock.patch(
-            "fadden.export_live_evidence_bundles.export_live_evidence_bundles",
-            side_effect=OSError("private path must not leak"),
-        ), contextlib.redirect_stderr(stderr):
-            result = export_live_evidence_main(["capture", "--out", "output"])
-
-        self.assertEqual(result, 1)
-        self.assertEqual(stderr.getvalue(), "error: live evidence export failed\n")
 
 
 if __name__ == "__main__":

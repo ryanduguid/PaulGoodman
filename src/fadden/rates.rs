@@ -135,9 +135,7 @@ fn pstr(points: P) -> Json {
 
 /// The text a pattern searches: a lone surrogate, which none of these
 /// patterns names, stands in as U+FFFD so `.` still matches it.
-fn searchable(points: &[u32]) -> String {
-    pyvalue::points_lossy(points)
-}
+use crate::pyvalue::points_lossy as searchable;
 
 fn search(pattern: &str, flags: u8, points: &[u32]) -> bool {
     pyre::re(pattern, flags).is_match(&searchable(points))
@@ -186,7 +184,16 @@ fn fraction_tail(text: &[u32], index: usize) -> usize {
     index
 }
 
-/// `money_values(text)`: well-formed dollar amounts.
+/// Where a `million` or `billion` ends that scales the number ending at `index`.
+fn scale_tail(text: &[u32], index: usize) -> usize {
+    let mut word = index;
+    while word < text.len() && is_space(text[word]) {
+        word += 1;
+    }
+    word_end(text, word, &["million", "billion"]).unwrap_or(index)
+}
+
+/// `money_values(text)`: well-formed dollar amounts, each with its `million` or `billion`.
 pub fn money_values(text: &[u32]) -> Vec<P> {
     let mut values = Vec::new();
     let mut index = 0;
@@ -205,7 +212,7 @@ pub fn money_values(text: &[u32]) -> Vec<P> {
         if index == number_start {
             continue;
         }
-        index = fraction_tail(text, index);
+        index = scale_tail(text, fraction_tail(text, index));
         values.push(text[start..index].to_vec());
     }
     values
@@ -260,12 +267,14 @@ fn contains(haystack: &[u32], needle: &str) -> bool {
         .any(|w| w == needle.as_slice())
 }
 
-fn starts_with_ownership_word(text: &[u32], index: usize) -> bool {
-    ["stake", "subsidiary", "interest"].iter().any(|word| {
+/// Where the 1 of `words` that starts at `index` ends.
+fn word_end(text: &[u32], index: usize, words: &[&str]) -> Option<usize> {
+    words.iter().find_map(|word| {
         let word = pts(word);
         let end = index + word.len();
-        text.get(index..end) == Some(word.as_slice())
-            && (end == text.len() || !py::is_alpha(text[end]))
+        let whole = text.get(index..end) == Some(word.as_slice())
+            && (end == text.len() || !py::is_alpha(text[end]));
+        whole.then_some(end)
     })
 }
 
@@ -294,7 +303,7 @@ pub fn is_ownership_test(text: &[u32]) -> bool {
     percentage_matches(text).into_iter().any(|(_, _, end)| {
         end < text.len()
             && text[end] == u32::from(' ')
-            && starts_with_ownership_word(&lower, end + 1)
+            && word_end(&lower, end + 1, &["stake", "subsidiary", "interest"]).is_some()
     })
 }
 

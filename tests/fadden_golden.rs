@@ -55,7 +55,12 @@
 //! Python counterpart: a named title the Register no longer holds in force, and
 //! one a keyword already matches. Every request also selects the title's
 //! `hasCommencedUnincorporatedAmendments`, which 43b5e0c did not, so the
-//! request log is compared with that one field name removed.
+//! request log is compared with that one field name removed. `fetch_json` no
+//! longer retries non-retryable HTTP statuses (outside 408, 429 and 5xx), so
+//! the retry scripts in `discover` (cases 4, 5 and 6), `versions` (cases 7, 13
+//! and 23) and `probe13` (cases 3, 11, 13, 15, 17 and 19) substitute 503 for
+//! 404; non-retryable fail-fast behaviour is covered by
+//! `src/fadden/http/opener_tests.rs` and `tests/corpus/test_http_fetch.py`.
 //!
 //! `dist`: 2 wording fixes depart from Python on purpose. REMOVED.md names the
 //! contact allowlist's size as that, where Python called it the contacts the
@@ -73,11 +78,18 @@
 //! names the error (`URLError`) where Python named curl's exit status
 //! (`curl exit 7`); that one wording is recorded as the binary prints it.
 //!
+//! `extract` and `rates`: 1 fix in each departs from Python on purpose, for input
+//! that no golden case holds. `extract` keeps the full stops of a section number
+//! such as `6.17AA`, where Python cut it to `6` (`tests/fadden_extract.rs`), and
+//! `rates` keeps the `million` or `billion` of an amount (`tests/fadden_rates.rs`).
+//!
 //! `finalize`: 3 wording fixes depart from Python on purpose. Its README says
 //! "about 1 minute" where Python said "1 minutes" and "retrieval dates can
 //! vary" where Python said they "vary", and its README and `sources.json`
 //! selection add the reviewed named titles `discover` appends. The fixtures
-//! refresh the shipped http_fetch.py digest for the PaulGoodman contact URL.
+//! refresh the shipped http_fetch.py digest for the PaulGoodman contact URL, and
+//! all 3 shipped modules' digests for the retirement of the Python capture and
+//! export stages.
 //! `build/build-record.json` holds a timestamp and the binary's digest, so it
 //! is checked whole by `check_build_record` rather than by a recorded hash.
 //!

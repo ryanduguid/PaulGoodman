@@ -15,12 +15,6 @@ another, so there is no path to thread through the callers either.
 EPUB downloads run in the Rust ``fadden`` binary (``src/fadden/download.rs``
 and ``src/fadden/http.rs``), streaming directly to a per-title ``.part`` file
 with HTTP 206 resume.
-
-capture_register.py keeps its own loop body. It is an evidence recorder, not a
-JSON reader: it refuses redirects, bounds the read, retains 4 response
-headers and the exact bytes, counts attempts into the contract, and retries
-only 408, 429 and 5xx rather than every non-2xx. The attempt budget and the
-wait between attempts are shared from here, through ``attempts``.
 """
 import http.client
 import json
@@ -34,10 +28,10 @@ import urllib.request
 # stalled socket still trips the timeout, so the looser bound is acceptable.
 TIMEOUT = 90
 UA = "au-tax-legislation-corpus (+https://github.com/ryanduguid/PaulGoodman)"
-# One attempt budget for every Register caller. capture_register.py reads these
-# through MAX_ATTEMPTS and RETRY_DELAY_SECONDS; it used to carry its own copies.
+# One attempt budget for every Register caller.
 TRIES = 3
 RETRY_DELAY = 6.0
+_RETRYABLE_STATUSES = frozenset({408, 429})
 
 
 def attempts(tries=TRIES, delay=RETRY_DELAY):
@@ -57,10 +51,11 @@ def attempts(tries=TRIES, delay=RETRY_DELAY):
 def fetch_json(url, tries=TRIES, delay=RETRY_DELAY):
     """Return the decoded JSON at ``url``, or None after ``tries`` failures.
 
-    A non-2xx status raises inside urlopen and is retried like any other
-    transport failure. curl reported those as success and left the error body
-    to be parsed, which is why the caller-side ``"error" not in d`` check
-    below still exists: the API also returns 200 with an error document.
+    Retry only 408, 429 and 5xx responses. Return None immediately for
+    other HTTP errors.
+    curl reported non-2xx bodies as success and left the error body to be
+    parsed, which is why the caller-side ``"error" not in d`` check below still
+    exists: the API also returns 200 with an error document.
     """
     request = urllib.request.Request(url, headers={"User-Agent": UA})
     for _attempt in attempts(tries, delay):
@@ -69,6 +64,10 @@ def fetch_json(url, tries=TRIES, delay=RETRY_DELAY):
                 document = json.load(response)
             if isinstance(document, dict) and "error" not in document:
                 return document
+        except urllib.error.HTTPError as error:
+            error.close()
+            if error.code not in _RETRYABLE_STATUSES and not 500 <= error.code <= 599:
+                return None
         except (urllib.error.URLError, http.client.HTTPException, OSError,
                 UnicodeDecodeError, json.JSONDecodeError):
             pass
