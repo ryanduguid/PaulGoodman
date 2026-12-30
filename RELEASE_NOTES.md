@@ -1,5 +1,9 @@
-# Unreleased
+# v0.19.0
 
+This release includes the builder source and the `fadden` and `tax-radar-au` executables. Legislation snapshots and live evidence have separate releases.
+
+- Search and mapping use indexes for repeated lookups. Inbound citations retain the order in which they first appear.
+- The JSON fetcher retries HTTP 408, 429 and 5xx responses. Other HTTP errors stop retries immediately.
 - The Python modules `fadden/capture_register.py` and `fadden/export_live_evidence_bundles.py` are removed, with their helpers in `fadden/corpus_paths.py`, so `import fadden.capture_register` and `import fadden.export_live_evidence_bundles` no longer work. The commands are unchanged: `python -m fadden capture_register` and `python -m fadden export_live_evidence_bundles` already ran the Rust `fadden` binary, with the same options, output and exit statuses. [PORTING.md](PORTING.md) records the live run that came first.
 
 # v0.18.0
