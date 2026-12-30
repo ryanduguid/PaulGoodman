@@ -11,27 +11,34 @@
 
 [![tests](https://github.com/ryanduguid/PaulGoodman/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ryanduguid/PaulGoodman/actions/workflows/ci.yml)
 [![Codecov](https://codecov.io/gh/ryanduguid/PaulGoodman/graph/badge.svg)](https://codecov.io/gh/ryanduguid/PaulGoodman)
-[![Mutation score (argument parsing)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fryanduguid%2FPaulGoodman%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)
-[![CodeQL](https://github.com/ryanduguid/PaulGoodman/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/PaulGoodman/actions/workflows/codeql.yml)
+[![Mutation score (argument parsing)](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fryanduguid%2FPaulGoodman%2Fmain%2F.github%2Fmutation-score%2Fbadge.json)](.github/mutation-score/report.md)<br>
 [![SonarCloud](https://sonarcloud.io/api/project_badges/measure?project=ryanduguid_au-tax-legislation-corpus&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=ryanduguid_au-tax-legislation-corpus)
-[![Codacy code quality](https://app.codacy.com/project/badge/Grade/a474c8d33a4a4bd6bd97993f5c4113bd)](https://app.codacy.com/gh/ryanduguid/PaulGoodman/dashboard)<br>
+[![Codacy code quality](https://app.codacy.com/project/badge/Grade/a474c8d33a4a4bd6bd97993f5c4113bd)](https://app.codacy.com/gh/ryanduguid/PaulGoodman/dashboard)
+[![CodeQL](https://github.com/ryanduguid/PaulGoodman/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/PaulGoodman/actions/workflows/codeql.yml)
+[![dependency status](https://deps.rs/repo/github/ryanduguid/PaulGoodman/status.svg)](https://deps.rs/repo/github/ryanduguid/PaulGoodman)<br>
+[![SLSA build provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/PaulGoodman/attestations)
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/ryanduguid/PaulGoodman.svg)](https://scorecard.dev/viewer/?uri=github.com/ryanduguid/PaulGoodman)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15425/badge)](https://www.bestpractices.dev/projects/15425)
-[![SLSA provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/PaulGoodman/attestations)
-[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/PaulGoodman/releases/latest)
 [![audit](https://github.com/ryanduguid/PaulGoodman/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/ryanduguid/PaulGoodman/actions/workflows/audit.yml)
-[![dependency status](https://deps.rs/repo/github/ryanduguid/PaulGoodman/status.svg)](https://deps.rs/repo/github/ryanduguid/PaulGoodman)<br>
+[![VirusTotal](.github/assets/badges/virustotal.svg)](https://github.com/ryanduguid/PaulGoodman/releases/latest)<br>
 [![code release](https://img.shields.io/github/v/release/ryanduguid/PaulGoodman?filter=v*&label=code%20release&color=66023C&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/releases)
 [![corpus snapshot](https://img.shields.io/github/v/release/ryanduguid/PaulGoodman?filter=corpus-*&label=corpus%20snapshot&color=66023C&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/releases?q=corpus&expanded=true)
 ![python: 3.14+](.github/assets/badges/python.svg)
 [![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
 [![listed on | Rustyard](.github/assets/badges/rustyard.svg)](https://rustyard.store/apps/paulgoodman/)
 
-[Install and try it](#install-and-try-it) · [Two related systems](#two-related-systems) · [Guides and reference](#guides-and-reference) · [Development](#development) · [Source and licence](#source-and-licence)
+[Install and try it](#install-and-try-it) · [Two related systems](#two-related-systems) · [Guides and reference](#guides-and-reference) · [When it fits](#when-paulgoodman-fits) · [Questions](#frequently-asked-questions) · [Development](#development) · [Source and licence](#source-and-licence)
 
 </div>
 
-PaulGoodman holds code, not the corpus: it builds retrieval material from in-force Commonwealth tax legislation on the [Federal Register of Legislation](https://www.legislation.gov.au/), with source and provenance records, for Australian tax researchers and tool builders. `tax-radar-au`, its queue, raises apparent Register changes for a person to assess.
+PaulGoodman is an open source tool that turns Commonwealth tax legislation into a local corpus that AI agents and people can search, quote and check citations against. It is for Australian tax researchers and developers who need each passage tied to its source on the [Federal Register of Legislation](https://www.legislation.gov.au/).
+
+- **Ready to use:** the [26 December 2026 snapshot](#give-an-agent-the-law-from-the-published-snapshot) holds 15 Acts, 9 legislative instruments and 10,784 section rows, with no build needed.
+- **Dated:** it includes 139 earlier compilations, and `--as-at` withholds text the build does not hold for a date.
+- **Checks drafts:** `cite-check` reports whether the index holds a cited section and whether the quotation appears there.
+- **Verifiable:** Apache-2.0 code, with checksums and provenance attestations for code releases.
+
+The repository holds code, not the corpus. The corpus is a finding aid, not authorised legislation or tax advice: read [dates and limits](#dates-and-limits) first. `tax-radar-au`, its queue, raises apparent Register changes for a person to assess.
 
 Names: the repository is `PaulGoodman`, `fadden` is the corpus builder and search command, `tax-radar-au` is the review queue command, and the Homebrew formula `tax-radar-au` installs both commands (`brew install ryanduguid/tap/tax-radar-au`).
 
@@ -100,7 +107,9 @@ Check both folders with `AUS_ACCOUNTING_CORPUS_ROOT="$PWD/dist" AUS_ACCOUNTING_R
 
 You can also [install `fadden`](#install-a-release-binary) or [build it from source](#build-from-source). Run `fadden search build dist --out law.sqlite` to index the snapshot's Acts and instruments once. Then use `fadden search query`, `define`, `refs` and `cite-check` on `law.sqlite`, each with `--json`. For [citations it recognises](BUILD.md#searching-a-built-corpus), `cite-check` reports whether the index holds the cited section and whether the quotation appears there. It says how many it read and can miss others, so a person still reads the draft. `unread` means 'check this by hand', as for a regulation, an ATO ruling or a section with no Act beside it. A number in a listed shape that is not a citation, such as a date, an amount or `clause 5 of the lease`, is `skipped`, with no effect on the exit code. Any other number it reads, such as 5 in `5 clients`, is `unread`. It exits 0 only if it read at least 1 citation, found no fault and left nothing unread ([exit codes](BUILD.md#searching-a-built-corpus)).
 
-**Dates and limits.** For each of these 24 titles, the snapshot covers 30 June from 2021 to 2026 and 1 July from 2020 to 2026 where the title was in force. The reader returned a passage for 296 of the 312 requests. The other 16 predate the first versions of 4 instruments. For other dates, check the compilation dates on the returned row. A later amendment can change the answer. [`quick`](#search-real-law-from-an-empty-folder) builds 9 principal Acts locally by default.
+#### Dates and limits
+
+For each of these 24 titles, the snapshot covers 30 June from 2021 to 2026 and 1 July from 2020 to 2026 where the title was in force. The reader returned a passage for 296 of the 312 requests. The other 16 predate the first versions of 4 instruments. For other dates, check the compilation dates on the returned row. A later amendment can change the answer. [`quick`](#search-real-law-from-an-empty-folder) builds 9 principal Acts locally by default.
 
 Use the snapshot to find sources. It contains no cases and provides neither authorised text nor tax advice. Check the compilation on the Register and each ATO document's status before relying on it. The Federal Register of Legislation licenses the legislation under CC BY 4.0. The ATO's copyright notice covers the rulings rows. The release notes and archive contain the attribution and notices.
 
@@ -233,6 +242,27 @@ Background:
 Live Register capture, synthetic observations and publication candidates have distinct contracts. A successful capture or export does not authorise publication.
 
 Capture refuses any path with a symlinked ancestor. On macOS, `/tmp` and `$TMPDIR` sit under symlinks, so pass a resolved path, for example under your home directory or `/private/tmp`.
+
+## When PaulGoodman fits
+
+Choose PaulGoodman if you want Commonwealth tax law in local files, with its compilation and source recorded, for an AI agent or your own tool. It does not fit if you need case law, authorised text, all State legislation or a legal opinion. The [comparison page](docs/comparison.md) covers other corpora and research tools.
+
+## Frequently asked questions
+
+**How can I give Claude or Codex Australian tax legislation to search?**
+Download the published snapshot and point the `aus-accounting-mcp` server at it. The [setup](#give-an-agent-the-law-from-the-published-snapshot) gives the commands.
+
+**Can it check the legislation citations in a tax memo?**
+Yes, `fadden search cite-check` checks the citations it recognises against your index. A match does not show that the provision applies, so a person still reads the draft.
+
+**Can I see what a section said on an earlier date?**
+Yes, if the build holds the compilation for that date. The snapshot covers 30 June from 2021 to 2026 and 1 July from 2020 to 2026 where the title was in force, and `fadden diff` compares 2 dates.
+
+**Does it include cases and ATO rulings?**
+It has no cases, and the snapshot has 1,513 paragraphs from 16 ATO documents. Check each document's status before relying on it.
+
+**Is the text authorised legislation?**
+No, it is derived from the Register's EPUB reading view. Read the authorised compilation on the Register before relying on a row.
 
 ## Development
 
