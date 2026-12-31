@@ -657,7 +657,7 @@ fn stemmed_search_keeps_title_limit_and_literal_query_contracts() {
 
 #[test]
 fn older_schema_indexes_require_an_explicit_rebuild() {
-    for old_schema in ["3", "4"] {
+    for old_schema in ["3", "4", "5"] {
         let c = case();
         drop(built(&c));
         let connection = rusqlite::Connection::open(&c.out).unwrap();
@@ -668,15 +668,17 @@ fn older_schema_indexes_require_an_explicit_rebuild() {
             )
             .unwrap();
         // Make the schema-4 fixture representative by removing schema-5 additions.
-        connection
-            .execute("DROP TABLE unmatched_citations", [])
-            .unwrap();
-        connection
-            .execute(
-                "DELETE FROM meta WHERE key = 'unmatched_citations_count'",
-                [],
-            )
-            .unwrap();
+        if old_schema != "5" {
+            connection
+                .execute("DROP TABLE unmatched_citations", [])
+                .unwrap();
+            connection
+                .execute(
+                    "DELETE FROM meta WHERE key = 'unmatched_citations_count'",
+                    [],
+                )
+                .unwrap();
+        }
         drop(connection);
         let before = std::fs::read(&c.out).unwrap();
         assert!(
@@ -691,7 +693,7 @@ fn older_schema_indexes_require_an_explicit_rebuild() {
             before,
             "schema {old_schema} index must stay byte-for-byte unchanged on refusal"
         );
-        // Operational rebuild into a new file succeeds as schema 5.
+        // Operational rebuild into a new file succeeds as schema 6.
         let rebuilt = c
             .out
             .parent()
@@ -704,7 +706,7 @@ fn older_schema_indexes_require_an_explicit_rebuild() {
                 r.get(0)
             })
             .unwrap();
-        assert_eq!(schema, "5");
+        assert_eq!(schema, "6");
     }
 }
 
@@ -1418,32 +1420,54 @@ fn lists_and_lookalikes_are_read_as_python_read_them() {
 fn structure_follows_the_markdown_headings() {
     let c = case();
     let connection = built(&c);
-    let places: Vec<(Option<String>, Option<String>)> = connection
-        .prepare("SELECT division_key, subdivision_key FROM rows WHERE register_id = ? ORDER BY id")
+    let places: Vec<(Option<String>, Option<String>, Option<String>)> = connection
+        .prepare(
+            "SELECT part_key, division_key, subdivision_key FROM rows \
+             WHERE register_id = ? ORDER BY id",
+        )
         .unwrap()
-        .query_map([ACT], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_map([ACT], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
         .unwrap()
         .map(Result::unwrap)
         .collect();
-    let o = |d: Option<&str>, s: Option<&str>| (d.map(str::to_string), s.map(str::to_string));
+    let o = |p: Option<&str>, d: Option<&str>, s: Option<&str>| {
+        (
+            p.map(str::to_string),
+            d.map(str::to_string),
+            s.map(str::to_string),
+        )
+    };
     assert_eq!(
         places,
         [
-            o(None, None),
-            o(Some("2"), Some("2-A")),
-            o(Some("3"), None),
-            o(None, None),
-            o(None, None)
+            o(Some("1"), None, None),
+            o(Some("2"), Some("2"), Some("2-A")),
+            o(Some("2"), Some("3"), None),
+            o(Some("2"), None, None),
+            o(None, None, None)
         ]
     );
     let rows: Vec<Json> = ["Introductory material", "1  Short\ntitle", "1 Short title"]
         .iter()
         .map(|h| loads_standard(&json!({"heading": h}).to_string()).unwrap())
         .collect();
-    let (found, failure) =
-        search::structure(&rows, "### Division 7A\u{2014}Loans\n##### 1 Short title\n");
+    let (found, failure) = search::structure(
+        &rows,
+        "## Part VA\u{2014}Tax file numbers\n### Division 7A\u{2014}Loans\n##### 1 Short title\n",
+    );
     assert!(failure.is_none());
-    assert_eq!(found, [o(None, None), o(Some("7A"), None), o(None, None)]);
+    assert_eq!(
+        found,
+        [
+            search::Place::default(),
+            search::Place {
+                part: Some("VA".into()),
+                division: Some("7A".into()),
+                subdivision: None,
+            },
+            search::Place::default(),
+        ]
+    );
 }
 
 #[test]
@@ -4898,4 +4922,595 @@ fn unmatched_citations_audit_is_empty_when_every_citation_resolves() {
     assert_eq!(refs_count, 1);
     assert_eq!(count, 0);
     assert!(rows.is_empty());
+}
+
+const ITAA36: &str = "C1936A00027";
+
+fn write_repeated_division_corpus(root: &Path) {
+    let itaa_rows = vec![
+        row(
+            ITAA36,
+            1,
+            Some("6"),
+            "See Division 3 of Part VA, Division 3 of Part VA of this Act, \
+             Divisions 3 and 4 of Part VA, Division 3, Division 6, \
+             Division 3 of Part IX and Division 3 of Part VIIB.",
+            "6 Interpretation",
+            None,
+        ),
+        row(
+            ITAA36,
+            2,
+            Some("51"),
+            "Deductions under Division 3 of Part III.",
+            "51 Losses and outgoings",
+            None,
+        ),
+        row(
+            ITAA36,
+            3,
+            Some("97"),
+            "Trust income.",
+            "97 Beneficiary",
+            None,
+        ),
+        row(
+            ITAA36,
+            4,
+            Some("166"),
+            "Assessments.",
+            "166 Assessment",
+            None,
+        ),
+        row(
+            ITAA36,
+            5,
+            Some("202C"),
+            "Quotation of tax file numbers.",
+            "202C Quotation",
+            None,
+        ),
+        row(
+            ITAA36,
+            6,
+            Some("202D"),
+            "Form of quotation.",
+            "202D Form",
+            None,
+        ),
+        row(ITAA36, 7, Some("202E"), "Offences.", "202E Offences", None),
+        row(
+            ITAA36,
+            8,
+            Some("251T"),
+            "[Repealed]",
+            "251T [Repealed]",
+            None,
+        ),
+    ];
+    let itaa_structure = BTreeMap::from([
+        (1, vec!["## Part I\u{2014}Preliminary".to_string()]),
+        (
+            2,
+            vec![
+                "## Part III\u{2014}Liability to taxation".into(),
+                "### Division 3\u{2014}Deductions".into(),
+            ],
+        ),
+        (3, vec!["### Division 6\u{2014}Trust income".into()]),
+        (
+            4,
+            vec![
+                "## Part IV\u{2014}Returns and assessments".into(),
+                "### Division 3\u{2014}Assessments".into(),
+            ],
+        ),
+        (
+            5,
+            vec![
+                "## Part VA\u{2014}Tax file numbers".into(),
+                "### Division 3\u{2014}Quotation of tax file numbers".into(),
+            ],
+        ),
+        (7, vec!["### Division 4\u{2014}Offences".into()]),
+        (
+            8,
+            vec![
+                "## Part VIIB\u{2014}Medicare levy".into(),
+                "### Division 3\u{2014}Repealed".into(),
+            ],
+        ),
+    ]);
+    let other_rows = vec![
+        row(
+            OTHER,
+            1,
+            Some("5"),
+            "See Division 3 of Part VA of the ITAA 1936, Division 3 of the ITAA 1936, \
+             Division 6 of the ITAA 1936, Division 6 of Part IX of the ITAA 1936, \
+             Division 6 of Part Ix of the ITAA 1936, Division 12 of Part 2-5 of the \
+             Sample Levy Act 2099 and Division 12 of the Sample Levy Act 2099.",
+            "5 Cross reference",
+            None,
+        ),
+        row(
+            OTHER,
+            2,
+            Some("4"),
+            "tfn rule means a rule under Division 3 of Part VA of the ITAA 1936 or \
+             Division 3 of the ITAA 1936.",
+            "4 Definitions",
+            None,
+        ),
+    ];
+    let sample_rows = vec![
+        row(
+            ACT,
+            1,
+            Some("12-1"),
+            "Withholding.",
+            "12-1 Withholding",
+            None,
+        ),
+        row(ACT, 2, Some("12-2"), "Schedule.", "12-2 Schedule", None),
+    ];
+    let sample_structure = BTreeMap::from([
+        (
+            1,
+            vec![
+                "## Part 2\u{2011}5\u{2014}Pay as you go".to_string(),
+                "### Division 12\u{2014}Payments".into(),
+            ],
+        ),
+        (
+            2,
+            vec![
+                "## Schedule 1\u{2014}Other".into(),
+                "### Division 12\u{2014}Other".into(),
+            ],
+        ),
+    ]);
+    let mut listed = Vec::new();
+    for (rid, name, rows, structure) in [
+        (
+            ITAA36,
+            "Income Tax Assessment Act 1936",
+            itaa_rows,
+            itaa_structure,
+        ),
+        (OTHER, "Other Sample Act 2099", other_rows, BTreeMap::new()),
+        (ACT, "Sample Levy Act 2099", sample_rows, sample_structure),
+    ] {
+        let directory = root.join("markdown").join(rid);
+        std::fs::create_dir_all(&directory).unwrap();
+        let text: String = rows.iter().map(|r| format!("{r}\n")).collect();
+        std::fs::write(directory.join("sections.jsonl"), text).unwrap();
+        std::fs::write(
+            directory.join(format!("{rid}.md")),
+            markdown(name, &rows, &structure),
+        )
+        .unwrap();
+        listed.push(json!({
+            "register_id": rid, "name": name, "collection": "Act",
+            "compilation_number": "1", "compilation_date": "2099-07-01",
+            "version_is_current": true, "retrieved": "2099-08-01",
+            "jsonl_rows": rows.len(),
+            "register_page": format!("https://example.invalid/{rid}"),
+            "source_url": format!("https://example.invalid/{rid}.epub"),
+        }));
+    }
+    std::fs::write(
+        root.join("sources.json"),
+        json!({"retrieved": "2099-08-01", "titles": listed}).to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn division_part_citations_honour_stated_part_and_leave_repeated_bare_divisions_unresolved() {
+    let c = case();
+    write_repeated_division_corpus(&c.root);
+    build(&c);
+    let conn = search::open_index(&s(&c.out)).unwrap();
+
+    let s202c = format!("{ITAA36}:0005:202C");
+    let s202d = format!("{ITAA36}:0006:202D");
+    let s202e = format!("{ITAA36}:0007:202E");
+    let s97 = format!("{ITAA36}:0003:97");
+    let s51 = format!("{ITAA36}:0002:51");
+    let s166 = format!("{ITAA36}:0004:166");
+    let s12_1 = format!("{ACT}:0001:12-1");
+    let s12_2 = format!("{ACT}:0002:12-2");
+
+    // Outbound same-title citations from s 6.
+    let report = value(&search::refs(&conn, &format!("{ITAA36}:0001:6")).unwrap());
+    let cites: Vec<(String, Vec<String>, Option<bool>)> = report["cites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            (
+                entry["citation"].as_str().unwrap().to_string(),
+                entry["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| r["row_id"].as_str().unwrap().to_string())
+                    .collect(),
+                entry.get("ambiguous").and_then(Value::as_bool),
+            )
+        })
+        .collect();
+    assert_eq!(
+        cites,
+        vec![
+            (
+                "Division 3 of Part VA".into(),
+                vec![s202c.clone(), s202d.clone()],
+                None
+            ),
+            (
+                "Division 3 of Part VA of this Act".into(),
+                vec![s202c.clone(), s202d.clone()],
+                None
+            ),
+            (
+                "Divisions 3 and 4 of Part VA".into(),
+                vec![s202c.clone(), s202d.clone()],
+                None
+            ),
+            ("Divisions 3 and 4 of Part VA".into(), vec![s202e], None),
+            ("Division 3".into(), vec![], Some(true)),
+            ("Division 6".into(), vec![s97.clone()], None),
+            ("Division 3 of Part IX".into(), vec![], None),
+            (
+                "Division 3 of Part VIIB".into(),
+                vec![format!("{ITAA36}:0008:251T")],
+                None
+            ),
+        ]
+    );
+
+    // Text output explains ambiguous repeated Division instead of claiming no row exists.
+    let dir = c.out.parent().unwrap();
+    let (code, text_out, err) = cli(&["refs", "index.sqlite", &format!("{ITAA36}:0001:6")], dir);
+    assert_eq!((code, err.as_str()), (0, ""));
+    assert!(
+        text_out.contains("cites division 3 (Division 3): ambiguous across Parts"),
+        "{text_out}"
+    );
+
+    // Outbound cross-title citations from OTHER s 5.
+    let cross = value(&search::refs(&conn, &format!("{OTHER}:0001:5")).unwrap());
+    let cross_cites: Vec<(String, Vec<String>, Option<bool>)> = cross["cites"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            (
+                entry["citation"].as_str().unwrap().to_string(),
+                entry["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| r["row_id"].as_str().unwrap().to_string())
+                    .collect(),
+                entry.get("ambiguous").and_then(Value::as_bool),
+            )
+        })
+        .collect();
+    assert_eq!(
+        cross_cites,
+        vec![
+            (
+                "Division 3 of Part VA of the ITAA 1936".into(),
+                vec![s202c.clone(), s202d.clone()],
+                None
+            ),
+            ("Division 3 of the ITAA 1936".into(), vec![], Some(true)),
+            (
+                "Division 6 of the ITAA 1936".into(),
+                vec![s97.clone()],
+                None
+            ),
+            (
+                "Division 6 of Part IX of the ITAA 1936".into(),
+                vec![],
+                None
+            ),
+            (
+                "Division 6 of Part Ix of the ITAA 1936".into(),
+                vec![],
+                None
+            ),
+            (
+                "Division 12 of Part 2-5 of the Sample Levy Act 2099".into(),
+                vec![s12_1],
+                None
+            ),
+            (
+                "Division 12 of the Sample Levy Act 2099".into(),
+                vec![],
+                Some(true)
+            ),
+        ]
+    );
+
+    // Inbound cited_by: Part VA Div 3 receives ONLY Part VA citations; Part III & Part IV do not
+    // receive Part VA or ambiguous bare Division 3 citations.
+    let inbound_citations = |row_id: &str| -> Vec<String> {
+        value(&search::refs(&conn, row_id).unwrap())["cited_by"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["citation"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let va_in = inbound_citations(&s202c);
+    assert!(
+        va_in.contains(&"Division 3 of Part VA".to_string()),
+        "{va_in:?}"
+    );
+    assert!(
+        va_in.contains(&"Division 3 of Part VA of the ITAA 1936".to_string()),
+        "{va_in:?}"
+    );
+    assert!(!va_in.contains(&"Division 3".to_string()), "{va_in:?}");
+    assert!(
+        !va_in.contains(&"Division 3 of the ITAA 1936".to_string()),
+        "{va_in:?}"
+    );
+    assert_eq!(inbound_citations(&s51), Vec::<String>::new());
+    assert_eq!(inbound_citations(&s166), Vec::<String>::new());
+    assert_eq!(inbound_citations(&s12_2), Vec::<String>::new());
+    let div6_in = inbound_citations(&s97);
+    assert_eq!(div6_in, vec!["Division 6", "Division 6 of the ITAA 1936"]);
+
+    // define --follow honours stated Part and leaves bare repeated Division unresolved.
+    let defs = search::define(&conn, "tfn rule", Some(OTHER)).unwrap();
+    let followed = values(search::follow_definitions(&conn, defs).unwrap());
+    let refers = followed[0]["refers_to"].as_array().unwrap();
+    assert_eq!(refers.len(), 2);
+    assert_eq!(
+        refers[0]["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["row_id"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec![s202c.as_str(), s202d.as_str()]
+    );
+    assert!(refers[1]["rows"].as_array().unwrap().is_empty());
+    assert_eq!(refers[1]["ambiguous"], true);
+
+    // unmatched_citations respects stated Part for missing_provision and repealed_or_omitted.
+    let (_, _, audit_rows) = read_unmatched_audit(&conn);
+    let audit_pairs: Vec<(String, String)> = audit_rows
+        .into_iter()
+        .map(|(_, _, _, _, _, citation, reason)| (citation, reason))
+        .collect();
+    assert_eq!(
+        audit_pairs,
+        vec![
+            ("Division 3 of Part IX".into(), "missing_provision".into()),
+            (
+                "Division 3 of Part VIIB".into(),
+                "repealed_or_omitted".into()
+            ),
+            (
+                "Division 6 of Part IX of the ITAA 1936".into(),
+                "missing_provision".into()
+            ),
+            (
+                "Division 6 of Part Ix of the ITAA 1936".into(),
+                "missing_provision".into()
+            ),
+        ]
+    );
+
+    // refs target resolution honours stated Part and refuses ambiguous repeated Division.
+    let va_err = search::refs(&conn, "Division 3 of Part VA of the ITAA 1936")
+        .unwrap_err()
+        .to_string();
+    assert!(va_err.contains("names a division"), "{va_err}");
+    let missing_err = search::refs(&conn, "Division 3 of Part IX of the ITAA 1936")
+        .unwrap_err()
+        .to_string();
+    assert!(missing_err.contains("not in the index"), "{missing_err}");
+    let amb_err = search::refs(&conn, "Division 3 of the ITAA 1936")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        amb_err.contains("ambiguous") && amb_err.contains("Parts"),
+        "{amb_err}"
+    );
+}
+
+#[test]
+fn cite_check_honours_division_part_and_flags_repeated_bare_division_ambiguous() {
+    let c = case();
+    write_repeated_division_corpus(&c.root);
+    build(&c);
+    let conn = search::open_index(&s(&c.out)).unwrap();
+    let s202c = format!("{ITAA36}:0005:202C");
+    let s202d = format!("{ITAA36}:0006:202D");
+    let s97 = format!("{ITAA36}:0003:97");
+    let s12_1 = format!("{ACT}:0001:12-1");
+
+    let draft = [
+        "See Division 3 of Part VA of the ITAA 1936.",
+        "See Division 3 under Part VA of the ITAA 1936.",
+        "See Division 3 of the ITAA 1936.",
+        "See Division 3 of Part IX of the ITAA 1936.",
+        "See Division 6 of the ITAA 1936.",
+        "See Division 6 under Part IX of the ITAA 1936.",
+        "See Division 6 of Part Ix of the ITAA 1936.",
+        "See Division 6 of Part IX of the ITAA 1936.",
+        "See Division 12 of Part 2-5 of the Sample Levy Act 2099.",
+        "See Division 12 of the Sample Levy Act 2099.",
+    ]
+    .join("\n");
+    let report = values(search::cite_check(&conn, &draft, None).unwrap());
+    let summary: Vec<(&str, &str, Vec<&str>)> = report
+        .iter()
+        .map(|item| {
+            (
+                item["outcome"].as_str().unwrap(),
+                item["reason"].as_str().unwrap_or(""),
+                item["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|r| r.as_str().unwrap())
+                    .collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            ("container_level", "", vec![s202c.as_str(), s202d.as_str()]),
+            ("container_level", "", vec![s202c.as_str(), s202d.as_str()]),
+            ("ambiguous", "several Parts share this Division", vec![]),
+            ("not_held", "", vec![]),
+            ("container_level", "", vec![s97.as_str()]),
+            ("not_held", "", vec![]),
+            ("not_held", "", vec![]),
+            ("not_held", "", vec![]),
+            ("container_level", "", vec![s12_1.as_str()]),
+            ("ambiguous", "several Parts share this Division", vec![]),
+        ]
+    );
+
+    // Scoped with --title: `Division 3 of Part VA.` (including notes, emphasis and
+    // `of the former Part VA`) is assumed (only Part VA rows); bare `Division 3.` is ambiguous.
+    let scoped = values(
+        search::cite_check(
+            &conn,
+            "See Division 3 of Part VA.\n\
+             See Division 3 (tax file numbers) of Part VA.\n\
+             See **Division 3** of Part VA.\n\
+             See Division 3 of the former Part VA.\n\
+             See Division 3.",
+            Some(ITAA36),
+        )
+        .unwrap(),
+    );
+    assert_eq!(scoped.len(), 5, "{scoped:#?}");
+    for item in &scoped[..4] {
+        assert_eq!(item["outcome"], "assumed", "{item:#?}");
+        assert_eq!(item["rows"], json!([s202c, s202d]), "{item:#?}");
+    }
+    assert_eq!(scoped[4]["outcome"], "ambiguous");
+    assert_eq!(scoped[4]["reason"], "several Parts share this Division");
+    assert_eq!(scoped[4]["rows"], json!([]));
+
+    // Numeric Part with --title (including emphasis, notes and multi-step container chains)
+    // must not emit unread container numbers, whilst a Chapter-only link leaves `2` unread.
+    let num_scoped = values(
+        search::cite_check(
+            &conn,
+            "See Division 12 of Part 2-5.\n\
+             See _Division 12_ (withholding) of Part 2-5.\n\
+             See Division 12 of Part 2-5 of Chapter 2.",
+            Some(ACT),
+        )
+        .unwrap(),
+    );
+    assert_eq!(num_scoped.len(), 3, "{num_scoped:#?}");
+    for item in &num_scoped {
+        assert_eq!(item["outcome"], "assumed", "{item:#?}");
+        assert_eq!(item["rows"], json!([s12_1]), "{item:#?}");
+    }
+    let chapter_only =
+        values(search::cite_check(&conn, "See Division 6 of Chapter 2.", Some(ITAA36)).unwrap());
+    assert_eq!(chapter_only.len(), 2, "{chapter_only:#?}");
+    assert_eq!(chapter_only[0]["outcome"], "assumed");
+    assert_eq!(chapter_only[0]["rows"], json!([s97]));
+    assert_eq!(chapter_only[1]["outcome"], "unread");
+    assert_eq!(chapter_only[1]["citation"], "2");
+
+    // CLI exit codes: unambiguous Division-in-Part exits 0, ambiguous bare Division exits 1.
+    let dir = c.out.parent().unwrap();
+    let ok_draft = dir.join("ok_div.txt");
+    let amb_draft = dir.join("amb_div.txt");
+    std::fs::write(&ok_draft, "See Division 3 of Part VA of the ITAA 1936.\n").unwrap();
+    std::fs::write(&amb_draft, "See Division 3 of the ITAA 1936.\n").unwrap();
+    let (ok_code, _, ok_err) = cli(&["cite-check", "index.sqlite", "ok_div.txt"], dir);
+    assert_eq!((ok_code, ok_err.as_str()), (0, ""));
+    let (amb_code, amb_out, amb_err) = cli(&["cite-check", "index.sqlite", "amb_div.txt"], dir);
+    assert_eq!((amb_code, amb_err.as_str()), (1, ""));
+    assert!(
+        amb_out.contains("several Parts share this Division"),
+        "{amb_out}"
+    );
+}
+
+#[test]
+fn ruling_refs_honour_stated_part_and_skip_ambiguous_bare_divisions() {
+    let c = case();
+    write_repeated_division_corpus(&c.root);
+    let rulings_dir = c.out.parent().unwrap().join("rulings");
+    std::fs::create_dir(&rulings_dir).unwrap();
+    std::fs::write(
+        rulings_dir.join("LICENCE-NOTICE.md"),
+        tax_radar_au::fadden::rulings::NOTICE,
+    )
+    .unwrap();
+    let digest = "a".repeat(64);
+    let lines = [json!({
+        "docid": "TR 2099/1",
+        "title": "TR 2099/1",
+        "paragraph": "10",
+        "text": "See Division 3 of Part VA of the ITAA 1936, Division 3 of the ITAA 1936 and Division 6 of the ITAA 1936.",
+        "source_url": "https://example.invalid/tr1",
+        "source_sha256": digest,
+        "fetched_on": "2099-08-01",
+        "licence_basis": "document-notice",
+        "withdrawal_status": "UNKNOWN",
+    })];
+    std::fs::write(rulings_dir.join("rulings.jsonl"), format!("{}\n", lines[0])).unwrap();
+    std::fs::write(
+        rulings_dir.join("manifest.json"),
+        json!({
+            "stage": "rulings",
+            "fetched_on": "2099-08-01",
+            "rows": 1,
+            "excluded": [],
+            "documents": [{
+                "docid": "TR 2099/1",
+                "paragraphs": 1,
+                "title": "TR 2099/1",
+                "source_url": "https://example.invalid/tr1",
+                "sha256": digest,
+                "fetched_on": "2099-08-01",
+                "withdrawal_status": "UNKNOWN",
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    search::build_with_rulings(&s(&c.root), &s(&c.out), &[s(&rulings_dir)]).unwrap();
+    let conn = search::open_index(&s(&c.out)).unwrap();
+
+    let rulings_for = |row_id: &str| -> Vec<String> {
+        value(&search::refs(&conn, row_id).unwrap())["cited_by_rulings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["citation"].as_str().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(
+        rulings_for(&format!("{ITAA36}:0005:202C")),
+        vec!["Division 3 of Part VA of the ITAA 1936"]
+    );
+    assert_eq!(
+        rulings_for(&format!("{ITAA36}:0002:51")),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        rulings_for(&format!("{ITAA36}:0003:97")),
+        vec!["Division 6 of the ITAA 1936"]
+    );
 }

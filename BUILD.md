@@ -576,9 +576,13 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   `--as-at`; they cannot be combined.
   Definitions and quotation checks do not stem words. See the paired
   [reference measurements](docs/build-evidence.md#word-form-search-reference-set).
-  Index schema 4 added the separate Porter table; index schema 5 adds the
+  Index schema 4 added the separate Porter table; index schema 5 added the
   build-time `unmatched_citations` audit table over `refs` and its
-  `unmatched_citations_count` entry in `meta`. Each `refs` row is classified at
+  `unmatched_citations_count` entry in `meta`; and index schema 6 adds
+  `rows.part_key`, `refs.to_part_key` and `ruling_refs.to_part_key` so
+  `Division X of Part Y` citations resolve within the stated `Part` and bare
+  `Division` citations repeated across Parts stay unresolved rather than
+  returning rows from every Part. Each `refs` row is classified at
   most once without target-row fan-out: `'unheld_act'` where a named title did
   not resolve to a held register identifier (absent from the corpus, ambiguous
   between held titles, an unsupported abbreviation or a name such as `that Act`),
@@ -591,7 +595,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   subdivisions, this describes the captured descendant rows rather than a formal
   repeal of the container). The audit inherits `refs` section-level resolution,
   excludes `ruling_refs`, and is a conservative diagnostic rather than a finding
-  of legal invalidity. Rebuild schema 4 or earlier with `search build` into a
+  of legal invalidity. Rebuild schema 5 or earlier with `search build` into a
   new file. Opening an old index refuses it without modifying it; no automatic
   migration runs.
 - `define` reads only rows headed Definitions, Definition, Dictionary or
@@ -772,7 +776,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
 
   | Shape | Examples |
   | --- | --- |
-  | The provision word and its numbers, then `of`, `in`, `under`, a comma or a space, then the Act | `s 8-1 of the ITAA 1997`, `s 8-1, ITAA 1997` |
+  | The provision word and its numbers, then `of`, `in`, `under` (with up to 3 container steps such as `of Part VA`), a comma or a space, then the Act | `s 8-1 of the ITAA 1997`, `Division 3 of Part VA of the ITAA 1936`, `s 8-1, ITAA 1997` |
   | The provision word and its numbers, then the Act alone in brackets | `ss 8-1 and 8-5 (ITAA 1997)` |
   | The Act, a space, then the provision word and its numbers | `ITAA 1997 s 8-1` |
   | The same with a comma, where the Act starts its sentence, its bracket or the clause after a semicolon or a colon, or follows `under`, `in` or `see` there | `ITAA 1997, s 8-1`, `Under the ITAA 1997, ss 8-1 and 8-5` |
@@ -847,7 +851,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   | `resolved` | The citation's own text names the title in full, and one row of that current title has that section |
   | `assumed` | No Act is named, and the title `--title` gives holds the provision. It never means the author meant that title |
   | `container_level` | A Division or Subdivision of a named current title, which is not a pinpoint |
-  | `ambiguous` | The text names 2 Acts for 1 section (`ITAA 1997 s 8 of the ITAA 1936`), 2 titles share the cited name or several rows share the number |
+  | `ambiguous` | The text names 2 Acts for 1 section (`ITAA 1997 s 8 of the ITAA 1936`), 2 titles share the cited name, several rows share the section number, or a bare Division repeats across multiple Parts without stating a Part |
   | `multi_section` | A range such as `sections 8-1 to 8-10` or `ss 8-1 – 8-10`, of which only the first number is read |
   | `not_held` | The name is not a title or listed abbreviation in the index, or the title has no such row. For a section of a held title, `nearest` lists the sections it holds either side of the number |
   | `superseded` | The rows exist, but `sources.json` marks the title's captured compilation as not current |
@@ -944,11 +948,12 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   digit, such as `.`, which `cite-check` does not read as a quotation either. The limits
   listed for `cite-check` apply, and a row of a section is compared whole whatever
   subsection is quoted.
-- A row's Division and Subdivision come from the headings in the title's
+- A row's Part, Division and Subdivision come from the headings in the title's
   `<register_id>.md`, because a row's `container` names only its innermost
   heading. A row with no matching heading, such as `Introductory material`,
-  has neither. A Division number repeated across Parts or Schedules returns
-  every matching row.
+  has none. A Division citation naming its Part (`Division 3 of Part VA`)
+  matches only rows in that Part; a bare Division citation repeated across
+  Parts stays unresolved (ambiguous) rather than returning rows from every Part.
 - A bare citation, or one `of this Act`, resolves to the same title. A
   citation naming another instrument resolves only by its exact title or by
   an abbreviation in the table below. Any other name, such as `the Act`,

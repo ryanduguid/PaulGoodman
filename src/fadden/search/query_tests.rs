@@ -26,7 +26,7 @@ fn definitions_fixture() -> Connection {
     .unwrap();
     conn.execute(
         "INSERT INTO rows VALUES \
-         (1,'C2099A00001:0001:1','C2099A00001','1','1',NULL,NULL,'1 Dict',NULL,'text')",
+         (1,'C2099A00001:0001:1','C2099A00001','1','1',NULL,NULL,NULL,'1 Dict',NULL,'text')",
         [],
     )
     .unwrap();
@@ -92,21 +92,21 @@ fn inbound_fixture() -> Connection {
     .unwrap();
     conn.execute(
         "INSERT INTO rows VALUES \
-         (1,'C2099A00001:0001:1','C2099A00001','1','1','7','7-A','1 A',NULL,'target')",
+         (1,'C2099A00001:0001:1','C2099A00001','1','1',NULL,'7','7-A','1 A',NULL,'target')",
         [],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO rows VALUES \
-         (2,'C2099A00001:0002:2','C2099A00001','2','2',NULL,NULL,'2 B',NULL,'source')",
+         (2,'C2099A00001:0002:2','C2099A00001','2','2',NULL,NULL,NULL,'2 B',NULL,'source')",
         [],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO refs VALUES \
-         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,'section 1'),\
-         ('C2099A00001:0002:2','subdivision','C2099A00001','7-A',NULL,'subdivision 7-A'),\
-         ('C2099A00001:0002:2','division','C2099A00001','7',NULL,'division 7')",
+         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,NULL,'section 1'),\
+         ('C2099A00001:0002:2','subdivision','C2099A00001','7-A',NULL,NULL,'subdivision 7-A'),\
+         ('C2099A00001:0002:2','division','C2099A00001','7',NULL,NULL,'division 7')",
         [],
     )
     .unwrap();
@@ -131,8 +131,8 @@ fn inbound_citations_of_the_same_kind_keep_first_appearance_order() {
     let conn = inbound_fixture();
     conn.execute_batch(
         "INSERT INTO refs VALUES \
-         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,'section 1(2)'),\
-         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,'section 1');\
+         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,NULL,'section 1(2)'),\
+         ('C2099A00001:0002:2','section','C2099A00001','1',NULL,NULL,'section 1');\
          CREATE INDEX by_citation ON refs \
          (to_register_id, kind, to_key, citation DESC, from_row_id);",
     )
@@ -160,6 +160,8 @@ fn refs_inbound_uses_composite_refs_to_index() {
         &[
             Sql::Text("C2099A00001".into()),
             Sql::Text("7".into()),
+            Sql::Null,
+            Sql::Integer(1),
             Sql::Text("C2099A00001".into()),
             Sql::Text("1".into()),
             Sql::Text("C2099A00001".into()),

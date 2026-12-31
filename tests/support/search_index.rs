@@ -1,9 +1,10 @@
 // Copyright 2026 Ryan Duguid
 // SPDX-License-Identifier: Apache-2.0
 
-//! Schema-5 search indexes against the independently replayed base Python data.
-//! Only the version, captured-window column, Porter objects and `unmatched_citations`
-//! audit table/count may differ.
+//! Schema-6 search indexes against the independently replayed base Python data.
+//! Only the version, captured-window column, Porter objects, `unmatched_citations`
+//! audit table/count and `Part` precision columns (`rows.part_key`, `refs.to_part_key`)
+//! may differ.
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -126,6 +127,7 @@ fn expected_unmatched_citations(want: &Value) -> Vec<Value> {
     let r_rid = col_idx(rows_tbl, "register_id");
     let r_sec = col_idx(rows_tbl, "section");
     let r_skey = col_idx(rows_tbl, "section_key");
+    let r_pkey = col_idx(rows_tbl, "part_key");
     let r_dkey = col_idx(rows_tbl, "division_key");
     let r_sdkey = col_idx(rows_tbl, "subdivision_key");
     let r_head = col_idx(rows_tbl, "heading");
@@ -137,6 +139,7 @@ fn expected_unmatched_citations(want: &Value) -> Vec<Value> {
     let f_kind = col_idx(refs_tbl, "kind");
     let f_torid = col_idx(refs_tbl, "to_register_id");
     let f_tokey = col_idx(refs_tbl, "to_key");
+    let f_topart = col_idx(refs_tbl, "to_part_key");
     let f_act = col_idx(refs_tbl, "cited_act");
     let f_cite = col_idx(refs_tbl, "citation");
 
@@ -145,6 +148,7 @@ fn expected_unmatched_citations(want: &Value) -> Vec<Value> {
         let kind = r[f_kind].as_str().unwrap();
         let to_rid = r[f_torid].as_str();
         let to_key = r[f_tokey].as_str().unwrap();
+        let to_part = r[f_topart].as_str();
         let cited_act = r[f_act].as_str();
         let reason = if to_rid.is_none() && cited_act.is_some() {
             Some("unheld_act")
@@ -159,8 +163,11 @@ fn expected_unmatched_citations(want: &Value) -> Vec<Value> {
             let mut substantive = false;
             if let Some(col) = key_col {
                 for cand in indexed_rows {
+                    let part_ok =
+                        kind != "division" || to_part.is_none() || cand[r_pkey].as_str() == to_part;
                     if cand[r_rid].as_str() == Some(target_rid)
                         && cand[col].as_str() == Some(to_key)
+                        && part_ok
                     {
                         matched = true;
                         if !is_placeholder_row(
@@ -197,7 +204,7 @@ fn expected_unmatched_citations(want: &Value) -> Vec<Value> {
     out
 }
 
-fn expected(base: &Value) -> Value {
+fn expected(snapshot_key: &str, base: &Value) -> Value {
     let mut want = base.clone();
     let porter = want.as_object_mut().unwrap().remove("porter").unwrap();
     // These explicit additions leave every original column, value and FTS
@@ -217,12 +224,40 @@ fn expected(base: &Value) -> Value {
     for row in titles["rows"].as_array_mut().unwrap() {
         row.as_array_mut().unwrap().insert(column, Value::Null);
     }
+    // Schema 6 adds `part_key` to `rows` (only case 17's `C2099A00002` sits under
+    // `## Part 1—Preliminary`) and `to_part_key` to `refs` (none of the base fixtures
+    // cite a Division with a Part).
+    let rows_tbl = &mut want["tables"]["rows"];
+    let r_rid = col_idx(rows_tbl, "register_id");
+    let part_col = col_idx(rows_tbl, "division_key");
+    rows_tbl["columns"]
+        .as_array_mut()
+        .unwrap()
+        .insert(part_col, json!("part_key"));
+    for row in rows_tbl["rows"].as_array_mut().unwrap() {
+        let part_val =
+            if snapshot_key == "17:index.sqlite" && row[r_rid].as_str() == Some("C2099A00002") {
+                json!("1")
+            } else {
+                Value::Null
+            };
+        row.as_array_mut().unwrap().insert(part_col, part_val);
+    }
+    let refs_tbl = &mut want["tables"]["refs"];
+    let to_part_col = col_idx(refs_tbl, "to_key") + 1;
+    refs_tbl["columns"]
+        .as_array_mut()
+        .unwrap()
+        .insert(to_part_col, json!("to_part_key"));
+    for row in refs_tbl["rows"].as_array_mut().unwrap() {
+        row.as_array_mut().unwrap().insert(to_part_col, Value::Null);
+    }
     let unmatched = expected_unmatched_citations(&want);
     let meta_rows = want["tables"]["meta"]["rows"].as_array_mut().unwrap();
     for row in meta_rows.iter_mut() {
         if row[0] == "schema" {
             assert_eq!(row[1], "2", "the oracle must remain the base Python schema");
-            row[1] = json!("5");
+            row[1] = json!("6");
         }
     }
     meta_rows.push(json!([
@@ -236,6 +271,16 @@ fn expected(base: &Value) -> Value {
             object[3] = json!(object[3].as_str().unwrap().replace(
                 "retrieved TEXT, register_page",
                 "retrieved TEXT, superseded_from TEXT, register_page"
+            ));
+        } else if object[1] == "rows" {
+            object[3] = json!(object[3].as_str().unwrap().replace(
+                "division_key TEXT, subdivision_key TEXT",
+                "part_key TEXT, division_key TEXT, subdivision_key TEXT"
+            ));
+        } else if object[1] == "refs" {
+            object[3] = json!(object[3].as_str().unwrap().replace(
+                "to_key TEXT NOT NULL, cited_act TEXT",
+                "to_key TEXT NOT NULL, to_part_key TEXT, cited_act TEXT"
             ));
         }
     }
@@ -270,9 +315,10 @@ fn expected(base: &Value) -> Value {
 /// None means this is not one of the independently replayed valid indexes;
 /// callers must retain its original file hash check, including malformed files.
 pub fn check(index: u64, relative: &str, path: &Path) -> Option<Result<(), String>> {
-    let base = ORACLE["snapshots"].get(format!("{index}:{relative}"))?;
+    let key = format!("{index}:{relative}");
+    let base = ORACLE["snapshots"].get(&key)?;
     Some(snapshot(path).and_then(|actual| {
-        let want = expected(base);
+        let want = expected(&key, base);
         if actual == want {
             return Ok(());
         }
