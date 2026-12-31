@@ -218,15 +218,15 @@ fn refs_distinguishes_containers_from_missing_and_ambiguous_targets() {
     for (target, reason) in [
         ("Division 3 of Part VA of the ITAA 1936", "names a division"),
         ("Division 3 of Part IX of the ITAA 1936", "not in the index"),
-        ("Division 3 of the ITAA 1936", "ambiguous"),
+        (
+            "Division 3 of the ITAA 1936",
+            "ambiguous: this Division number occurs more than once",
+        ),
     ] {
         let err = search::refs(&conn, target)
             .expect_err("expected a refusal")
             .to_string();
         assert!(err.contains(reason), "{target}: {err}");
-        if reason == "ambiguous" {
-            assert!(err.contains("Parts"), "{err}");
-        }
     }
 }
 
