@@ -110,7 +110,7 @@ impl Sentence<'_> {
             let i = self.acts.partition_point(|act| act.start < from);
             let act = self.acts.get(i)?;
             let link = whole(
-                static_re!(patterns::ACT_AFTER, 0),
+                static_re!(&patterns::act_after(), 0),
                 &self.text[from..act.start],
             )?;
             // `(ITAA 1936 s 8)` is a note, and `(ITAA 1936)` names the Act.

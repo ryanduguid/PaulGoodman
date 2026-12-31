@@ -182,7 +182,7 @@ fn search_helpers_cover_edge_branches() {
     let (places, err) = structure(&[Json::obj([("heading", Json::Int(1.into()))])], "# H\n");
     assert!(places.is_empty() && err.is_some());
     let lone = Json::obj([("heading", Json::Str(PyStr::Lone(vec![0xD800])))]);
-    assert_eq!(structure(&[lone], "# H\n").0, vec![(None, None)]);
+    assert_eq!(structure(&[lone], "# H\n").0, vec![Place::default()]);
     let big = format!("{{\"text\":\"x\",\"n\":{}}}", "1".repeat(4301));
     assert!(matches!(load_row(&big, "p"), Err(Exc::Value { .. })));
     assert!(matches!(
@@ -210,6 +210,10 @@ fn search_helpers_cover_edge_branches() {
     assert_eq!(caps.report(Json::Null).0, Json::Null);
     assert!(quotations_of(&Json::Null).is_empty());
     assert!(describe_reference(&Json::obj([])).contains("not in this index"));
+    assert!(
+        describe_reference(&Json::obj([("ambiguous", Json::Bool(true))]))
+            .contains("ambiguous Division number")
+    );
 }
 
 #[test]

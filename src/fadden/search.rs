@@ -32,12 +32,13 @@ use crate::pyos::{OsError, Style};
 use crate::pypath::PyPath;
 use crate::pyre::{self, S as DOTALL};
 use crate::pyvalue::{self, dumps_line, py_eq, repr, str_for_stderr, type_name};
+use crate::static_re;
 
 mod cite_patterns;
 mod cite_scan;
 use cite_scan::{Cited, Found, NO_ACT, Scanned, Section};
 
-const SCHEMA: &str = "5";
+const SCHEMA: &str = "6";
 pub const STEM_NOTICE: &str = "Word-form matches are not quotation matches.";
 
 #[derive(Clone, Copy)]
@@ -250,23 +251,60 @@ const KEYWORD: &str = r"(?i:(?:sub)?(?:section|paragraph|subparagraph)|subdivisi
 /// A subsection or paragraph named after its section, as `(4)` in `6(1) and (4)`.
 const PART: &str = r"\([0-9A-Za-z]{1,6}\)(?:\([0-9A-Za-z]{1,6}\))*";
 
+/// A Part label in a heading: numeric/decimal/hyphenated (`1`, `2-5`, `2.6D`)
+/// or Roman numerals with optional capital-letter suffix (`III`, `VA`, `IIIAA`, `VIIB`).
+const PART_LABEL: &str = r"(?:\d+[A-Z]{0,4}(?:(?:[-‐‑]|\.)\d+[A-Z]{0,4})*|[IVXLC]+[A-Z]{0,4})";
+
+/// One container step between a provision and its title, as in `Part VA` or `former Part IIIAA`.
+macro_rules! container_step {
+    () => {
+        r"(?:the\s+)?(?:(?:former|old|new)\s+)?(?:Part|Chapter|Division|Subdivision)\s+[0-9IVXLC](?:[\w‐‑-]|\.(?=\w))*"
+    };
+}
+
+pub(super) const CONTAINER_STEP: &str = container_step!();
+
 /// Up to 3 Parts and the like that may stand between a provision and its title, as in
 /// `Division 6 of Part III of the ITAA 1936`.
-const CONTAINERS: &str = r"(?:(?:the\s+)?(?:(?:former|old|new)\s+)?(?:Part|Chapter|Division|Subdivision)\s+[0-9IVXLC][\w.‐‑-]*\s+(?:of|in)\s+){0,3}";
+const CONTAINERS: &str = concat!(r"(?:", container_step!(), r"\s+(?:of|in)\s+){0,3}");
 
-/// `of` or `in` and the title cited; its 2 groups hold a cited name.
+/// Up to 3 container steps with no Act named after them, as in `Division 3 of Part VA`.
+const IN_CONTAINERS: &str = concat!(
+    container_step!(),
+    r"(?:\s+(?:of|in)\s+",
+    container_step!(),
+    r"){0,2}"
+);
+
+// In "section 202C under Division 3", the Division starts a separate citation.
+const LINK: &str = r"\s+(?:of|in|under(?=\s+(?:the\s+)?(?:(?:former|old|new)\s+)?Part\b))\s+";
+
+/// The connector and cited title. The 2 groups hold a cited name.
 fn in_title() -> String {
     let c = cited();
     format!(
-        r"\s+(?:of|in)\s+{CONTAINERS}(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
+        r"{LINK}{CONTAINERS}(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
     )
 }
 
 fn citation_pattern() -> String {
     format!(
-        r"\b(?P<keyword>{KEYWORD})s?\s+(?P<labels>{LABEL}(?:{LIST_SEPARATOR}{LABEL})*)(?:{})?",
+        r"\b(?P<keyword>{KEYWORD})s?\s+(?P<labels>{LABEL}(?:{LIST_SEPARATOR}{LABEL})*)(?:{}|{LINK}{IN_CONTAINERS})?",
         in_title()
     )
+}
+
+/// The Part label stated in a container chain (` of Part VA `, ` under Part IX `),
+/// matching the full container-label grammar so typoed or unheld Parts fail closed
+/// instead of silently dropping the Part.
+pub(super) fn cited_part(text: &str) -> Option<String> {
+    static_re!(
+        r"\b(?:of|in|under)\s+(?:the\s+)?(?:(?:former|old|new)\s+)?Part\s+([0-9IVXLC](?:[\w‐‑-]|\.(?=\w))*)",
+        0
+    )
+    .search(text)
+    .and_then(|found| found.get(1))
+    .map(|m| section_key(m.as_str()))
 }
 
 /// The rest of a list that a citation stops short of, through the title named at its
@@ -292,7 +330,7 @@ const CLAUSE_VERB: &str = r"\s+(?:(?:also|not|only|still)\s+)?(?:applies|does|is
 
 fn level_pattern() -> String {
     format!(
-        r"(Chapter|Part|Schedule|Division|Subdivision)\b(?:\s+({SUBDIVISION}|{SECTION_RE})(?![.\w]))?"
+        r"(?:(Part)\b(?:\s+({PART_LABEL})(?![\w‐‑-]|\.\w))?|(Chapter|Schedule|Division|Subdivision)\b(?:\s+({SUBDIVISION}|{SECTION_RE})(?![.\w]))?)"
     )
 }
 
@@ -419,119 +457,219 @@ fn hyphenated_label(label: &str) -> bool {
     section_key(label.split('(').next().unwrap_or("")).contains('-')
 }
 
-/// The cited name in the first of `groups` that holds one, single-spaced and without the
-/// `the` of `the former Act`.
-fn cited_in(found: &pyre::Caps<'_>, groups: [usize; 2]) -> Option<String> {
+/// The cited name and its start byte offset in the first of `groups` that holds one,
+/// single-spaced and without the `the` of `the former Act`.
+fn cited_in(found: &pyre::Caps<'_>, groups: [usize; 2]) -> Option<(String, usize)> {
     groups
         .into_iter()
-        .find_map(|g| found.get(g).map(|m| m.as_str()).filter(|s| !s.is_empty()))
-        .map(|a| crate::py::split_whitespace(a.strip_prefix("the").unwrap_or(a)).join(" "))
+        .find_map(|g| found.get(g).filter(|m| !m.as_str().is_empty()))
+        .map(|m| {
+            let a = m.as_str();
+            (
+                crate::py::split_whitespace(a.strip_prefix("the").unwrap_or(a)).join(" "),
+                m.start(),
+            )
+        })
 }
 
-/// (kind, key, cited act or None, citation text, where the citation ends in `text`)
-/// for each reference in `text`.
-pub fn citations(text: &str) -> Vec<(String, String, Option<String>, String, usize)> {
+struct ParsedCitation {
+    kind: String,
+    key: String,
+    part: Option<String>,
+    act: Option<String>,
+    citation: String,
+    end: usize,
+}
+
+struct ListPatterns {
+    rest: std::sync::Arc<pyre::Re>,
+    keyed_label: std::sync::Arc<pyre::Re>,
+    separator: std::sync::Arc<pyre::Re>,
+    clause_verb: std::sync::Arc<pyre::Re>,
+}
+
+struct ListTail<'a> {
+    act: Option<(String, usize)>,
+    end: usize,
+    bare: Vec<&'a str>,
+}
+
+/// Extend a bare citation list through a trailing title when every item in the list
+/// shares its numbering style and no clause-ending verb splits the last item off.
+fn extend_list<'a>(
+    text: &'a str,
+    end: usize,
+    first_hyphenated: bool,
+    patterns: &ListPatterns,
+) -> Option<ListTail<'a>> {
+    let rest = patterns.rest.match_at(text, end)?;
+    let bare: Vec<&str> = patterns
+        .separator
+        .split(rest.name("rest").expect("rest").as_str())
+        .into_iter()
+        .filter(|item| !item.is_empty() && !item.starts_with('('))
+        .collect();
+    let more = rest.name("more").expect("more").as_str();
+    let keyed: Vec<String> = patterns
+        .keyed_label
+        .captures_iter(more)
+        .filter_map(|found| found.get(1).map(|m| m.as_str().to_string()))
+        .collect();
+    let rest_end = rest.get(0).expect("group 0").end();
+    let consistent = bare
+        .iter()
+        .copied()
+        .chain(keyed.iter().map(String::as_str))
+        .all(|label| hyphenated_label(label) == first_hyphenated);
+    if !consistent || (!keyed.is_empty() && patterns.clause_verb.match_at(text, rest_end).is_some())
+    {
+        return None;
+    }
+    Some(ListTail {
+        act: cited_in(&rest, [3, 4]),
+        end: rest_end,
+        bare,
+    })
+}
+
+struct CitationMeta {
+    kind: String,
+    part: Option<String>,
+    act: Option<String>,
+    citation: String,
+    end: usize,
+}
+
+fn push_citation_items(items: Vec<&str>, meta: &CitationMeta, out: &mut Vec<ParsedCitation>) {
+    let mut hyphenated: Option<bool> = None;
+    for label in items {
+        let key = section_key(label.split('(').next().unwrap_or(""));
+        let has_hyphen = key.contains('-');
+        match hyphenated {
+            None => hyphenated = Some(has_hyphen),
+            Some(first) if first != has_hyphen => break,
+            Some(_) => {}
+        }
+        let fits = if pyre::fullmatch(SUBDIVISION, 0, &key) {
+            meta.kind == "subdivision" && !label.contains('(')
+        } else {
+            meta.kind == "section"
+                || (meta.kind == "division" && !format!("{key}{label}").contains(['-', '(']))
+        };
+        if fits {
+            out.push(ParsedCitation {
+                kind: meta.kind.clone(),
+                key,
+                part: meta.part.clone(),
+                act: meta.act.clone(),
+                citation: meta.citation.clone(),
+                end: meta.end,
+            });
+        }
+    }
+}
+
+fn parse_citations(text: &str) -> Vec<ParsedCitation> {
     let pattern = pyre::re(&citation_pattern(), 0);
-    let list_rest = pyre::re(&list_rest_pattern(), 0);
-    let keyed_label = pyre::re(&format!(r"{KEYWORD}s?\s+({LABEL})"), 0);
-    let separator = pyre::re(LIST_SEPARATOR, 0);
-    let clause_verb = pyre::re(CLAUSE_VERB, 0);
+    let list_patterns = ListPatterns {
+        rest: pyre::re(&list_rest_pattern(), 0),
+        keyed_label: pyre::re(&format!(r"{KEYWORD}s?\s+({LABEL})"), 0),
+        separator: pyre::re(LIST_SEPARATOR, 0),
+        clause_verb: pyre::re(CLAUSE_VERB, 0),
+    };
     let mut out = Vec::new();
     for found in pattern.captures_iter(text) {
         let keyword = crate::py::casefold(found.name("keyword").expect("keyword").as_str());
         let kind = if keyword == "division" || keyword == "subdivision" {
-            keyword.clone()
+            keyword
         } else {
             "section".to_string()
         };
         let mut act = cited_in(&found, [3, 4]);
         let whole = found.get(0).expect("group 0");
         let labels = found.name("labels").expect("labels");
-        let mut items = separator.split(labels.as_str());
+        let mut items = list_patterns.separator.split(labels.as_str());
         let mut end = whole.end();
-        // A title named only after the whole list binds every item in it, unless an
-        // item is numbered unlike the first (`section 23AI or section 768-5 of the
-        // ITAA 1997`), which marks items of different titles.
         if labels.end() == end
-            && let Some(rest) = list_rest.match_at(text, end)
+            && let Some(tail) = extend_list(text, end, hyphenated_label(items[0]), &list_patterns)
         {
-            let bare: Vec<&str> = separator
-                .split(rest.name("rest").expect("rest").as_str())
-                .into_iter()
-                .filter(|item| !item.is_empty() && !item.starts_with('('))
-                .collect();
-            let more = rest.name("more").expect("more").as_str();
-            let keyed: Vec<String> = keyed_label
-                .captures_iter(more)
-                .filter_map(|found| found.get(1).map(|m| m.as_str().to_string()))
-                .collect();
-            let first = hyphenated_label(items[0]);
-            let rest_end = rest.get(0).expect("group 0").end();
-            if bare
-                .iter()
-                .copied()
-                .chain(keyed.iter().map(String::as_str))
-                .all(|label| hyphenated_label(label) == first)
-                && (keyed.is_empty() || clause_verb.match_at(text, rest_end).is_none())
-            {
-                act = cited_in(&rest, [3, 4]);
-                end = rest_end;
-                items.extend(bare);
-            }
+            act = tail.act;
+            end = tail.end;
+            items.extend(tail.bare);
         }
-        let citation = crate::py::split_whitespace(&text[whole.start()..end]).join(" ");
-        let mut hyphenated: Option<bool> = None;
-        for label in items {
-            let key = section_key(label.split('(').next().unwrap_or(""));
-            let has_hyphen = key.contains('-');
-            match hyphenated {
-                None => hyphenated = Some(has_hyphen),
-                Some(first) if first != has_hyphen => break,
-                Some(_) => {}
-            }
-            let fits = if pyre::fullmatch(SUBDIVISION, 0, &key) {
-                kind == "subdivision" && !label.contains('(')
-            } else {
-                kind == "section"
-                    || (kind == "division" && !format!("{key}{label}").contains(['-', '(']))
-            };
-            if fits {
-                out.push((kind.clone(), key, act.clone(), citation.clone(), end));
-            }
-        }
+        let act_start = act.as_ref().map_or(end, |(_, start)| *start);
+        let part = (kind == "division")
+            .then(|| cited_part(&text[labels.end()..act_start]))
+            .flatten();
+        let meta = CitationMeta {
+            kind,
+            part,
+            act: act.map(|(name, _)| name),
+            citation: crate::py::split_whitespace(&text[whole.start()..end]).join(" "),
+            end,
+        };
+        push_citation_items(items, &meta, &mut out);
     }
     out
 }
 
-pub type Place = (Option<String>, Option<String>);
+/// (kind, key, cited act or None, citation text, where the citation ends in `text`)
+/// for each reference in `text`.
+pub fn citations(text: &str) -> Vec<(String, String, Option<String>, String, usize)> {
+    parse_citations(text)
+        .into_iter()
+        .map(|c| (c.kind, c.key, c.act, c.citation, c.end))
+        .collect()
+}
 
-/// The (Division, Subdivision) each row of one title sits in, as far as the
-/// Python generator got: its places, and the error that stopped it at the
-/// next row, if any.
-pub fn structure(rows: &[Json], markdown: &str) -> (Vec<Place>, Option<Exc>) {
+/// Structural container (Part, Division, Subdivision) enclosing a row.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Place {
+    pub part: Option<String>,
+    pub division: Option<String>,
+    pub division_id: Option<usize>,
+    pub subdivision: Option<String>,
+}
+
+fn heading_places(markdown: &str) -> Vec<(String, Place)> {
     let level = pyre::re(&level_pattern(), 0);
-    let mut places: Vec<(String, Option<String>, Option<String>)> = Vec::new();
-    let (mut division, mut subdivision): (Option<String>, Option<String>) = (None, None);
+    let mut places: Vec<(String, Place)> = Vec::new();
+    let mut current = Place::default();
+    let mut division_id = 0;
     for text in pyre::re(MARKDOWN_HEADING, pyre::M).findall(markdown) {
         let heading = crate::py::split_whitespace(&normalise(&text)).join(" ");
         if let Some(found) = level.match_at(&heading, 0) {
-            let label = found.get(2).map(|m| section_key(m.as_str()));
-            match found.get(1).map(|m| m.as_str()) {
-                Some("Division") => {
-                    division = label;
-                    subdivision = None;
-                }
-                Some("Subdivision") => {
-                    subdivision = label.filter(|l| pyre::fullmatch(SUBDIVISION, 0, l));
-                }
-                _ => {
-                    division = None;
-                    subdivision = None;
+            if found.get(1).is_some() {
+                current = Place {
+                    part: found.get(2).map(|m| section_key(m.as_str())),
+                    ..Place::default()
+                };
+            } else {
+                let label = found.get(4).map(|m| section_key(m.as_str()));
+                match found.get(3).map(|m| m.as_str()) {
+                    Some("Division") => {
+                        division_id += 1;
+                        current.division_id = label.as_ref().map(|_| division_id);
+                        current.division = label;
+                        current.subdivision = None;
+                    }
+                    Some("Subdivision") => {
+                        current.subdivision = label.filter(|l| pyre::fullmatch(SUBDIVISION, 0, l));
+                    }
+                    _ => current = Place::default(),
                 }
             }
         }
-        places.push((heading, division.clone(), subdivision.clone()));
+        places.push((heading, current.clone()));
     }
+    places
+}
+
+/// The (Part, Division, Subdivision) each row of one title sits in, as far as the
+/// Python generator got: its places, and the error that stopped it at the
+/// next row, if any.
+pub fn structure(rows: &[Json], markdown: &str) -> (Vec<Place>, Option<Exc>) {
+    let places = heading_places(markdown);
     let mut position = 0;
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
@@ -547,9 +685,9 @@ pub fn structure(rows: &[Json], markdown: &str) -> (Vec<Place>, Option<Exc>) {
         match found {
             Some(index) => {
                 position = index + 1;
-                out.push((places[index].1.clone(), places[index].2.clone()));
+                out.push(places[index].1.clone());
             }
-            None => out.push((None, None)),
+            None => out.push(Place::default()),
         }
     }
     (out, None)
@@ -777,7 +915,7 @@ CREATE TABLE titles (
 CREATE TABLE rows (
   id INTEGER PRIMARY KEY, row_id TEXT NOT NULL UNIQUE,
   register_id TEXT NOT NULL REFERENCES titles, section TEXT, section_key TEXT,
-  division_key TEXT, subdivision_key TEXT, heading TEXT, container TEXT, text TEXT NOT NULL);
+  part_key TEXT, division_key TEXT, division_id INTEGER, subdivision_key TEXT, heading TEXT, container TEXT, text TEXT NOT NULL);
 CREATE INDEX rows_section ON rows (register_id, section_key);
 CREATE INDEX rows_division ON rows (register_id, division_key);
 CREATE INDEX rows_subdivision ON rows (register_id, subdivision_key);
@@ -793,7 +931,7 @@ CREATE TABLE definitions (
 CREATE INDEX definitions_key ON definitions (term_key);
 CREATE TABLE refs (
   from_row_id TEXT NOT NULL REFERENCES rows (row_id), kind TEXT NOT NULL,
-  to_register_id TEXT, to_key TEXT NOT NULL, cited_act TEXT, citation TEXT NOT NULL);
+  to_register_id TEXT, to_key TEXT NOT NULL, to_part_key TEXT, cited_act TEXT, citation TEXT NOT NULL);
 CREATE INDEX refs_to ON refs (to_register_id, kind, to_key);
 CREATE INDEX refs_from ON refs (from_row_id);
 CREATE TABLE unmatched_citations (
@@ -849,7 +987,8 @@ const UNMATCHED_CITATIONS_SQL: &str = concat!(
               SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.section_key = f.to_key\
             )) \
             OR (f.kind = 'division' AND EXISTS (\
-              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.division_key = f.to_key\
+              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.division_key = f.to_key \
+              AND (f.to_part_key IS NULL OR r.part_key = f.to_part_key)\
             )) \
             OR (f.kind = 'subdivision' AND EXISTS (\
               SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.subdivision_key = f.to_key\
@@ -861,7 +1000,8 @@ const UNMATCHED_CITATIONS_SQL: &str = concat!(
     placeholder_sql!(),
     ")) \
             OR (f.kind = 'division' AND EXISTS (\
-              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.division_key = f.to_key AND NOT ",
+              SELECT 1 FROM rows r WHERE r.register_id = f.to_register_id AND r.division_key = f.to_key \
+              AND (f.to_part_key IS NULL OR r.part_key = f.to_part_key) AND NOT ",
     placeholder_sql!(),
     ")) \
             OR (f.kind = 'subdivision' AND EXISTS (\
@@ -886,7 +1026,7 @@ CREATE TABLE ruling_refs (
   run INTEGER NOT NULL REFERENCES ruling_runs, docid TEXT NOT NULL, title TEXT NOT NULL,
   paragraph TEXT NOT NULL, source_url TEXT NOT NULL, fetched_on TEXT NOT NULL,
   withdrawal_status TEXT NOT NULL, kind TEXT NOT NULL, to_register_id TEXT,
-  to_key TEXT NOT NULL, cited_act TEXT, citation TEXT NOT NULL);
+  to_key TEXT NOT NULL, to_part_key TEXT, cited_act TEXT, citation TEXT NOT NULL);
 CREATE INDEX ruling_refs_to ON ruling_refs (to_register_id, kind, to_key);
 ";
 
@@ -1433,11 +1573,13 @@ fn insert_ruling_refs(
     names: &HashMap<String, Option<String>>,
     counts: &mut Counts,
 ) -> Result<(), Exc> {
-    for (kind, key, act, citation, end) in citations(&row.text) {
-        let target = cited_title(&row.text, end, act.as_deref(), None, |n| named(names, n));
+    for parsed in parse_citations(&row.text) {
+        let target = cited_title(&row.text, parsed.end, parsed.act.as_deref(), None, |n| {
+            named(names, n)
+        });
         run(
             connection,
-            "INSERT INTO ruling_refs VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO ruling_refs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             rusqlite::params![
                 number,
                 row.docid,
@@ -1446,11 +1588,12 @@ fn insert_ruling_refs(
                 row.source_url,
                 row.fetched_on,
                 status,
-                kind,
+                parsed.kind,
                 target,
-                key,
-                act,
-                citation
+                parsed.key,
+                parsed.part,
+                parsed.act,
+                parsed.citation
             ],
         )?;
         counts.ruling_refs += 1;
@@ -1577,36 +1720,96 @@ fn run(
     connection.prepare_cached(sql)?.execute(params)
 }
 
+fn insert_row_refs(
+    connection: &Connection,
+    row_id: &str,
+    rid: &str,
+    text: &str,
+    names: &HashMap<String, Option<String>>,
+) -> Result<usize, Exc> {
+    let lookup = |name: &str| named(names, name);
+    let mut added = 0;
+    for parsed in parse_citations(text) {
+        let target = cited_title(text, parsed.end, parsed.act.as_deref(), Some(rid), lookup);
+        run(
+            connection,
+            "INSERT INTO refs VALUES (?,?,?,?,?,?,?)",
+            rusqlite::params![
+                row_id,
+                parsed.kind,
+                target,
+                parsed.key,
+                parsed.part,
+                parsed.act,
+                parsed.citation
+            ],
+        )?;
+        added += 1;
+    }
+    Ok(added)
+}
+
+fn insert_row_definitions(
+    connection: &Connection,
+    row_id: &str,
+    heading_text: &str,
+    text: &str,
+) -> Result<usize, Exc> {
+    if pyre::re(DEFINITIONS_HEADING, 0)
+        .search(heading_text)
+        .is_none()
+    {
+        return Ok(0);
+    }
+    let mut added = 0;
+    for (position, (term, body)) in definitions(text).into_iter().enumerate() {
+        run(
+            connection,
+            "INSERT INTO definitions VALUES (?,?,?,?,?)",
+            rusqlite::params![term, term_key(&term), row_id, position as i64 + 1, body],
+        )?;
+        added += 1;
+    }
+    Ok(added)
+}
+
+fn indexed_section_key(section: &Json) -> Result<Json, Exc> {
+    if !section.truthy() {
+        return Ok(Json::Null);
+    }
+    Ok(Json::str(
+        &hyphens(&normalise_value(section)?).replace(' ', ""),
+    ))
+}
+
 fn insert_row(
     connection: &Connection,
     rid: &str,
     row: &Json,
-    place: (Option<String>, Option<String>),
+    place: Place,
     names: &HashMap<String, Option<String>>,
     counts: &mut Counts,
 ) -> Result<(), Exc> {
     let section = get(row, "section");
-    let key = if section.truthy() {
-        let normal = normalise_value(section)?;
-        Json::str(&hyphens(&normal).replace(' ', ""))
-    } else {
-        Json::Null
-    };
     let text = get(row, "text").as_str().unwrap_or_default().to_string();
     let values = [
         get(row, "row_id").clone(),
         Json::str(rid),
         section.clone(),
-        key,
-        text_or_null(place.0),
-        text_or_null(place.1),
+        indexed_section_key(section)?,
+        text_or_null(place.part),
+        text_or_null(place.division),
+        place
+            .division_id
+            .map_or(Json::Null, |id| Json::Int(id.into())),
+        text_or_null(place.subdivision),
         get(row, "heading").clone(),
         get(row, "container").clone(),
         get(row, "text").clone(),
     ];
     run(
         connection,
-        "INSERT INTO rows (row_id, register_id, section, section_key, division_key, subdivision_key, heading, container, text) VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO rows (row_id, register_id, section, section_key, part_key, division_key, division_id, subdivision_key, heading, container, text) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         params_from_iter(bind_all(&values)?),
     )?;
     let id = connection.last_insert_rowid();
@@ -1622,29 +1825,8 @@ fn insert_row(
     counts.rows += 1;
     let row_id = get(row, "row_id").as_str().unwrap_or_default();
     let heading_text = pyvalue::py_str(&heading_raw);
-    if pyre::re(DEFINITIONS_HEADING, 0)
-        .search(&heading_text)
-        .is_some()
-    {
-        for (position, (term, body)) in definitions(&text).into_iter().enumerate() {
-            run(
-                connection,
-                "INSERT INTO definitions VALUES (?,?,?,?,?)",
-                rusqlite::params![term, term_key(&term), row_id, position as i64 + 1, body],
-            )?;
-            counts.definitions += 1;
-        }
-    }
-    let lookup = |name: &str| named(names, name);
-    for (kind, cited, act, citation, end) in citations(&text) {
-        let target = cited_title(&text, end, act.as_deref(), Some(rid), lookup);
-        run(
-            connection,
-            "INSERT INTO refs VALUES (?,?,?,?,?,?)",
-            rusqlite::params![row_id, kind, target, cited, act, citation],
-        )?;
-        counts.refs += 1;
-    }
+    counts.definitions += insert_row_definitions(connection, row_id, &heading_text, &text)?;
+    counts.refs += insert_row_refs(connection, row_id, rid, &text, names)?;
     Ok(())
 }
 
@@ -1771,9 +1953,10 @@ ORDER BY t.version_is_current DESC, t.name, r.id, d.position"
 const DEFINE_EXACT_SQL: &str = define_sql!("d.term_key = ?");
 const DEFINE_PREFIX_SQL: &str = define_sql!("d.term_key >= ? AND d.term_key < ?");
 
+const AMBIGUOUS_DIVISION: &str = "this Division number occurs more than once";
+
 fn target_sql(kind: &str) -> String {
     let column = match kind {
-        "division" => "division_key",
         "subdivision" => "subdivision_key",
         _ => "section_key",
     };
@@ -1782,6 +1965,40 @@ fn target_sql(kind: &str) -> String {
 JOIN titles t ON t.register_id = r.register_id WHERE r.register_id = ? AND r.{column} = ? \
 ORDER BY r.id"
     )
+}
+
+/// Resolve one provision or all rows under a single Division heading.
+fn resolve_target_rows(
+    connection: &Connection,
+    rid: &str,
+    kind: &str,
+    key: &str,
+    part: Option<&str>,
+) -> Result<(Vec<Row>, bool), Exc> {
+    if kind != "division" {
+        let params = [Sql::Text(rid.to_string()), Sql::Text(key.to_string())];
+        return Ok((rows_of(connection, &target_sql(kind), &params)?, false));
+    }
+    let params = division_params(rid, key, part);
+    if division_count(connection, &params)? > 1 {
+        return Ok((Vec::new(), true));
+    }
+    let sql = "SELECT r.row_id, r.heading, r.container, r.text, t.register_page, t.source_url \
+               FROM rows r JOIN titles t ON t.register_id = r.register_id \
+               WHERE r.register_id = ?1 AND r.division_key = ?2 \
+               AND (?3 IS NULL OR r.part_key = ?3) ORDER BY r.id";
+    Ok((rows_of(connection, sql, &params)?, false))
+}
+
+fn division_params(rid: &str, key: &str, part: Option<&str>) -> [Sql; 3] {
+    [Some(rid), Some(key), part].map(|s| s.map_or(Sql::Null, |s| Sql::Text(s.into())))
+}
+
+/// Two headings suffice to establish ambiguity, including across Schedules.
+fn division_count(connection: &Connection, params: &[Sql; 3]) -> Result<usize, Exc> {
+    let sql = "SELECT DISTINCT division_id FROM rows WHERE register_id = ?1 \
+               AND division_key = ?2 AND (?3 IS NULL OR part_key = ?3) LIMIT 2";
+    Ok(rows_of(connection, sql, params)?.len())
 }
 
 fn optional_rid(connection: &Connection, title: Option<&str>) -> Result<Sql, Exc> {
@@ -2283,31 +2500,32 @@ fn field<'a>(pairs: &'a [(String, Json)], name: &str) -> &'a Json {
         .map_or(&Json::Null, |(_, v)| v)
 }
 
-/// One `refs` reference, `kind`, `to_key`, `citation`, `cited_act` and
+/// One `refs` reference, `kind`, `to_key`, `to_part_key`, `citation`, `cited_act` and
 /// `to_register_id`, as `refs` reports it: with the rows it reaches.
 fn cited_entry(connection: &Connection, reference: &[(String, Json)]) -> Result<Json, Exc> {
     let to = field(reference, "to_register_id").clone();
     let kind = field(reference, "kind").as_str().unwrap_or_default();
     let key = field(reference, "to_key").as_str().unwrap_or_default();
-    let targets = match &to {
+    let part = field(reference, "to_part_key").as_str();
+    let (targets, ambiguous) = match &to {
         Json::Str(PyStr::Text(target)) => {
-            let sql = target_sql(kind);
-            let params = [Sql::Text(target.clone()), Sql::Text(key.into())];
-            rows_of(connection, &sql, &params)?
-                .into_iter()
-                .map(object)
-                .collect()
+            let (rows, ambiguous) = resolve_target_rows(connection, target, kind, key, part)?;
+            (rows.into_iter().map(object).collect(), ambiguous)
         }
-        _ => Vec::new(),
+        _ => (Vec::new(), false),
     };
-    Ok(object(vec![
+    let mut pairs = vec![
         ("kind".into(), field(reference, "kind").clone()),
         ("key".into(), field(reference, "to_key").clone()),
         ("citation".into(), field(reference, "citation").clone()),
         ("cited_act".into(), field(reference, "cited_act").clone()),
         ("register_id".into(), to),
         ("rows".into(), Json::Array(targets)),
-    ]))
+    ];
+    if ambiguous {
+        pairs.push(("ambiguous".into(), Json::Bool(true)));
+    }
+    Ok(object(pairs))
 }
 
 /// Each `define` hit with `refers_to`: the provisions its definition cites, read and
@@ -2325,15 +2543,25 @@ pub fn follow_definitions(connection: &Connection, hits: Vec<Json>) -> Result<Ve
                 .to_string();
             let own = hit.at("register_id").as_str().map(str::to_string);
             let mut cited = Vec::new();
-            for (kind, key, act, citation, end) in citations(&text) {
-                let to = cited_title(&text, end, act.as_deref(), own.as_deref(), lookup);
+            for parsed in parse_citations(&text) {
+                let to = cited_title(
+                    &text,
+                    parsed.end,
+                    parsed.act.as_deref(),
+                    own.as_deref(),
+                    lookup,
+                );
                 let reference = vec![
-                    ("kind".to_string(), Json::str(&kind)),
-                    ("to_key".into(), Json::str(&key)),
-                    ("citation".into(), Json::str(&citation)),
+                    ("kind".to_string(), Json::str(&parsed.kind)),
+                    ("to_key".into(), Json::str(&parsed.key)),
+                    (
+                        "to_part_key".into(),
+                        parsed.part.as_deref().map_or(Json::Null, Json::str),
+                    ),
+                    ("citation".into(), Json::str(&parsed.citation)),
                     (
                         "cited_act".into(),
-                        act.as_deref().map_or(Json::Null, Json::str),
+                        parsed.act.as_deref().map_or(Json::Null, Json::str),
                     ),
                     (
                         "to_register_id".into(),
@@ -2650,52 +2878,51 @@ fn resolve_refs_title(
     resolve_candidate_title(&candidate, names, commonwealth_titles)
 }
 
-fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String, Exc> {
-    let Some(draft) = canonical_citation(target) else {
-        return Err(refused(format!("{target} is not in the index")));
-    };
-    let found = citations(&draft);
+fn single_refs_citation(draft: &str, target: &str) -> Result<ParsedCitation, Exc> {
+    let found = parse_citations(draft);
     let multi_label = found.len() == 1
         && (pyre::re(
             &format!(r"^{KEYWORD}s?\s+{LABEL}{LIST_SEPARATOR}{LABEL}"),
             0,
         )
-        .match_at(&draft[..found[0].4], 0)
+        .match_at(&draft[..found[0].end], 0)
         .is_some()
             || pyre::re(&format!(r"(?:{LIST_SEPARATOR})(?i:{REFS_KW_BODY})"), 0)
-                .match_at(&draft, found[0].4)
+                .match_at(draft, found[0].end)
                 .is_some());
     if found.len() > 1 || multi_label {
         return Err(refused(format!(
             "{target} names multiple provisions; name a single section"
         )));
     }
-    let Some((kind, key, act, citation, end)) = found.into_iter().next() else {
+    let Some(parsed) = found.into_iter().next() else {
         return Err(refused(format!("{target} is not in the index")));
     };
-    if !draft.starts_with(&citation) {
+    if !draft.starts_with(&parsed.citation) {
         return Err(refused(format!("{target} is not in the index")));
     }
     if pyre::re(&format!(r"\s+to\s+(?:(?i:{REFS_KW_BODY}))?(?:{LABEL})"), 0)
-        .match_at(&draft, end)
+        .match_at(draft, parsed.end)
         .is_some()
     {
         return Err(refused(format!(
             "{target} is a range of sections, not a single section"
         )));
     }
-    let commonwealth_titles = index_source(connection)?.is_none();
-    let names = title_names(connection)?;
-    let rid = match resolve_refs_title(&draft, end, act.as_deref(), &names, commonwealth_titles) {
-        Ok(Some(rid)) => rid,
-        Ok(None) => return Err(refused(format!("{target} is not in the index"))),
-        Err(reason) => return Err(refused(format!("{target} is ambiguous: {reason}"))),
-    };
-    let (rows, _) = cited_rows(connection, &rid, &kind, &key)?;
+    Ok(parsed)
+}
+
+fn check_refs_target_rows(
+    connection: &Connection,
+    target: &str,
+    rid: &str,
+    parsed: &ParsedCitation,
+    rows: &[Row],
+) -> Result<String, Exc> {
     if rows.is_empty() {
         let mut message = format!("{target} is not in the index");
-        if kind == "section" {
-            let nearest = nearest_sections(connection, &rid, &key)?;
+        if parsed.kind == "section" {
+            let nearest = nearest_sections(connection, rid, &parsed.key)?;
             if !nearest.is_empty() {
                 let held: Vec<String> = nearest.iter().map(pyvalue::py_str).collect();
                 message.push_str(&format!(" (nearest held sections: {})", held.join(", ")));
@@ -2703,9 +2930,10 @@ fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String
         }
         return Err(refused(message));
     }
-    if kind != "section" {
+    if parsed.kind != "section" {
         return Err(refused(format!(
-            "{target} names a {kind}, not a single section"
+            "{target} names a {}, not a single section",
+            parsed.kind
         )));
     }
     if rows.len() > 1 {
@@ -2719,6 +2947,39 @@ fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String
         )));
     }
     Ok(pyvalue::py_str(field(&rows[0], "row_id")))
+}
+
+fn resolve_refs_citation(connection: &Connection, target: &str) -> Result<String, Exc> {
+    let Some(draft) = canonical_citation(target) else {
+        return Err(refused(format!("{target} is not in the index")));
+    };
+    let parsed = single_refs_citation(&draft, target)?;
+    let commonwealth_titles = index_source(connection)?.is_none();
+    let names = title_names(connection)?;
+    let rid = match resolve_refs_title(
+        &draft,
+        parsed.end,
+        parsed.act.as_deref(),
+        &names,
+        commonwealth_titles,
+    ) {
+        Ok(Some(rid)) => rid,
+        Ok(None) => return Err(refused(format!("{target} is not in the index"))),
+        Err(reason) => return Err(refused(format!("{target} is ambiguous: {reason}"))),
+    };
+    let (rows, _, ambiguous_division) = cited_rows(
+        connection,
+        &rid,
+        &parsed.kind,
+        &parsed.key,
+        parsed.part.as_deref(),
+    )?;
+    if ambiguous_division {
+        return Err(refused(format!(
+            "{target} is ambiguous: {AMBIGUOUS_DIVISION}"
+        )));
+    }
+    check_refs_target_rows(connection, target, &rid, &parsed, &rows)
 }
 
 /// What `target` (an existing `row_id` or a citation) cites, and rows that cite
@@ -2748,6 +3009,7 @@ const REFS_INBOUND_SQL: &str = "SELECT r.row_id, r.heading, r.text, f.kind, f.ci
 t.register_page, t.source_url FROM (\
 SELECT rowid AS seq, from_row_id, kind, citation FROM refs \
 WHERE to_register_id = ? AND kind = 'division' AND to_key = ? \
+AND (to_part_key = ? OR (to_part_key IS NULL AND ? = 1)) \
 UNION ALL \
 SELECT rowid, from_row_id, kind, citation FROM refs \
 WHERE to_register_id = ? AND kind = 'section' AND to_key = ? \
@@ -2758,6 +3020,45 @@ WHERE to_register_id = ? AND kind = 'subdivision' AND to_key = ?\
 JOIN titles t ON t.register_id = r.register_id WHERE r.row_id != ? \
 GROUP BY r.id, f.kind, f.citation ORDER BY r.id, f.kind, MIN(f.seq)";
 
+fn ruling_citations_for_row(
+    connection: &Connection,
+    row: &Row,
+    part: Sql,
+    div_unique: i64,
+) -> Result<Vec<Json>, Exc> {
+    let rul_sql = "SELECT DISTINCT docid, title, paragraph, withdrawal_status, fetched_on, \
+source_url, kind, citation FROM ruling_refs WHERE to_register_id = ? \
+AND ((kind = 'section' AND to_key = ?) \
+OR (kind = 'division' AND to_key = ? AND (to_part_key = ? OR (to_part_key IS NULL AND ? = 1))) \
+OR (kind = 'subdivision' AND to_key = ?)) ORDER BY rowid";
+    let rul_params = [
+        sql_value(field(row, "register_id")),
+        sql_value(field(row, "section_key")),
+        sql_value(field(row, "division_key")),
+        part,
+        Sql::Integer(div_unique),
+        sql_value(field(row, "subdivision_key")),
+    ];
+    Ok(rows_of(connection, rul_sql, &rul_params)?
+        .into_iter()
+        .map(object)
+        .collect())
+}
+
+fn inbound_division(connection: &Connection, row: &Row) -> Result<(Sql, i64), Exc> {
+    let Some(key) = field(row, "division_key").as_str() else {
+        return Ok((Sql::Null, 0));
+    };
+    let rid = field(row, "register_id").as_str().unwrap_or_default();
+    let mut params = division_params(rid, key, None);
+    let bare = division_count(connection, &params)? == 1;
+    params[2] = sql_value(field(row, "part_key"));
+    if !bare && params[2] != Sql::Null && division_count(connection, &params)? != 1 {
+        return Ok((Sql::Null, 0));
+    }
+    Ok((params[2].clone(), i64::from(bare)))
+}
+
 fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json, Exc> {
     let mut outbound = Vec::new();
     let out_sql = "SELECT * FROM refs WHERE from_row_id = ? ORDER BY rowid";
@@ -2765,9 +3066,12 @@ fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json,
         outbound.push(cited_entry(connection, &reference)?);
     }
     let reg = sql_value(field(&row, "register_id"));
+    let (part, div_unique) = inbound_division(connection, &row)?;
     let in_params = [
         reg.clone(),
         sql_value(field(&row, "division_key")),
+        part.clone(),
+        Sql::Integer(div_unique),
         reg.clone(),
         sql_value(field(&row, "section_key")),
         reg,
@@ -2792,18 +3096,7 @@ fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json,
         ("cited_by".into(), Json::Array(inbound)),
     ];
     if holds_rulings(connection)? {
-        let rul_sql = "SELECT DISTINCT docid, title, paragraph, withdrawal_status, fetched_on, \
-source_url, kind, citation FROM ruling_refs WHERE to_register_id = ? \
-AND ((kind = 'section' AND to_key = ?) OR (kind = 'division' AND to_key = ?) \
-OR (kind = 'subdivision' AND to_key = ?)) ORDER BY rowid";
-        let rul_params = [
-            sql_value(field(&row, "register_id")),
-            sql_value(field(&row, "section_key")),
-            sql_value(field(&row, "division_key")),
-            sql_value(field(&row, "subdivision_key")),
-        ];
-        let rulings = rows_of(connection, rul_sql, &rul_params)?;
-        let rulings = rulings.into_iter().map(object).collect();
+        let rulings = ruling_citations_for_row(connection, &row, part, div_unique)?;
         report.push(("cited_by_rulings".into(), Json::Array(rulings)));
     }
     Ok(object(report))
@@ -2857,7 +3150,7 @@ const THIS_PROVISION: &str = "Act|Division|Subdivision|Part|Schedule|Chapter|div
 /// shortcut: the instrument words are a fixed list. What it misses stays `assumed`.
 fn source_pattern() -> String {
     format!(
-        r"\bthis\s+(?:{THIS_PROVISION})\b|\b(?:Sections?|Subsections?|Paragraphs?|Subparagraphs?|Divisions?|Subdivisions?|Parts?|Schedules?|Chapters?)\s+[0-9IVX][0-9A-Z-]*\b|(?P<source>(?<![A-Za-z0-9])[A-Z]|\bof\s+(?:the\s+[a-z]|that\b)|\b(?:of|in|under)\s+this\s+(?!(?:{THIS_PROVISION})\b)|(?<![A-Za-z0-9])(?:{SOURCE_WORDS})(?![A-Za-z0-9]))"
+        r"\bthis\s+(?:{THIS_PROVISION})\b|\b(?:(?:of|in)\s+(?:the\s+)?(?:former|old|new)\s+)?(?:Sections?|Subsections?|Paragraphs?|Subparagraphs?|Divisions?|Subdivisions?|Parts?|Schedules?|Chapters?)\s+[0-9IVXLC][0-9A-Z.-]*\b|(?P<source>(?<![A-Za-z0-9])[A-Z]|\bof\s+(?:the\s+[a-z]|that\b)|\b(?:of|in|under)\s+this\s+(?!(?:{THIS_PROVISION})\b)|(?<![A-Za-z0-9])(?:{SOURCE_WORDS})(?![A-Za-z0-9]))"
     )
 }
 
@@ -3016,25 +3309,26 @@ fn citation_target(
 /// A row of `rows_of`.
 type Row = Vec<(String, Json)>;
 
-/// The rows a citation reaches in a title, and that title's row.
+/// The rows a citation reaches in a title, that title's row, and whether a bare
+/// `division` citation was ambiguous across multiple Parts.
 fn cited_rows(
     connection: &Connection,
     rid: &str,
     kind: &str,
     key: &str,
-) -> Result<(Vec<Row>, Option<Row>), Exc> {
-    let title = Sql::Text(rid.to_string());
-    let sql = target_sql(kind);
-    let params = [title.clone(), Sql::Text(key.to_string())];
-    let rows = rows_of(connection, &sql, &params)?;
+    part: Option<&str>,
+) -> Result<(Vec<Row>, Option<Row>, bool), Exc> {
+    let (rows, ambiguous) = resolve_target_rows(connection, rid, kind, key, part)?;
     let sql = "SELECT * FROM titles WHERE register_id = ?";
-    let held = rows_of(connection, sql, &[title])?.into_iter().next();
-    Ok((rows, held))
+    let held = rows_of(connection, sql, &[Sql::Text(rid.to_string())])?
+        .into_iter()
+        .next();
+    Ok((rows, held, ambiguous))
 }
 
 fn citation_outcome(
     in_range: bool,
-    no_one_title: bool,
+    ambiguous: bool,
     rows: usize,
     current: bool,
     section: bool,
@@ -3043,7 +3337,7 @@ fn citation_outcome(
     if in_range {
         // `citations` reads only the first item of a range.
         "multi_section"
-    } else if no_one_title {
+    } else if ambiguous {
         "ambiguous"
     } else if rows == 0 {
         "not_held"
@@ -3319,35 +3613,74 @@ fn build_fields(title: Option<&[(String, Json)]>, digest: &Json) -> Vec<(String,
     fields
 }
 
+struct EvaluatedCitation {
+    rows: Vec<Row>,
+    held: Option<Row>,
+    outcome: &'static str,
+    reason: Option<&'static str>,
+}
+
+fn evaluate_citation(
+    ctx: &CiteContext<'_>,
+    section: &Section,
+    target: Option<&str>,
+    reason: Option<&'static str>,
+    bare: bool,
+) -> Result<EvaluatedCitation, Exc> {
+    let (rows, held, ambiguous_division) = match target {
+        Some(rid) => cited_rows(
+            ctx.connection,
+            rid,
+            section.kind,
+            &section.key,
+            section.part.as_deref(),
+        )?,
+        None => (Vec::new(), None, false),
+    };
+    let reason = reason.or(ambiguous_division.then_some(AMBIGUOUS_DIVISION));
+    let current = held
+        .as_deref()
+        .is_some_and(|title| field(title, "version_is_current").truthy());
+    let outcome = citation_outcome(
+        section.in_range,
+        reason.is_some(),
+        rows.len(),
+        current,
+        section.kind == "section",
+        bare,
+    );
+    let reason = reason.or((outcome == "ambiguous").then_some("several rows share this number"));
+    Ok(EvaluatedCitation {
+        rows,
+        held,
+        outcome,
+        reason,
+    })
+}
+
 /// The report object for one citation: the outcome, then the rows and build behind it. It
 /// has the verbatim text of the one row that a section reached.
 fn citation_report(ctx: &CiteContext<'_>, section: Section, citation: &str) -> Result<Json, Exc> {
-    let (kind, key, end) = (section.kind, section.key, section.end);
+    let (kind, key, end) = (section.kind, section.key.clone(), section.end);
     let act = match &section.source {
         Cited::Named(name) => Some(name.clone()),
         _ => None,
     };
     let (target, reason) = citation_target(ctx, &section.source);
-    let (rows, held) = match &target {
-        Some(rid) => cited_rows(ctx.connection, rid, kind, &key)?,
-        None => (Vec::new(), None),
-    };
-    let current = |title: &[(String, Json)]| field(title, "version_is_current").truthy();
-    let outcome = citation_outcome(
-        section.in_range,
-        reason.is_some(),
-        rows.len(),
-        held.as_deref().is_some_and(current),
-        kind == "section",
-        act.is_none(),
-    );
-    let reason = reason.or((outcome == "ambiguous").then_some("several rows share this number"));
+    let EvaluatedCitation {
+        rows,
+        held,
+        outcome,
+        reason,
+    } = evaluate_citation(ctx, &section, target.as_deref(), reason, act.is_none())?;
     let row_ids: Vec<Json> = rows.iter().map(|r| field(r, "row_id").clone()).collect();
     let graded = matches!(outcome, "resolved" | "assumed") && kind == "section";
-    let row = row_ids.first().filter(|_| graded);
-    let quotations = sentence_quotations(ctx.connection, end, ctx.quotes, row)?;
-    let one = rows.first().filter(|_| graded);
-    let text = one.map_or(Json::Null, |r| field(r, "text").clone());
+    let row_id = row_ids.first().filter(|_| graded);
+    let quotations = sentence_quotations(ctx.connection, end, ctx.quotes, row_id)?;
+    let text = rows
+        .first()
+        .filter(|_| graded)
+        .map_or(Json::Null, |r| field(r, "text").clone());
     let nearest = match &target {
         Some(rid) if outcome == "not_held" && kind == "section" => {
             Json::Array(nearest_sections(ctx.connection, rid, &key)?)
@@ -4303,6 +4636,8 @@ fn describe_reference(reference: &Json) -> String {
     let joined = shown_rows(&rows);
     let place = if !joined.is_empty() {
         joined
+    } else if reference.at("ambiguous").truthy() {
+        "ambiguous Division number".into()
     } else if matches!(reference.at("register_id"), Json::Null) {
         "not in this index".into()
     } else {

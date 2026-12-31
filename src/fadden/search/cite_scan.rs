@@ -59,6 +59,7 @@ pub(super) enum Found {
 pub(super) struct Section {
     pub(super) kind: &'static str,
     pub(super) key: String,
+    pub(super) part: Option<String>,
     pub(super) source: Cited,
     /// Whether it is the first number of a range.
     pub(super) in_range: bool,
@@ -85,6 +86,16 @@ struct Group {
     end: usize,
     before: Option<(usize, u8)>,
     after: Option<(usize, u8)>,
+}
+
+struct GroupMeta {
+    class: Class,
+    document: Option<usize>,
+    source: Result<Cited, &'static str>,
+    part: Option<String>,
+    container_end: Option<usize>,
+    start: usize,
+    end: usize,
 }
 
 struct Sentence<'a> {
@@ -317,55 +328,133 @@ impl<'a> Sentence<'a> {
         out
     }
 
+    /// The `Part` stated after `group` (for a `Division` group), and the byte span of any
+    /// container link whose bare numbers belong to that container rather than stand alone.
+    fn group_container(&self, is_division: bool, group: &Group) -> (Option<String>, Option<Span>) {
+        let stars =
+            self.text[group.end..].len() - self.text[group.end..].trim_start_matches('*').len();
+        let after_stars = group.end + stars;
+        let from = after_stars + self.notes(after_stars);
+        if let Some((act, _)) = group.after {
+            let to = self.acts[act].start;
+            let Some(link) = self.text.get(from..to) else {
+                return (None, None);
+            };
+            let part = is_division.then(|| super::cited_part(link)).flatten();
+            return (part, Some((from, to)));
+        }
+        if !is_division {
+            return (None, None);
+        }
+        let tail = after(self.text, from);
+        let Some(found) = static_re!(&patterns::trailing_containers(), 0).match_at(tail, 0) else {
+            return (None, None);
+        };
+        let whole = found.get(0).expect("group 0").end();
+        let Some(part) = super::cited_part(&tail[..whole]) else {
+            return (None, None);
+        };
+        (Some(part), Some((from, from + whole)))
+    }
+
+    fn mark_container_numbers(&self, span: Option<Span>, listed: &mut [bool]) {
+        let Some((span_start, span_end)) = span else {
+            return;
+        };
+        for (idx, number) in self.numbers.iter().enumerate() {
+            if number.word.is_empty()
+                && !number.ruling
+                && number.at.0 >= span_start
+                && number.at.1 <= span_end
+            {
+                listed[idx] = true;
+            }
+        }
+    }
+
+    /// Build one `Scanned` entry for provision item `(n, last)` of `group`.
+    fn scanned_provision(
+        &self,
+        group: &Group,
+        meta: &GroupMeta,
+        item: (usize, Option<usize>),
+        listed: &mut [bool],
+    ) -> Scanned {
+        let (n, last) = item;
+        let first = &self.numbers[group.numbers[0].0];
+        let number = &self.numbers[n];
+        let label = &self.text[number.at.0..number.at.1];
+        let provision = provision(meta.class, first.word, label);
+        // An entry that quotes only a range leaves out its last number if a note between
+        // the 2 holds another, which has its own entry.
+        let judged = matches!(meta.source, Ok(Cited::Named(_) | Cited::Two)) && provision.is_some();
+        let quoted = last.filter(|&last| last == n + 1 || judged);
+        listed[n] = true;
+        quoted.into_iter().for_each(|last| listed[last] = true);
+        let to = quoted.map_or(number.at.1, |last| self.numbers[last].at.1);
+        let own_end = if group.after.is_none() && to == group.end {
+            meta.container_end.unwrap_or(to)
+        } else {
+            to
+        };
+        let own = (number.start, own_end);
+        let found = match (&meta.source, provision) {
+            _ if meta.document.is_some() => Found::Skipped(DOCUMENT),
+            (Err(reason), _) => Found::Unread(reason),
+            (_, None) => Found::Unread(UNKNOWN_FORM),
+            (Ok(source), Some((kind, key))) => Found::Section(Section {
+                kind,
+                key,
+                part: (kind == "division").then(|| meta.part.clone()).flatten(),
+                source: source.clone(),
+                in_range: last.is_some(),
+                end: meta.end,
+                own,
+            }),
+        };
+        let (start, end) = match (&found, meta.document) {
+            (Found::Section(_), _) if meta.end - meta.start <= MAX_QUOTED => (meta.start, meta.end),
+            (Found::Skipped(_), Some(to)) if own.1 == group.end => (own.0, own.1 + to),
+            _ => own,
+        };
+        Scanned {
+            start,
+            end,
+            found,
+            bare: false,
+        }
+    }
+
     /// An entry for each number of group `g`, which marks as `listed` the numbers it is for.
     fn provisions(&self, g: usize, out: &mut Vec<Scanned>, listed: &mut [bool]) {
         let group = &self.groups[g];
         let first = &self.numbers[group.numbers[0].0];
         let class = Class::of(first.word);
+        let is_division =
+            class == Class::Division && !first.word.to_ascii_lowercase().starts_with("sub");
         let document = self.of_document(class, group);
         let source = self.source(g);
-        let end = group.after.map_or(group.end, |(act, _)| self.acts[act].end);
-        let start = group
-            .before
-            .map_or(first.start, |(act, _)| self.acts[act].start);
-        let named = matches!(source, Ok(Cited::Named(_) | Cited::Two));
-        for &(n, last) in &group.numbers {
-            let number = &self.numbers[n];
-            let label = &self.text[number.at.0..number.at.1];
-            let provision = provision(class, first.word, label);
-            // An entry that quotes only a range leaves out its last number if a note between
-            // the 2 holds another, which has its own entry.
-            let judged = named && provision.is_some();
-            let quoted = last.filter(|&last| last == n + 1 || judged);
-            listed[n] = true;
-            quoted.into_iter().for_each(|last| listed[last] = true);
-            let to = quoted.map_or(number.at.1, |last| self.numbers[last].at.1);
-            let own = (number.start, to);
-            let found = match (&source, provision) {
-                _ if document.is_some() => Found::Skipped(DOCUMENT),
-                (Err(reason), _) => Found::Unread(reason),
-                (_, None) => Found::Unread(UNKNOWN_FORM),
-                (Ok(source), Some((kind, key))) => Found::Section(Section {
-                    kind,
-                    key,
-                    source: source.clone(),
-                    in_range: last.is_some(),
-                    end,
-                    own,
-                }),
-            };
-            let (start, end) = match (&found, document) {
-                (Found::Section(_), _) if end - start <= MAX_QUOTED => (start, end),
-                (Found::Skipped(_), Some(to)) if own.1 == group.end => (own.0, own.1 + to),
-                _ => own,
-            };
-            let bare = false;
-            out.push(Scanned {
-                start,
-                end,
-                found,
-                bare,
-            });
+        let (part, container_span) = self.group_container(is_division, group);
+        if source.is_ok() && document.is_none() {
+            self.mark_container_numbers(container_span, listed);
+        }
+        let container_end = container_span.map(|(_, span_end)| span_end);
+        let meta = GroupMeta {
+            class,
+            document,
+            source,
+            part,
+            container_end,
+            start: group
+                .before
+                .map_or(first.start, |(act, _)| self.acts[act].start),
+            end: group.after.map_or_else(
+                || container_end.unwrap_or(group.end),
+                |(act, _)| self.acts[act].end,
+            ),
+        };
+        for &item in &group.numbers {
+            out.push(self.scanned_provision(group, &meta, item, listed));
         }
     }
 

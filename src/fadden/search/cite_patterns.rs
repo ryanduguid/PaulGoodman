@@ -30,8 +30,21 @@ pub(super) const NOTES: &str =
 /// A label with a letter after its digits, or a hyphen.
 pub(super) const SHAPED: &str = r"\d+(?:[A-Z]+|[A-Z]*[-‐‑]\w+)(?!\w)";
 
-/// Between a provision and an Act named after it.
-pub(super) const ACT_AFTER: &str = r"[*]*(?:(?P<word>\s+(?:of|in|under)\s+(?:the\s+)?|\s*(?P<bracket>\()(?:the\s+)?)|(?P<space>[ \t]+)|\s*,\s+)[*]*\Z";
+/// Between a provision and an Act named after it, allowing up to 3 container steps
+/// such as `of Part VA of the` or `of Part 2-5 in` before a Schedule.
+pub(super) fn act_after() -> String {
+    let step = crate::fadden::search::CONTAINER_STEP;
+    format!(
+        r"[*]*(?:(?P<word>\s+(?:of|in|under)\s+(?:{step}\s+(?:of|in)\s+){{0,3}}(?:the\s+)?|\s*(?P<bracket>\()(?:the\s+)?)|(?P<space>[ \t]+)|\s*,\s+)[*]*\Z"
+    )
+}
+
+/// Up to 3 container steps after a Division with no Act named after it,
+/// such as ` of Part VA` or ` of Part 2-5 of Chapter 2`.
+pub(super) fn trailing_containers() -> String {
+    let step = crate::fadden::search::CONTAINER_STEP;
+    format!(r"[*]*\s+(?:of|in|under)\s+{step}(?:\s+(?:of|in)\s+{step}){{0,2}}")
+}
 /// Between an Act named first and its provision.
 pub(super) const ACT_BEFORE: &str = r"(?P<comma>,)?\s+\Z";
 /// After an Act's name and still part of its citation. In `ITAA 1936, Schedule 1 to the TAA

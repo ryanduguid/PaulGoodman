@@ -125,41 +125,65 @@ fn markdown(name: &str, rows: &[Value], structure: &BTreeMap<usize, Vec<String>>
     lines.join("\n\n") + "\n"
 }
 
+fn write_title(
+    root: &Path,
+    rid: &str,
+    name: &str,
+    rows: &[Value],
+    structure: &BTreeMap<usize, Vec<String>>,
+    current: bool,
+    count: i64,
+) -> Value {
+    let directory = root.join("markdown").join(rid);
+    std::fs::create_dir_all(&directory).expect("create title directory");
+    let text: String = rows.iter().map(|r| format!("{r}\n")).collect();
+    std::fs::write(directory.join("sections.jsonl"), text).expect("write sections");
+    std::fs::write(
+        directory.join(format!("{rid}.md")),
+        markdown(name, rows, structure),
+    )
+    .expect("write title and headings");
+    json!({
+        "register_id": rid, "name": name, "collection": "Act",
+        "compilation_number": "1", "compilation_date": "2099-07-01",
+        "version_is_current": current, "retrieved": "2099-08-01",
+        "jsonl_rows": count,
+        "register_page": format!("https://example.invalid/{rid}"),
+        "source_url": format!("https://example.invalid/{rid}.epub"),
+    })
+}
+
+fn write_sources(root: &Path, listed: Vec<Value>) {
+    std::fs::write(
+        root.join("sources.json"),
+        json!({"retrieved": "2099-08-01", "titles": listed}).to_string(),
+    )
+    .expect("write corpus manifest");
+}
+
 fn write_corpus(root: &Path, titles: &Titles, jsonl_rows: &[(&str, i64)]) {
     let mut listed = Vec::new();
     for (rid, (name, rows)) in titles {
-        let directory = root.join("markdown").join(rid);
-        std::fs::create_dir_all(&directory).unwrap();
-        let text: String = rows.iter().map(|r| format!("{r}\n")).collect();
-        std::fs::write(directory.join("sections.jsonl"), text).unwrap();
         let structure = if *rid == ACT {
             act_structure()
         } else {
             BTreeMap::new()
         };
-        std::fs::write(
-            directory.join(format!("{rid}.md")),
-            markdown(name, rows, &structure),
-        )
-        .unwrap();
         let count = jsonl_rows
             .iter()
             .find(|(r, _)| r == rid)
             .map_or(rows.len() as i64, |(_, n)| *n);
-        listed.push(json!({
-            "register_id": rid, "name": name, "collection": "Act",
-            "compilation_number": "1", "compilation_date": "2099-07-01",
-            "version_is_current": *rid != OTHER, "retrieved": "2099-08-01",
-            "jsonl_rows": count,
-            "register_page": format!("https://example.invalid/{rid}"),
-            "source_url": format!("https://example.invalid/{rid}.epub"),
-        }));
+        listed.push(write_title(
+            root,
+            rid,
+            name,
+            rows,
+            &structure,
+            *rid != OTHER,
+            count,
+        ));
     }
-    std::fs::write(
-        root.join("sources.json"),
-        json!({"retrieved": "2099-08-01", "titles": listed}).to_string(),
-    )
-    .unwrap();
+    write_sources(root, listed);
 }
 
 struct Case {
@@ -655,35 +679,38 @@ fn stemmed_search_keeps_title_limit_and_literal_query_contracts() {
     }
 }
 
+fn mark_old_schema(index: &Path, version: &str) {
+    let connection = rusqlite::Connection::open(index).expect("open fixture index");
+    connection
+        .execute("UPDATE meta SET value = ?1 WHERE key = 'schema'", [version])
+        .expect("set fixture schema");
+    connection
+        .execute_batch(
+            "ALTER TABLE rows DROP COLUMN division_id;
+         ALTER TABLE rows DROP COLUMN part_key;
+         ALTER TABLE refs DROP COLUMN to_part_key;",
+        )
+        .expect("remove the Division scope columns");
+    if version != "5" {
+        connection
+            .execute_batch(
+                "DROP TABLE unmatched_citations;
+             DELETE FROM meta WHERE key = 'unmatched_citations_count';",
+            )
+            .expect("remove the schema 5 audit table and count");
+    }
+}
+
 #[test]
 fn older_schema_indexes_require_an_explicit_rebuild() {
-    for old_schema in ["3", "4"] {
+    for old_schema in ["3", "4", "5"] {
         let c = case();
         drop(built(&c));
-        let connection = rusqlite::Connection::open(&c.out).unwrap();
-        connection
-            .execute(
-                "UPDATE meta SET value = ?1 WHERE key = 'schema'",
-                [old_schema],
-            )
-            .unwrap();
-        // Make the schema-4 fixture representative by removing schema-5 additions.
-        connection
-            .execute("DROP TABLE unmatched_citations", [])
-            .unwrap();
-        connection
-            .execute(
-                "DELETE FROM meta WHERE key = 'unmatched_citations_count'",
-                [],
-            )
-            .unwrap();
-        drop(connection);
+        mark_old_schema(&c.out, old_schema);
         let before = std::fs::read(&c.out).unwrap();
+        let err = search::open_index(&s(&c.out)).unwrap_err();
         assert!(
-            search::open_index(&s(&c.out))
-                .unwrap_err()
-                .to_string()
-                .contains("different schema"),
+            err.to_string().contains("different schema"),
             "schema {old_schema} must be refused"
         );
         assert_eq!(
@@ -691,20 +718,12 @@ fn older_schema_indexes_require_an_explicit_rebuild() {
             before,
             "schema {old_schema} index must stay byte-for-byte unchanged on refusal"
         );
-        // Operational rebuild into a new file succeeds as schema 5.
-        let rebuilt = c
-            .out
-            .parent()
-            .unwrap()
-            .join(format!("rebuilt-{old_schema}.sqlite"));
+        let rebuilt = c.out.with_file_name(format!("rebuilt-{old_schema}.sqlite"));
         search::build(&s(&c.root), &s(&rebuilt)).unwrap();
         let reopened = search::open_index(&s(&rebuilt)).unwrap();
-        let schema: String = reopened
-            .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |r| {
-                r.get(0)
-            })
-            .unwrap();
-        assert_eq!(schema, "5");
+        let sql = "SELECT value FROM meta WHERE key = 'schema'";
+        let schema: String = reopened.query_row(sql, [], |r| r.get(0)).unwrap();
+        assert_eq!(schema, "6");
     }
 }
 
@@ -1418,32 +1437,59 @@ fn lists_and_lookalikes_are_read_as_python_read_them() {
 fn structure_follows_the_markdown_headings() {
     let c = case();
     let connection = built(&c);
-    let places: Vec<(Option<String>, Option<String>)> = connection
-        .prepare("SELECT division_key, subdivision_key FROM rows WHERE register_id = ? ORDER BY id")
+    let places: Vec<(Option<String>, Option<String>, Option<String>)> = connection
+        .prepare(
+            "SELECT part_key, division_key, subdivision_key FROM rows \
+             WHERE register_id = ? ORDER BY id",
+        )
         .unwrap()
-        .query_map([ACT], |r| Ok((r.get(0)?, r.get(1)?)))
+        .query_map([ACT], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
         .unwrap()
         .map(Result::unwrap)
         .collect();
-    let o = |d: Option<&str>, s: Option<&str>| (d.map(str::to_string), s.map(str::to_string));
+    let o = |p: Option<&str>, d: Option<&str>, s: Option<&str>| {
+        (
+            p.map(str::to_string),
+            d.map(str::to_string),
+            s.map(str::to_string),
+        )
+    };
     assert_eq!(
         places,
         [
-            o(None, None),
-            o(Some("2"), Some("2-A")),
-            o(Some("3"), None),
-            o(None, None),
-            o(None, None)
+            o(Some("1"), None, None),
+            o(Some("2"), Some("2"), Some("2-A")),
+            o(Some("2"), Some("3"), None),
+            o(Some("2"), None, None),
+            o(None, None, None)
         ]
     );
+}
+
+#[test]
+fn headings_match_once_after_whitespace_normalisation() {
     let rows: Vec<Json> = ["Introductory material", "1  Short\ntitle", "1 Short title"]
         .iter()
         .map(|h| loads_standard(&json!({"heading": h}).to_string()).unwrap())
         .collect();
-    let (found, failure) =
-        search::structure(&rows, "### Division 7A\u{2014}Loans\n##### 1 Short title\n");
+    let (found, failure) = search::structure(
+        &rows,
+        "## Part VA\u{2014}Tax file numbers\n### Division 7A\u{2014}Loans\n##### 1 Short title\n",
+    );
     assert!(failure.is_none());
-    assert_eq!(found, [o(None, None), o(Some("7A"), None), o(None, None)]);
+    assert_eq!(
+        found,
+        [
+            search::Place::default(),
+            search::Place {
+                part: Some("VA".into()),
+                division: Some("7A".into()),
+                division_id: Some(1),
+                subdivision: None,
+            },
+            search::Place::default(),
+        ]
+    );
 }
 
 #[test]
@@ -4899,3 +4945,6 @@ fn unmatched_citations_audit_is_empty_when_every_citation_resolves() {
     assert_eq!(count, 0);
     assert!(rows.is_empty());
 }
+
+#[path = "support/division_refs.rs"]
+mod division_refs;
