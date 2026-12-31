@@ -684,6 +684,13 @@ fn mark_old_schema(index: &Path, version: &str) {
     connection
         .execute("UPDATE meta SET value = ?1 WHERE key = 'schema'", [version])
         .expect("set fixture schema");
+    connection
+        .execute_batch(
+            "ALTER TABLE rows DROP COLUMN division_id;
+         ALTER TABLE rows DROP COLUMN part_key;
+         ALTER TABLE refs DROP COLUMN to_part_key;",
+        )
+        .expect("remove the Division scope columns");
     if version != "5" {
         connection
             .execute_batch(
@@ -701,11 +708,9 @@ fn older_schema_indexes_require_an_explicit_rebuild() {
         drop(built(&c));
         mark_old_schema(&c.out, old_schema);
         let before = std::fs::read(&c.out).unwrap();
+        let err = search::open_index(&s(&c.out)).unwrap_err();
         assert!(
-            search::open_index(&s(&c.out))
-                .unwrap_err()
-                .to_string()
-                .contains("different schema"),
+            err.to_string().contains("different schema"),
             "schema {old_schema} must be refused"
         );
         assert_eq!(
@@ -713,19 +718,11 @@ fn older_schema_indexes_require_an_explicit_rebuild() {
             before,
             "schema {old_schema} index must stay byte-for-byte unchanged on refusal"
         );
-        // Operational rebuild into a new file succeeds as schema 6.
-        let rebuilt = c
-            .out
-            .parent()
-            .unwrap()
-            .join(format!("rebuilt-{old_schema}.sqlite"));
+        let rebuilt = c.out.with_file_name(format!("rebuilt-{old_schema}.sqlite"));
         search::build(&s(&c.root), &s(&rebuilt)).unwrap();
         let reopened = search::open_index(&s(&rebuilt)).unwrap();
-        let schema: String = reopened
-            .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |r| {
-                r.get(0)
-            })
-            .unwrap();
+        let sql = "SELECT value FROM meta WHERE key = 'schema'";
+        let schema: String = reopened.query_row(sql, [], |r| r.get(0)).unwrap();
         assert_eq!(schema, "6");
     }
 }
@@ -1487,6 +1484,7 @@ fn headings_match_once_after_whitespace_normalisation() {
             search::Place {
                 part: Some("VA".into()),
                 division: Some("7A".into()),
+                division_id: Some(1),
                 subdivision: None,
             },
             search::Place::default(),

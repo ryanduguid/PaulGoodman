@@ -3,13 +3,13 @@
 
 //! Citations to a Division number shared by several Parts or a Schedule.
 
-use super::{
-    ACT, Case, OTHER, build, case, cli, read_unmatched_audit, row, s, search, value, values,
-    write_sources, write_title,
-};
+#[path = "division_corpus.rs"]
+mod corpus;
+
+use super::{ACT, OTHER, cli, read_unmatched_audit, s, search, value, values};
+use corpus::{division_corpus, indexed_corpus};
 use rusqlite::Connection;
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use std::path::Path;
 
 const ITAA36: &str = "C1936A00027";
@@ -17,156 +17,6 @@ const QUOTATION: &str = "C1936A00027:0005:202C";
 const FORM: &str = "C1936A00027:0006:202D";
 const TRUST: &str = "C1936A00027:0003:97";
 const WITHHOLDING: &str = "C2099A00001:0001:12-1";
-
-fn sections(rid: &str, entries: &[(&str, &str, &str)]) -> Vec<Value> {
-    (1..)
-        .zip(entries)
-        .map(|(ordinal, &(number, heading, text))| {
-            row(rid, ordinal, Some(number), text, heading, None)
-        })
-        .collect()
-}
-
-fn income_tax_rows() -> Vec<Value> {
-    sections(
-        ITAA36,
-        &[
-            (
-                "6",
-                "6 Interpretation",
-                "See Division 3 of Part VA, Division 3 of Part VA of this Act, \
-                 Divisions 3 and 4 of Part VA, Division 3, Division 6, \
-                 Division 3 of Part IX and Division 3 of Part VIIB.",
-            ),
-            (
-                "51",
-                "51 Losses and outgoings",
-                "Deductions under Division 3 of Part III.",
-            ),
-            ("97", "97 Beneficiary", "Trust income."),
-            ("166", "166 Assessment", "Assessments."),
-            ("202C", "202C Quotation", "Quotation of tax file numbers."),
-            ("202D", "202D Form", "Form of quotation."),
-            ("202E", "202E Offences", "Offences."),
-            ("251T", "251T [Repealed]", "[Repealed]"),
-        ],
-    )
-}
-
-fn income_tax_headings() -> BTreeMap<usize, Vec<String>> {
-    BTreeMap::from([
-        (1, vec!["## Part I\u{2014}Preliminary".into()]),
-        (
-            2,
-            vec![
-                "## Part III\u{2014}Liability to taxation".into(),
-                "### Division 3\u{2014}Deductions".into(),
-            ],
-        ),
-        (3, vec!["### Division 6\u{2014}Trust income".into()]),
-        (
-            4,
-            vec![
-                "## Part IV\u{2014}Returns and assessments".into(),
-                "### Division 3\u{2014}Assessments".into(),
-            ],
-        ),
-        (
-            5,
-            vec![
-                "## Part VA\u{2014}Tax file numbers".into(),
-                "### Division 3\u{2014}Quotation of tax file numbers".into(),
-            ],
-        ),
-        (7, vec!["### Division 4\u{2014}Offences".into()]),
-        (
-            8,
-            vec![
-                "## Part VIIB\u{2014}Medicare levy".into(),
-                "### Division 3\u{2014}Repealed".into(),
-            ],
-        ),
-    ])
-}
-
-fn cross_references() -> Vec<Value> {
-    sections(
-        OTHER,
-        &[
-            (
-                "5",
-                "5 Cross reference",
-                "See Division 3 of Part VA of the ITAA 1936, Division 3 of the ITAA 1936, \
-                 Division 6 of the ITAA 1936, Division 6 of Part IX of the ITAA 1936, \
-                 Division 6 of Part Ix of the ITAA 1936, Division 12 of Part 2-5 of the \
-                 Sample Levy Act 2099 and Division 12 of the Sample Levy Act 2099.",
-            ),
-            (
-                "4",
-                "4 Definitions",
-                "tfn rule means a rule under Division 3 of Part VA of the ITAA 1936 or \
-                 Division 3 of the ITAA 1936.",
-            ),
-        ],
-    )
-}
-
-fn division_corpus() -> Case {
-    let c = case();
-    let levy = sections(
-        ACT,
-        &[
-            ("12-1", "12-1 Withholding", "Withholding."),
-            ("12-2", "12-2 Schedule", "Schedule."),
-        ],
-    );
-    let headings = BTreeMap::from([
-        (
-            1,
-            vec![
-                "## Part 2\u{2011}5\u{2014}Pay as you go".into(),
-                "### Division 12\u{2014}Payments".into(),
-            ],
-        ),
-        (
-            2,
-            vec![
-                "## Schedule 1\u{2014}Other".into(),
-                "### Division 12\u{2014}Other".into(),
-            ],
-        ),
-    ]);
-    let mut listed = Vec::new();
-    for (rid, name, rows, structure) in [
-        (
-            ITAA36,
-            "Income Tax Assessment Act 1936",
-            income_tax_rows(),
-            income_tax_headings(),
-        ),
-        (
-            OTHER,
-            "Other Sample Act 2099",
-            cross_references(),
-            BTreeMap::new(),
-        ),
-        (ACT, "Sample Levy Act 2099", levy, headings),
-    ] {
-        let count = rows.len() as i64;
-        listed.push(write_title(
-            &c.root, rid, name, &rows, &structure, true, count,
-        ));
-    }
-    write_sources(&c.root, listed);
-    c
-}
-
-fn indexed_corpus() -> (Case, Connection) {
-    let c = division_corpus();
-    build(&c);
-    let conn = search::open_index(&s(&c.out)).expect("open repeated Division index");
-    (c, conn)
-}
 
 fn row_ids(entry: &Value) -> Vec<&str> {
     entry["rows"]
@@ -225,6 +75,7 @@ fn same_title_citations_honour_the_part_and_keep_bare_divisions_ambiguous() {
             ),
             ("Division 3", vec![], Some(true)),
             ("Division 6", vec![TRUST], None),
+            ("Division 6 under Part IX", vec![], None),
             ("Division 3 of Part IX", vec![], None),
             (
                 "Division 3 of Part VIIB",
@@ -237,7 +88,7 @@ fn same_title_citations_honour_the_part_and_keep_bare_divisions_ambiguous() {
     let (code, text, err) = cli(&["refs", "index.sqlite", &id], dir);
     assert_eq!((code, err.as_str()), (0, ""));
     assert!(
-        text.contains("cites division 3 (Division 3): ambiguous across Parts"),
+        text.contains("cites division 3 (Division 3): ambiguous Division number"),
         "{text}"
     );
 }
@@ -268,6 +119,20 @@ fn cross_title_citations_keep_the_part_even_if_a_division_exists_elsewhere() {
                 vec![],
                 Some(true)
             ),
+            ("Division 6 under Part IX of the ITAA 1936", vec![], None),
+        ]
+    );
+}
+
+#[test]
+fn identical_divisions_in_separate_schedules_stay_unresolved() {
+    let (_c, conn) = indexed_corpus();
+    let report = value(&search::refs(&conn, WITHHOLDING).unwrap());
+    assert_eq!(
+        citations(&report),
+        [
+            ("Division 13", vec![], Some(true)),
+            ("Division 14 of Part 1", vec![], Some(true)),
         ]
     );
 }
@@ -290,6 +155,10 @@ fn only_resolved_citations_create_inbound_links() {
         "C1936A00027:0002:51",
         "C1936A00027:0004:166",
         "C2099A00001:0002:12-2",
+        "C2099A00001:0003:13-1",
+        "C2099A00001:0004:14-1",
+        "C2099A00001:0005:13-2",
+        "C2099A00001:0006:14-2",
     ] {
         assert_eq!(cited_by(row), Vec::<String>::new(), "{row}");
     }
@@ -324,6 +193,7 @@ fn the_audit_distinguishes_missing_divisions_from_repealed_ones() {
     assert_eq!(
         audit_pairs,
         [
+            ("Division 6 under Part IX", "missing_provision"),
             ("Division 3 of Part IX", "missing_provision"),
             ("Division 3 of Part VIIB", "repealed_or_omitted"),
             (
@@ -332,6 +202,10 @@ fn the_audit_distinguishes_missing_divisions_from_repealed_ones() {
             ),
             (
                 "Division 6 of Part Ix of the ITAA 1936",
+                "missing_provision"
+            ),
+            (
+                "Division 6 under Part IX of the ITAA 1936",
                 "missing_provision"
             ),
         ]
@@ -361,7 +235,7 @@ fn cite_check_distinguishes_qualified_and_ambiguous_divisions() {
     let (_c, conn) = indexed_corpus();
     let ambiguous = (
         "ambiguous",
-        "several Parts share this Division",
+        "this Division number occurs more than once",
         &[] as &[&str],
     );
     let missing = ("not_held", "", &[] as &[&str]);
@@ -415,7 +289,10 @@ fn a_title_alone_does_not_disambiguate_a_repeated_division() {
         assert_eq!(item["rows"], json!([QUOTATION, FORM]), "{item:#?}");
     }
     assert_eq!(scoped[4]["outcome"], "ambiguous");
-    assert_eq!(scoped[4]["reason"], "several Parts share this Division");
+    assert_eq!(
+        scoped[4]["reason"],
+        "this Division number occurs more than once"
+    );
     assert_eq!(scoped[4]["rows"], json!([]));
 }
 
@@ -463,7 +340,7 @@ fn cite_check_reports_ambiguous_divisions_to_the_shell() {
     let (amb_code, amb_out, amb_err) = cli(&["cite-check", "index.sqlite", "amb_div.txt"], dir);
     assert_eq!((amb_code, amb_err.as_str()), (1, ""));
     assert!(
-        amb_out.contains("several Parts share this Division"),
+        amb_out.contains("this Division number occurs more than once"),
         "{amb_out}"
     );
 }

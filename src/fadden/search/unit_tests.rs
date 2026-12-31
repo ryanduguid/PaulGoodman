@@ -212,7 +212,7 @@ fn search_helpers_cover_edge_branches() {
     assert!(describe_reference(&Json::obj([])).contains("not in this index"));
     assert!(
         describe_reference(&Json::obj([("ambiguous", Json::Bool(true))]))
-            .contains("ambiguous across Parts")
+            .contains("ambiguous Division number")
     );
 }
 

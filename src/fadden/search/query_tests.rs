@@ -26,7 +26,7 @@ fn definitions_fixture() -> Connection {
     .unwrap();
     conn.execute(
         "INSERT INTO rows VALUES \
-         (1,'C2099A00001:0001:1','C2099A00001','1','1',NULL,NULL,NULL,'1 Dict',NULL,'text')",
+         (1,'C2099A00001:0001:1','C2099A00001','1','1',NULL,NULL,NULL,NULL,'1 Dict',NULL,'text')",
         [],
     )
     .unwrap();
@@ -92,13 +92,13 @@ fn inbound_fixture() -> Connection {
     .unwrap();
     conn.execute(
         "INSERT INTO rows VALUES \
-         (1,'C2099A00001:0001:1','C2099A00001','1','1',NULL,'7','7-A','1 A',NULL,'target')",
+         (1,'C2099A00001:0001:1','C2099A00001','1','1',NULL,'7',1,'7-A','1 A',NULL,'target')",
         [],
     )
     .unwrap();
     conn.execute(
         "INSERT INTO rows VALUES \
-         (2,'C2099A00001:0002:2','C2099A00001','2','2',NULL,NULL,NULL,'2 B',NULL,'source')",
+         (2,'C2099A00001:0002:2','C2099A00001','2','2',NULL,NULL,NULL,NULL,'2 B',NULL,'source')",
         [],
     )
     .unwrap();

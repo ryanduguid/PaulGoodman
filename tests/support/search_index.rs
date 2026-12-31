@@ -3,7 +3,7 @@
 
 //! Schema-6 search indexes against the independently replayed base Python data.
 //! Only the version, captured-window column, Porter objects, `unmatched_citations`
-//! audit table/count and `Part` precision columns (`rows.part_key`, `refs.to_part_key`)
+//! audit table/count and `Part` precision columns (`rows.part_key`, `rows.division_id`, `refs.to_part_key`)
 //! may differ.
 use std::path::Path;
 use std::sync::LazyLock;
@@ -229,6 +229,15 @@ fn add_index_columns(tables: &mut Value, snapshot_key: &str) {
             Value::Null
         }
     });
+    // Only case 4 has a row under the second Division heading in a title.
+    let division = col_idx(rows, "division_key");
+    insert_column(rows, division + 1, "division_id", |row| {
+        match (snapshot_key, row[rid].as_str(), row[division].as_str()) {
+            (_, _, None) => Value::Null,
+            ("4:index.sqlite", Some("C2099A00001"), Some("2")) => json!(2),
+            _ => json!(1),
+        }
+    });
     let refs = &mut tables["refs"];
     let after_key = col_idx(refs, "to_key") + 1;
     insert_column(refs, after_key, "to_part_key", |_| Value::Null);
@@ -244,7 +253,7 @@ fn extend_schema(schema: &mut Vec<Value>, porter: &Value) {
         } else if object[1] == "rows" {
             object[3] = json!(object[3].as_str().unwrap().replace(
                 "division_key TEXT, subdivision_key TEXT",
-                "part_key TEXT, division_key TEXT, subdivision_key TEXT"
+                "part_key TEXT, division_key TEXT, division_id INTEGER, subdivision_key TEXT"
             ));
         } else if object[1] == "refs" {
             object[3] = json!(object[3].as_str().unwrap().replace(

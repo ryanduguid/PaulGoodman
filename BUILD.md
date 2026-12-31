@@ -578,11 +578,11 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   [reference measurements](docs/build-evidence.md#word-form-search-reference-set).
   Index schema 4 added the separate Porter table; index schema 5 added the
   build-time `unmatched_citations` audit table over `refs` and its
-  `unmatched_citations_count` entry in `meta`; and index schema 6 adds
-  `rows.part_key`, `refs.to_part_key` and `ruling_refs.to_part_key` so
-  `Division X of Part Y` citations resolve within the stated `Part` and bare
-  `Division` citations repeated across Parts stay unresolved rather than
-  returning rows from every Part. Each `refs` row is classified at
+  `unmatched_citations_count` entry in `meta`. Schema 6 adds `rows.part_key`,
+  `rows.division_id`, `refs.to_part_key` and `ruling_refs.to_part_key`.
+  The index numbers Division headings in reading order within each title.
+  A citation must identify a single Division in the title or the stated Part.
+  Each `refs` row is classified at
   most once without target-row fan-out: `'unheld_act'` where a named title did
   not resolve to a held register identifier (absent from the corpus, ambiguous
   between held titles, an unsupported abbreviation or a name such as `that Act`),
@@ -952,8 +952,8 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   `<register_id>.md`, because a row's `container` names only its innermost
   heading. A row with no matching heading, such as `Introductory material`,
   has none. A Division citation naming its Part (`Division 3 of Part VA`)
-  matches only rows in that Part; a bare Division citation repeated across
-  Parts stays unresolved (ambiguous) rather than returning rows from every Part.
+  matches only rows in that Part. If the number still identifies several
+  Divisions, for example in separate Schedules, the citation stays unresolved.
 - A bare citation, or one `of this Act`, resolves to the same title. A
   citation naming another instrument resolves only by its exact title or by
   an abbreviation in the table below. Any other name, such as `the Act`,

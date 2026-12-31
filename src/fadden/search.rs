@@ -270,18 +270,18 @@ const CONTAINERS: &str = concat!(r"(?:", container_step!(), r"\s+(?:of|in)\s+){0
 
 /// Up to 3 container steps with no Act named after them, as in `Division 3 of Part VA`.
 const IN_CONTAINERS: &str = concat!(
-    r"\s+(?:of|in)\s+",
+    r"\s+(?:of|in|under)\s+",
     container_step!(),
     r"(?:\s+(?:of|in)\s+",
     container_step!(),
     r"){0,2}"
 );
 
-/// `of` or `in` and the title cited; its 2 groups hold a cited name.
+/// The connector and cited title. The 2 groups hold a cited name.
 fn in_title() -> String {
     let c = cited();
     format!(
-        r"\s+(?:of|in)\s+{CONTAINERS}(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
+        r"\s+(?:of|in|under)\s+{CONTAINERS}(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
     )
 }
 
@@ -625,27 +625,29 @@ pub fn citations(text: &str) -> Vec<(String, String, Option<String>, String, usi
 pub struct Place {
     pub part: Option<String>,
     pub division: Option<String>,
+    pub division_id: Option<usize>,
     pub subdivision: Option<String>,
 }
 
-/// The (Part, Division, Subdivision) each row of one title sits in, as far as the
-/// Python generator got: its places, and the error that stopped it at the
-/// next row, if any.
-pub fn structure(rows: &[Json], markdown: &str) -> (Vec<Place>, Option<Exc>) {
+fn heading_places(markdown: &str) -> Vec<(String, Place)> {
     let level = pyre::re(&level_pattern(), 0);
     let mut places: Vec<(String, Place)> = Vec::new();
     let mut current = Place::default();
+    let mut division_id = 0;
     for text in pyre::re(MARKDOWN_HEADING, pyre::M).findall(markdown) {
         let heading = crate::py::split_whitespace(&normalise(&text)).join(" ");
         if let Some(found) = level.match_at(&heading, 0) {
             if found.get(1).is_some() {
-                current.part = found.get(2).map(|m| section_key(m.as_str()));
-                current.division = None;
-                current.subdivision = None;
+                current = Place {
+                    part: found.get(2).map(|m| section_key(m.as_str())),
+                    ..Place::default()
+                };
             } else {
                 let label = found.get(4).map(|m| section_key(m.as_str()));
                 match found.get(3).map(|m| m.as_str()) {
                     Some("Division") => {
+                        division_id += 1;
+                        current.division_id = Some(division_id);
                         current.division = label;
                         current.subdivision = None;
                     }
@@ -658,6 +660,14 @@ pub fn structure(rows: &[Json], markdown: &str) -> (Vec<Place>, Option<Exc>) {
         }
         places.push((heading, current.clone()));
     }
+    places
+}
+
+/// The (Part, Division, Subdivision) each row of one title sits in, as far as the
+/// Python generator got: its places, and the error that stopped it at the
+/// next row, if any.
+pub fn structure(rows: &[Json], markdown: &str) -> (Vec<Place>, Option<Exc>) {
+    let places = heading_places(markdown);
     let mut position = 0;
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
@@ -903,7 +913,7 @@ CREATE TABLE titles (
 CREATE TABLE rows (
   id INTEGER PRIMARY KEY, row_id TEXT NOT NULL UNIQUE,
   register_id TEXT NOT NULL REFERENCES titles, section TEXT, section_key TEXT,
-  part_key TEXT, division_key TEXT, subdivision_key TEXT, heading TEXT, container TEXT, text TEXT NOT NULL);
+  part_key TEXT, division_key TEXT, division_id INTEGER, subdivision_key TEXT, heading TEXT, container TEXT, text TEXT NOT NULL);
 CREATE INDEX rows_section ON rows (register_id, section_key);
 CREATE INDEX rows_division ON rows (register_id, division_key);
 CREATE INDEX rows_subdivision ON rows (register_id, subdivision_key);
@@ -1761,6 +1771,15 @@ fn insert_row_definitions(
     Ok(added)
 }
 
+fn indexed_section_key(section: &Json) -> Result<Json, Exc> {
+    if !section.truthy() {
+        return Ok(Json::Null);
+    }
+    Ok(Json::str(
+        &hyphens(&normalise_value(section)?).replace(' ', ""),
+    ))
+}
+
 fn insert_row(
     connection: &Connection,
     rid: &str,
@@ -1770,19 +1789,17 @@ fn insert_row(
     counts: &mut Counts,
 ) -> Result<(), Exc> {
     let section = get(row, "section");
-    let key = if section.truthy() {
-        Json::str(&hyphens(&normalise_value(section)?).replace(' ', ""))
-    } else {
-        Json::Null
-    };
     let text = get(row, "text").as_str().unwrap_or_default().to_string();
     let values = [
         get(row, "row_id").clone(),
         Json::str(rid),
         section.clone(),
-        key,
+        indexed_section_key(section)?,
         text_or_null(place.part),
         text_or_null(place.division),
+        place
+            .division_id
+            .map_or(Json::Null, |id| Json::Int(id.into())),
         text_or_null(place.subdivision),
         get(row, "heading").clone(),
         get(row, "container").clone(),
@@ -1790,7 +1807,7 @@ fn insert_row(
     ];
     run(
         connection,
-        "INSERT INTO rows (row_id, register_id, section, section_key, part_key, division_key, subdivision_key, heading, container, text) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO rows (row_id, register_id, section, section_key, part_key, division_key, division_id, subdivision_key, heading, container, text) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
         params_from_iter(bind_all(&values)?),
     )?;
     let id = connection.last_insert_rowid();
@@ -1934,7 +1951,7 @@ ORDER BY t.version_is_current DESC, t.name, r.id, d.position"
 const DEFINE_EXACT_SQL: &str = define_sql!("d.term_key = ?");
 const DEFINE_PREFIX_SQL: &str = define_sql!("d.term_key >= ? AND d.term_key < ?");
 
-const AMBIGUOUS_DIVISION: &str = "several Parts share this Division";
+const AMBIGUOUS_DIVISION: &str = "this Division number occurs more than once";
 
 fn target_sql(kind: &str) -> String {
     let column = match kind {
@@ -1948,9 +1965,7 @@ ORDER BY r.id"
     )
 }
 
-/// Resolve the rows a citation reaches in `rid`.
-/// For `division`, a stated `part` filters to `part_key`; without one, rows spanning
-/// more than 1 distinct `part_key` are reported as ambiguous rather than guessing.
+/// Resolve one provision or all rows under a single Division heading.
 fn resolve_target_rows(
     connection: &Connection,
     rid: &str,
@@ -1958,54 +1973,30 @@ fn resolve_target_rows(
     key: &str,
     part: Option<&str>,
 ) -> Result<(Vec<Row>, bool), Exc> {
-    if kind == "division" {
-        if let Some(part_key) = part {
-            let sql = "SELECT r.row_id, r.heading, r.container, r.text, t.register_page, \
-                       t.source_url FROM rows r JOIN titles t ON t.register_id = r.register_id \
-                       WHERE r.register_id = ? AND r.division_key = ? AND r.part_key = ? \
-                       ORDER BY r.id";
-            let params = [
-                Sql::Text(rid.to_string()),
-                Sql::Text(key.to_string()),
-                Sql::Text(part_key.to_string()),
-            ];
-            return Ok((rows_of(connection, sql, &params)?, false));
-        }
-        let sql = "SELECT r.row_id, r.part_key, r.heading, r.container, r.text, \
-                   t.register_page, t.source_url FROM rows r \
-                   JOIN titles t ON t.register_id = r.register_id \
-                   WHERE r.register_id = ? AND r.division_key = ? ORDER BY r.id";
+    if kind != "division" {
         let params = [Sql::Text(rid.to_string()), Sql::Text(key.to_string())];
-        let mut rows = rows_of(connection, sql, &params)?;
-        let parts: BTreeSet<Option<String>> = rows
-            .iter()
-            .map(|row| field(row, "part_key").as_str().map(str::to_string))
-            .collect();
-        if parts.len() > 1 {
-            return Ok((Vec::new(), true));
-        }
-        for row in &mut rows {
-            row.retain(|(name, _)| name != "part_key");
-        }
-        return Ok((rows, false));
+        return Ok((rows_of(connection, &target_sql(kind), &params)?, false));
     }
-    let sql = target_sql(kind);
-    let params = [Sql::Text(rid.to_string()), Sql::Text(key.to_string())];
-    Ok((rows_of(connection, &sql, &params)?, false))
+    let params = division_params(rid, key, part);
+    if division_count(connection, &params)? > 1 {
+        return Ok((Vec::new(), true));
+    }
+    let sql = "SELECT r.row_id, r.heading, r.container, r.text, t.register_page, t.source_url \
+               FROM rows r JOIN titles t ON t.register_id = r.register_id \
+               WHERE r.register_id = ?1 AND r.division_key = ?2 \
+               AND (?3 IS NULL OR r.part_key = ?3) ORDER BY r.id";
+    Ok((rows_of(connection, sql, &params)?, false))
 }
 
-/// Whether `division_key` appears in exactly 1 Part (or only outside any Part) of `rid`.
-fn division_is_unique(connection: &Connection, rid: &str, division_key: &str) -> Result<bool, Exc> {
-    let sql = "SELECT COUNT(DISTINCT COALESCE(part_key, '')) AS parts FROM rows \
-               WHERE register_id = ? AND division_key = ?";
-    let params = [
-        Sql::Text(rid.to_string()),
-        Sql::Text(division_key.to_string()),
-    ];
-    let rows = rows_of(connection, sql, &params)?;
-    Ok(rows
-        .first()
-        .is_some_and(|r| json_usize(field(r, "parts")) == 1))
+fn division_params(rid: &str, key: &str, part: Option<&str>) -> [Sql; 3] {
+    [Some(rid), Some(key), part].map(|s| s.map_or(Sql::Null, |s| Sql::Text(s.into())))
+}
+
+/// Two headings suffice to establish ambiguity, including across Schedules.
+fn division_count(connection: &Connection, params: &[Sql; 3]) -> Result<usize, Exc> {
+    let sql = "SELECT DISTINCT division_id FROM rows WHERE register_id = ?1 \
+               AND division_key = ?2 AND (?3 IS NULL OR part_key = ?3) LIMIT 2";
+    Ok(rows_of(connection, sql, params)?.len())
 }
 
 fn optional_rid(connection: &Connection, title: Option<&str>) -> Result<Sql, Exc> {
@@ -3052,6 +3043,20 @@ OR (kind = 'subdivision' AND to_key = ?)) ORDER BY rowid";
         .collect())
 }
 
+fn inbound_division(connection: &Connection, row: &Row) -> Result<(Sql, i64), Exc> {
+    let Some(key) = field(row, "division_key").as_str() else {
+        return Ok((Sql::Null, 0));
+    };
+    let rid = field(row, "register_id").as_str().unwrap_or_default();
+    let mut params = division_params(rid, key, None);
+    let bare = division_count(connection, &params)? == 1;
+    params[2] = sql_value(field(row, "part_key"));
+    if !bare && params[2] != Sql::Null && division_count(connection, &params)? != 1 {
+        return Ok((Sql::Null, 0));
+    }
+    Ok((params[2].clone(), i64::from(bare)))
+}
+
 fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json, Exc> {
     let mut outbound = Vec::new();
     let out_sql = "SELECT * FROM refs WHERE from_row_id = ? ORDER BY rowid";
@@ -3059,12 +3064,7 @@ fn refs_for_row(connection: &Connection, row_id: &str, row: Row) -> Result<Json,
         outbound.push(cited_entry(connection, &reference)?);
     }
     let reg = sql_value(field(&row, "register_id"));
-    let rid_str = field(&row, "register_id").as_str().unwrap_or_default();
-    let div_unique = match field(&row, "division_key").as_str() {
-        Some(dk) => i64::from(division_is_unique(connection, rid_str, dk)?),
-        None => 0,
-    };
-    let part = sql_value(field(&row, "part_key"));
+    let (part, div_unique) = inbound_division(connection, &row)?;
     let in_params = [
         reg.clone(),
         sql_value(field(&row, "division_key")),
@@ -4635,7 +4635,7 @@ fn describe_reference(reference: &Json) -> String {
     let place = if !joined.is_empty() {
         joined
     } else if reference.at("ambiguous").truthy() {
-        "ambiguous across Parts".into()
+        "ambiguous Division number".into()
     } else if matches!(reference.at("register_id"), Json::Null) {
         "not in this index".into()
     } else {

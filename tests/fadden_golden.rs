@@ -104,7 +104,7 @@
 //! first for a term with no definition of its own (3 steps). Search schema 6
 //! deliberately adds captured-window metadata, a Porter index, the build-time
 //! `unmatched_citations` audit table and count, and `Part` precision columns
-//! (`rows.part_key`, `refs.to_part_key`, `ruling_refs.to_part_key`) so
+//! (`rows.part_key`, `rows.division_id`, `refs.to_part_key`, `ruling_refs.to_part_key`) so
 //! `Division X of Part Y` citations resolve within the stated Part and
 //! ambiguous repeated bare Divisions stay unresolved. Its valid databases use
 //! the independent Python logical oracle in `search-indexes.json`, including
