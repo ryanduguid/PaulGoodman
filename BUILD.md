@@ -851,7 +851,7 @@ python -m fadden search cite-check search.sqlite draft.md --as-at 2026-07-15
   | `resolved` | The citation's own text names the title in full, and one row of that current title has that section |
   | `assumed` | No Act is named, and the title `--title` gives holds the provision. It never means the author meant that title |
   | `container_level` | A Division or Subdivision of a named current title, which is not a pinpoint |
-  | `ambiguous` | The text names 2 Acts for 1 section (`ITAA 1997 s 8 of the ITAA 1936`), 2 titles share the cited name, several rows share the section number, or a bare Division repeats across multiple Parts without stating a Part |
+  | `ambiguous` | The text names 2 Acts for 1 section (`ITAA 1997 s 8 of the ITAA 1936`), 2 titles share the cited name, several rows share the section number, or the same Division number occurs more than once in the title or the specified Part |
   | `multi_section` | A range such as `sections 8-1 to 8-10` or `ss 8-1 – 8-10`, of which only the first number is read |
   | `not_held` | The name is not a title or listed abbreviation in the index, or the title has no such row. For a section of a held title, `nearest` lists the sections it holds either side of the number |
   | `superseded` | The rows exist, but `sources.json` marks the title's captured compilation as not current |

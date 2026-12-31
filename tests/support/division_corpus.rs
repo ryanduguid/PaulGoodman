@@ -35,7 +35,12 @@ fn income_tax_rows() -> Vec<Value> {
                 "Deductions under Division 3 of Part III.",
             ),
             ("97", "97 Beneficiary", "Trust income."),
-            ("166", "166 Assessment", "Assessments."),
+            (
+                "166",
+                "166 Assessment",
+                "See section 202C under Division 3 of Part VA. \
+                 See section 202E under Division 4 of Part VA of this Act.",
+            ),
             ("202C", "202C Quotation", "Quotation of tax file numbers."),
             ("202D", "202D Form", "Form of quotation."),
             ("202E", "202E Offences", "Offences."),

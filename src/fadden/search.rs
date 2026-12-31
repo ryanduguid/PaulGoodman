@@ -270,24 +270,26 @@ const CONTAINERS: &str = concat!(r"(?:", container_step!(), r"\s+(?:of|in)\s+){0
 
 /// Up to 3 container steps with no Act named after them, as in `Division 3 of Part VA`.
 const IN_CONTAINERS: &str = concat!(
-    r"\s+(?:of|in|under)\s+",
     container_step!(),
     r"(?:\s+(?:of|in)\s+",
     container_step!(),
     r"){0,2}"
 );
 
+// In "section 202C under Division 3", the Division starts a separate citation.
+const LINK: &str = r"\s+(?:of|in|under(?=\s+(?:the\s+)?(?:(?:former|old|new)\s+)?Part\b))\s+";
+
 /// The connector and cited title. The 2 groups hold a cited name.
 fn in_title() -> String {
     let c = cited();
     format!(
-        r"\s+(?:of|in|under)\s+{CONTAINERS}(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
+        r"{LINK}{CONTAINERS}(?:Schedule\s+\d+[A-Z]?\s+to\s+{c}|this\s+\w+|Schedule\s+\d+[A-Z]?\b|{c})"
     )
 }
 
 fn citation_pattern() -> String {
     format!(
-        r"\b(?P<keyword>{KEYWORD})s?\s+(?P<labels>{LABEL}(?:{LIST_SEPARATOR}{LABEL})*)(?:{}|{IN_CONTAINERS})?",
+        r"\b(?P<keyword>{KEYWORD})s?\s+(?P<labels>{LABEL}(?:{LIST_SEPARATOR}{LABEL})*)(?:{}|{LINK}{IN_CONTAINERS})?",
         in_title()
     )
 }
@@ -647,7 +649,7 @@ fn heading_places(markdown: &str) -> Vec<(String, Place)> {
                 match found.get(3).map(|m| m.as_str()) {
                     Some("Division") => {
                         division_id += 1;
-                        current.division_id = Some(division_id);
+                        current.division_id = label.as_ref().map(|_| division_id);
                         current.division = label;
                         current.subdivision = None;
                     }

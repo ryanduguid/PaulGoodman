@@ -125,6 +125,38 @@ fn cross_title_citations_keep_the_part_even_if_a_division_exists_elsewhere() {
 }
 
 #[test]
+fn a_section_under_a_division_keeps_both_references() {
+    let (_c, conn) = indexed_corpus();
+    let source = "C1936A00027:0004:166";
+    let offences = "C1936A00027:0007:202E";
+    let report = value(&search::refs(&conn, source).unwrap());
+    assert_eq!(
+        citations(&report),
+        [
+            ("section 202C", vec![QUOTATION], None),
+            ("Division 3 of Part VA", vec![QUOTATION, FORM], None),
+            ("section 202E", vec![offences], None),
+            ("Division 4 of Part VA of this Act", vec![offences], None),
+        ]
+    );
+    for (row, text) in [
+        (QUOTATION, "section 202C"),
+        (FORM, "Division 3 of Part VA"),
+        (offences, "Division 4 of Part VA of this Act"),
+    ] {
+        let target = value(&search::refs(&conn, row).unwrap());
+        assert!(
+            target["cited_by"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["row_id"] == source && entry["citation"] == text),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn identical_divisions_in_separate_schedules_stay_unresolved() {
     let (_c, conn) = indexed_corpus();
     let report = value(&search::refs(&conn, WITHHOLDING).unwrap());
