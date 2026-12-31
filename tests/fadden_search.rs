@@ -2852,7 +2852,7 @@ fn reference_questions_on_a_real_index() {
             let wrong_refusals = dated.iter().filter(|r| !r.refused_correctly).count();
             println!(
                 "REFERENCE_SUMMARY {}",
-                json!({"mode": mode, "class": class, "cases": records.len(), "retrieval_denominator": retrieval.len(), "hit_at_1": hit(1), "hit_at_5": hit(5), "hit_at_10": hit(10), "mrr_at_10": (!retrieval.is_empty()).then(|| reciprocal / retrieval.len() as f64), "retrieval_failures": retrieval.iter().filter(|r| r.rank.is_none()).count(), "no_results": retrieval.iter().filter(|r| r.rows == 0).count(), "missing_sources": records.iter().filter(|(_, r)| r.missing_source).count(), "dated_denominator": dated.len(), "dated_false_matches": false_matches, "wrong_refusals": wrong_refusals})
+                json!({"mode": mode, "class": class, "cases": records.len(), "retrieval_denominator": retrieval.len(), "hit_at_1": hit(1), "hit_at_5": hit(5), "hit_at_10": hit(10), "mrr_at_10": match retrieval.len() { 0 => None, n => Some(reciprocal / n as f64) }, "retrieval_failures": retrieval.iter().filter(|r| r.rank.is_none()).count(), "no_results": retrieval.iter().filter(|r| r.rows == 0).count(), "missing_sources": records.iter().filter(|(_, r)| r.missing_source).count(), "dated_denominator": dated.len(), "dated_false_matches": false_matches, "wrong_refusals": wrong_refusals})
             );
             assert_eq!(false_matches, 0, "{class}: uncaptured text returned");
             assert_eq!(wrong_refusals, 0, "{class}: expected refusal missing");
