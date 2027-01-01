@@ -1,0 +1,19 @@
+/target/
+/vendor/
+/data/
+# Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
+# Keep local standards and indexes out of standalone source checkouts.
+*.[pP][dD][fF]
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.partial*
+catalogue.json
+**/source/manifest.json
+extracted/
+extracted.partial/
+second-reader/
+second-reader.partial/
+pages.jsonl
+__pycache__/
+/lcov.info
+.coverage

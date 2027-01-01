@@ -44,6 +44,14 @@ Names: the repository is `PaulGoodman`, `fadden` is the corpus builder and searc
 
 AI agents reach a finished build through the [`aus-accounting-mcp`](https://github.com/ryanduguid/australian-accounting/tree/main/apps/aus-accounting-mcp) server, with `AUS_ACCOUNTING_CORPUS_ROOT` set to that build. The quickest is the [published snapshot](#give-an-agent-the-law-from-the-published-snapshot), which needs no build.
 
+## Australian Accounting Standards
+
+Use [`aasb-corpus`](aasb-corpus/README.md) to search your own AASB PDFs, look up a paragraph, check a quotation or prepare an AASB S2 disclosure checklist. Install it separately with `brew install ryanduguid/tap/aasb-corpus` or `cargo install --locked --path aasb-corpus`. The local MCP command is `aasb-corpus mcp <snapshot>`.
+
+Keep the 2 collections in separate folders. `fadden` uses statutory compilation dates and the law held for each date. `aasb-corpus` reports the catalogue period for a specific PDF hash. The reader chooses the applicable standard and edition. A legislation snapshot contains no standards.
+
+Ryan Duguid wrote [aasb-corpus](https://github.com/ryanduguid/aasb-corpus). Its [Apache-2.0 licence](aasb-corpus/LICENSE) covers the code. Its [NOTICE](aasb-corpus/NOTICE) credits the earlier tax corpus. Source PDFs retain their own terms. See [release history and package checks](RELEASING.md#aasb-corpus).
+
 ## Install and try it
 
 ### Give an agent the law from the published snapshot
@@ -266,7 +274,7 @@ No, it is derived from the Register's EPUB reading view. Read the authorised com
 
 ## Development
 
-[AGENTS.md](AGENTS.md) lists every check CI runs, [CONTRIBUTING.md](CONTRIBUTING.md) sets the data boundary and the extraction rules, and [RELEASING.md](RELEASING.md) holds the release rules.
+[AGENTS.md](AGENTS.md) lists the tax checks, [aasb-corpus/AGENTS.md](aasb-corpus/AGENTS.md) covers the standards index, [CONTRIBUTING.md](CONTRIBUTING.md) sets the data boundary and the extraction rules, and [RELEASING.md](RELEASING.md) holds the release rules.
 
 ## Source and licence
 

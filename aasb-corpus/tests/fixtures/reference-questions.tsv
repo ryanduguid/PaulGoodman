@@ -1,0 +1,47 @@
+# Query (SQLite FTS5 syntax, own words), standard, paragraph label. Written before any run.
+# Paragraph numbers follow the standards' published numbering; expected pages come from `paragraph`.
+lessee recognise "right-of-use" asset	AASB 16	22
+lessees recognising leased assets commencement	AASB 16	22
+lease liability present value payments	AASB 16	26
+leases "short-term" exemption elected	AASB 16	5
+distinct goods services promised	AASB 15	27
+variable consideration estimated	AASB 15	50
+incremental costs obtaining contract	AASB 15	91
+fair value hierarchy level inputs	AASB 13	72
+exit price orderly transaction	AASB 13	9
+indications assets impaired	AASB 136	12
+recoverable amount higher	AASB 136	18
+goodwill allocated "cash-generating" units	AASB 136	80
+provision recognised present obligation	AASB 137	14
+# AASB 137 changed on 24 November 2026 from 66 to 67, the paragraph on onerous contracts that holds both
+# words: 66 says 'contract' and matched only whilst its candidate ran on into 67 and 68.
+onerous contracts	AASB 137	67
+contingent liabilities not recognised	AASB 137	27
+residual value useful life reviewed	AASB 116	51
+revaluation model carried revalued amount	AASB 116	31
+inventories measured lower net realisable value	AASB 102	9
+research phase expenditure expensed	AASB 138	54
+internally generated goodwill	AASB 138	48
+investment properties fair value model	AASB 140	33
+deferred tax liability taxable temporary differences	AASB 112	15
+borrowing costs capitalised qualifying asset	AASB 123	8
+adjusting events reporting period	AASB 110	8
+key management personnel compensation	AASB 124	17
+functional currency primary economic environment	AASB 121	9
+power investee variable returns controls	AASB 10	7
+acquisition method business combinations	AASB 3	4
+# AASB S2 (added 24 November 2026): scope, mandatory start and who must report when.
+# AASB S2 sets its scope (paragraph 3) and an effective date (AusC1.1: annual periods beginning on or after 1 January 2025).
+# BC88 says the Corporations Act sets the year an entity first applies it. Read at legislation.gov.au, Corporations Act 2001
+# Compilation No. 149 (19 September 2026): Schedule 4 to Act No. 87 of 2024 commenced on 18 September 2024, so the s 1707 start
+# date is 1 January 2025. s 1707B(1)(a), (2), (4): years starting 1 January 2025 to 30 June 2026 if 2 of revenue $500m,
+# gross assets $1bn, 500 employees, or an NGER registered corporation (or one required to apply) whose group meets the
+# NGER Act s 13(1)(a) emissions threshold, 50 kt CO2-e (not a scheme, super fund or retail CCIV). Every phase also needs
+# a Chapter 2M financial report (s 292A(1)(a)).
+# s 1707B(1)(b) with s 296B(2), (4), (5): years starting 1 July 2026 to 30 June 2027 if 2 of $200m, $500m, 250 employees,
+# an NGER registrant, or a scheme, super fund or retail CCIV with assets of $5bn. s 1707B(1)(c) with s 292A(3), (5), (6):
+# years starting on or after 1 July 2027 if 2 of $50m, $25m, 100 employees (unless regulations prescribe others), an NGER
+# registrant, or such an asset owner with $5bn. These are the phases often called Groups 1, 2 and 3.
+standard applies "climate-related" risks opportunities exposed	AASB S2	3
+annual reporting periods beginning 2025 earlier application	AASB S2	AusC1.1
+first required apply Corporations Act financial period	AASB S2	BC88

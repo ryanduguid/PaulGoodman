@@ -67,6 +67,7 @@ jobs:
           PREFIXES = (
               ".cargo/",
               "src/",
+              "aasb-corpus/",
               "samples/",
               "fuzz/seeds/",
               "fuzz/corpus/",
@@ -201,6 +202,12 @@ jobs:
         env:
           UV_PYTHON: ${{ matrix.python }}
           TAX_RADAR_AU_BIN: target/release/tax-radar-au
+      - name: Check the independent AASB reader with its pinned wheels
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        run: python -m pip install --require-hashes --only-binary ":all:" --requirement aasb-corpus/requirements-ci.txt
+      - name: Include the AASB reader in the shared branch coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
+        run: python -X utf8 -m coverage run --append --branch --source=aasb-corpus/tools -m unittest discover -s aasb-corpus/tools -p 'test_*.py'
       - name: write whole-package coverage for Codecov
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
         run: uv run --locked --extra dev coverage xml -o coverage-codecov.xml  # NOSONAR: the environment is synced from uv.lock, whose dependencies install from wheels
@@ -345,7 +352,7 @@ jobs:
           tool: cargo-audit@0.23.0,cargo-deny@0.22.0
           fallback: none
       - run: cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
-      - run: cargo deny --locked check licenses sources
+      - run: cargo deny --locked --workspace check licenses sources
 
   # Builds the Linux release binaries in parallel with rust so Python test legs
   # start without waiting for cargo clippy, cargo test and the parity checks.
@@ -470,7 +477,7 @@ jobs:
           persist-credentials: false
       - name: install musl-tools
         if: endsWith(matrix.target, '-linux-musl')
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools strace
       - run: rustup toolchain install
       - run: rustup target add ${{ matrix.target }}
       # Configure rust-lld before Swatinem/rust-cache on x86_64 Windows so its key hashes the linker.
@@ -502,6 +509,9 @@ jobs:
       - if: matrix.target == 'x86_64-apple-darwin'
         run: cargo test --locked --target ${{ matrix.target }} --no-fail-fast
 
+      - name: Test the AASB release binary with its own features
+        run: cargo test --locked -p aasb-corpus --target ${{ matrix.target }}
+
   # The manifest check release.yml's policy runs on a tag, so a Cargo.toml
   # publish setting, version or binary the release would refuse fails here,
   # before anyone tags. The inputs repeat release.yml's;
@@ -509,14 +519,19 @@ jobs:
   release-preflight:
     permissions:
       contents: read
-    uses: ryanduguid/release-policy/.github/workflows/release-binary-preflight.yml@ea7b505c54d8572cd995f0afe61ab00fb402182b
+    uses: ryanduguid/release-policy/.github/workflows/release-binary-preflight.yml@434f8fa18424aec114b7526a7e48ae410af82410
     with:
       artifact-stem: au-tax-legislation-corpus-builder
       binary: fadden tax-radar-au
 
-  # Line coverage of the Rust crate from the same two test runs the rust job
-  # makes, so Codecov measures the radar and fadden binaries beside the Python.
+  aasb:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/aasb-ci.yml
+
+  # Keep the report names used by Codecov and the SonarCloud importer.
   rust-coverage:
+    needs: aasb
     permissions:
       contents: read
     timeout-minutes: 45
@@ -535,8 +550,15 @@ jobs:
           fallback: none
       - run: cargo llvm-cov --locked --no-report
       - run: cargo llvm-cov --locked --no-report --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
-      - run: cargo llvm-cov report --lcov --output-path coverage-rust.lcov
+      - run: cargo llvm-cov report --lcov --output-path coverage-tax.lcov
       - run: cargo llvm-cov report --summary-only --fail-under-lines 98
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-aasb-*
+          merge-multiple: true
+      - name: Include both AASB reports in the workspace LCOV file
+        # llvm-cov can omit the final newline. Keep each source record on its own line.
+        run: awk 1 coverage-tax.lcov coverage-aasb-Linux.lcov coverage-aasb-Windows.lcov > coverage-rust.lcov
       - name: keep the Rust coverage report for the Codecov upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -586,7 +608,7 @@ jobs:
     # pull request with rust=false from a passing changes job), when a job in
     # this file is missing from needs, or when a pull request removes a job
     # without adding a "# removed-jobs: <job>" comment to this file.
-    needs: [changes, test, package, lint, rust, rust-release-linux, rust-windows, release-targets, release-preflight, rust-coverage]
+    needs: [changes, test, package, lint, rust, rust-release-linux, rust-windows, release-targets, release-preflight, aasb, rust-coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

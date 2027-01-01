@@ -1,3 +1,9 @@
+[workspace]
+members = ["aasb-corpus"]
+# Keep existing root commands and release builds scoped to the tax tools.
+default-members = ["."]
+resolver = "3"
+
 [package]
 name = "tax-radar-au"
 version = "0.19.0"
@@ -27,7 +33,9 @@ regex = "1.13.1"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 sha2 = "0.11.1"
 # Unicode 17, the version CPython 3.15 normalises with.
-unicode-normalization = "=0.1.25"
+# Cargo unifies compatible releases from one source. Use the crate's published
+# revision here so AASB and its extractor can keep Unicode 18 from crates.io.
+unicode-normalization = { version = "=0.1.25", git = "https://github.com/unicode-rs/unicode-normalization", rev = "5a69b3bafb625caccdec7871a42bed0d9a6604d1" }
 # The order a renderer shows text in, for the contact scan in src/fadden/pii.rs.
 unicode-bidi = "0.3.18"
 # TLS for src/fadden/http.rs, verified against the operating system's

@@ -1,6 +1,6 @@
 # Releasing the builder
 
-The repository's [GitHub Releases](https://github.com/ryanduguid/PaulGoodman/releases) page is the canonical release history. A separate changelog is intentionally not maintained.
+For the tax tools, the repository's [GitHub Releases](https://github.com/ryanduguid/PaulGoodman/releases) page is the canonical release history. A separate changelog is intentionally not maintained.
 
 The repository releases the build code. A GitHub release must never be described as a current or validated corpus, and must not attach a locally generated `corpus/`, `epub/`, `markdown/` or `rates/` tree.
 
@@ -166,3 +166,41 @@ point to a commit reachable from protected `main`.
 If any gate fails, inspect it before touching the tag or draft. Never move a
 published tag. It behaves like a boulder in a corridor: once it is rolling the
 only direction is forward, so cut a new version rather than try to get behind it.
+
+## aasb-corpus
+
+Release the 2 packages independently. From the workspace root, `cargo build --locked --release` builds `fadden` and `tax-radar-au`. Add `-p aasb-corpus` to build just the standards CLI and stdio server. Use `--workspace` to build all 3. Both packages require Rust 1.99 or later. CI pins Rust 1.101.0.
+
+| Tag | Contents |
+| --- | --- |
+| `vX.Y.Z` | Tax builder and review queue, under `au-tax-legislation-corpus-builder` |
+| `corpus-YYYY-MM-DD` | Reviewed tax snapshot under the rules above |
+| `aasb-corpus/vX.Y.Z` | Standards tool, built from `aasb-corpus/` without `extract` or any standards data |
+
+The root lockfile governs workspace builds. The AASB source archive contains only that subdirectory, including its own lockfile, toolchain, [licence](aasb-corpus/LICENSE) and [notice](aasb-corpus/NOTICE). Keep both resolutions in step. The tax tools follow CPython's Unicode 17 tables. The standards tool and its PDF extractor use Unicode 18. Combining the versions changes how some characters compare.
+
+### First release from this workspace
+
+1. Update the member's `Cargo.toml`, `VERSION`, `RELEASE_NOTES.md`, `server.json` and both lockfiles together. Keep `io.github.ryanduguid/aasb-corpus` and `aasb-corpus mcp <snapshot>`. The 0.5.0 registry record and binary downloads still point to the original repository.
+2. For the new version set the repository URL in `server.json` to [PaulGoodman](https://github.com/ryanduguid/PaulGoodman), link the [connection instructions](https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus#install-and-connect-an-mcp-client) and update the manifest test. Set the binstall URL to `{ repo }/releases/download/aasb-corpus/v{ version }/{ name }-{ version }-{ target }{ archive-suffix }`. Check the dry run's source archive, all 6 targets and the published file names against [the release workflow](.github/workflows/aasb-release.yml).
+3. Verify the repository protects `aasb-corpus/v*` from updates and deletion. The old `v*` rule alone covers only the tax tags. After review and all required checks on the release commit, sign only the new namespaced tag. Verify SHA256SUMS, attestations, notices and installation from the release before updating `ryanduguid/tap/aasb-corpus`. Leave `tax-radar-au` and all dated snapshots in place.
+4. Dispatch [registry publication](.github/workflows/aasb-publish-mcp.yml) on main only after verifying that release. Read back the record and exercise the 9 tools. Keep the original links working. Point new source links, directory listings and the original README to this member. If a check fails, retain the last verified downloads and registry record. Never move a tag or replace an archive.
+
+### Original source
+
+This package comes from [aasb-corpus](https://github.com/ryanduguid/aasb-corpus/commits/80e7e21de8959ee4f0e9f48cab5cb04621bb6659) at `80e7e21de8959ee4f0e9f48cab5cb04621bb6659`. The table records the peeled commit for each tag. Use `git fetch --no-tags https://github.com/ryanduguid/aasb-corpus.git 'refs/tags/*:refs/aasb-history/tags/*'` to inspect the original tag objects without shadowing tax releases. The [original releases](https://github.com/ryanduguid/aasb-corpus/releases) retain their own checksums and attestations.
+
+| Original tag | Commit |
+| --- | --- |
+| [`v0.5.0`](https://github.com/ryanduguid/aasb-corpus/tree/v0.5.0) | `a0a3867a6ecbd44152cf7bb47b6b0d1a2e508ba5` |
+| [`v0.4.4`](https://github.com/ryanduguid/aasb-corpus/tree/v0.4.4) | `7309f20d640f518acfe30580648986c1709fd3ef` |
+| [`v0.4.3`](https://github.com/ryanduguid/aasb-corpus/tree/v0.4.3) | `b555203799193d6e4cf82fb199d41c32f93213a5` |
+| [`v0.4.2`](https://github.com/ryanduguid/aasb-corpus/tree/v0.4.2) | `6a6d7d76d027f50c8a96b69ae6b1ca08f60cbcb0` |
+| [`v0.4.1`](https://github.com/ryanduguid/aasb-corpus/tree/v0.4.1) | `22f6ce677a44c40348f52c5b028722f5ec4b0c86` |
+| [`v0.4.0`](https://github.com/ryanduguid/aasb-corpus/tree/v0.4.0) | `4d3a7618cffbb1cd4d351961f7866e15013eb623` |
+| [`v0.3.0`](https://github.com/ryanduguid/aasb-corpus/tree/v0.3.0) | `53cb9f2cfcc3723300f64e51112bbd77ddd1aaff` |
+| [`v0.2.1`](https://github.com/ryanduguid/aasb-corpus/tree/v0.2.1) | `30e186b69d8bac850452a76545290c4d080e6596` |
+| [`v0.2.0`](https://github.com/ryanduguid/aasb-corpus/tree/v0.2.0) | `0eeb80a6e2450f9b8787db330f7ded8785ace0a3` |
+| [`v0.1.2`](https://github.com/ryanduguid/aasb-corpus/tree/v0.1.2) | `2b52f4a620690002e166f607395a3fd5e36531c0` |
+| [`v0.1.1`](https://github.com/ryanduguid/aasb-corpus/tree/v0.1.1) | `28bf9eaf8994a7c4f92ca907e2d9e959af0a950c` |
+| [`v0.1.0`](https://github.com/ryanduguid/aasb-corpus/tree/v0.1.0) | `847740589a17639fd35bf99e7659c963a478d1ed` |

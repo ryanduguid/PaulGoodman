@@ -47,6 +47,19 @@ dist/
 *.pem
 /target/
 
+# Local AASB inputs and the files generated beside them.
+*.[pP][dD][fF]
+*.sqlite3
+*.sqlite3-*
+*.sqlite3.partial*
+catalogue.json
+**/source/manifest.json
+extracted/
+extracted.partial/
+second-reader/
+second-reader.partial/
+pages.jsonl
+
 # The fabricated corpus the README's example runs on.
 !samples/search-demo/markdown/
 !samples/search-demo/sources.json

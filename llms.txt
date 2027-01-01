@@ -1,5 +1,7 @@
 # PaulGoodman
-> Two halves in one repository: `fadden`, a builder that retrieves in-force Commonwealth tax legislation from the Federal Register and turns it into retrieval material, and `tax-radar-au`, a Rust binary running a synthetic provenance-first review queue that consumes a reviewed observation contract.
+> Tax tools in this workspace: `fadden`, a builder that retrieves in-force Commonwealth tax legislation from the Federal Register and turns it into retrieval material, and `tax-radar-au`, a Rust binary running a synthetic provenance-first review queue that consumes a reviewed observation contract.
+
+The independent [aasb-corpus package](https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus) indexes locally supplied standards. Use `aasb-corpus mcp <snapshot>` for paragraph and quotation evidence. Keep its PDF hashes and catalogue periods separate from statutory compilations and rulings.
 
 ## Package overview
 - **Repository**: https://github.com/ryanduguid/PaulGoodman

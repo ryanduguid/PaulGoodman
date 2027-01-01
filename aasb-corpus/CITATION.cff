@@ -1,0 +1,12 @@
+# Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0). Updated source location.
+cff-version: 1.2.0
+message: "If you use or adapt this software, please cite it using the metadata below and retain LICENSE and NOTICE. Apache-2.0 covers the code only and does not license source AASB standards."
+title: "aasb-corpus"
+type: software
+authors:
+  - family-names: Duguid
+    given-names: Ryan
+    website: "https://duguid.com.au/"
+repository-code: "https://github.com/ryanduguid/PaulGoodman"
+license: Apache-2.0
+url: "https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus"

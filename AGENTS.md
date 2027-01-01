@@ -66,6 +66,8 @@ is reproduced exactly in the next section.
 chmod +x target/release/tax-radar-au target/release/fadden
 uv run --locked --extra dev pytest tests
 uv run --locked --extra dev coverage run --branch --source=fadden -m pytest tests
+python -m pip install --require-hashes --only-binary ":all:" --requirement aasb-corpus/requirements-ci.txt
+python -X utf8 -m coverage run --append --branch --source=aasb-corpus/tools -m unittest discover -s aasb-corpus/tools -p 'test_*.py'
 uv run --locked --extra dev coverage xml -o coverage-codecov.xml
 uv run --locked --extra dev coverage report
 uv run --locked --extra dev --python 3.14 python -m build
@@ -80,19 +82,21 @@ cargo build --locked --features fake-http --bin fadden
 python tests/corpus/parity_gate.py target/debug/fadden
 cargo build --locked
 cargo audit --deny unsound --deny yanked && cargo audit --deny unsound --deny yanked --file fuzz/Cargo.lock
-cargo deny --locked check licenses sources
+cargo deny --locked --workspace check licenses sources
 cargo build --locked --release
 cargo test --locked
 cargo test --locked --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
-sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools
+sudo apt-get update && sudo apt-get install --yes --no-install-recommends musl-tools strace
 rustup target add ${{ matrix.target }}
 cargo nextest run --locked --target ${{ matrix.target }} --no-fail-fast
 cargo test --locked --target ${{ matrix.target }} --no-fail-fast
+cargo test --locked -p aasb-corpus --target ${{ matrix.target }}
 rustup toolchain install && rustup component add llvm-tools-preview
 cargo llvm-cov --locked --no-report
 cargo llvm-cov --locked --no-report --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
-cargo llvm-cov report --lcov --output-path coverage-rust.lcov
+cargo llvm-cov report --lcov --output-path coverage-tax.lcov
 cargo llvm-cov report --summary-only --fail-under-lines 98
+awk 1 coverage-tax.lcov coverage-aasb-Linux.lcov coverage-aasb-Windows.lcov > coverage-rust.lcov
 uv run --locked --extra dev ruff check .
 uv run --locked --extra dev mypy
 uv audit --locked --no-config --python-version 3.14

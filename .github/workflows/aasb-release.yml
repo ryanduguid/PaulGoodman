@@ -1,0 +1,43 @@
+# Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
+# Select the AASB member and require its checks on the same commit.
+name: Release AASB corpus
+
+# An aasb-corpus/v* tag on main's head publishes one immutable release: the source archives
+# and an aasb-corpus executable for each target, with SHA256SUMS, SBOMs and
+# attestations. It ships the tool only; no AASB document or snapshot.
+
+on:
+  push:
+    tags: ["aasb-corpus/v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      actions: read
+      attestations: write
+      contents: write
+      id-token: write
+    uses: ryanduguid/release-policy/.github/workflows/release-binary.yml@434f8fa18424aec114b7526a7e48ae410af82410
+    with:
+      artifact-stem: aasb-corpus
+      source-directory: aasb-corpus
+      tag-prefix: aasb-corpus
+      required-checks: |
+        .github/workflows/no-ai-attribution.yml: Attribution policy / Attribution policy runner
+        .github/workflows/ci.yml: rust (ubuntu-latest)
+        .github/workflows/ci.yml: rust (windows-latest)
+        .github/workflows/ci.yml: test (ubuntu-latest, 3.14, tests)
+        .github/workflows/ci.yml: test (ubuntu-latest, 3.15, tests)
+        .github/workflows/ci.yml: lint
+        .github/workflows/ci.yml: tests-gates
+        .github/workflows/codeql.yml: codeql-gates
+        .github/workflows/ci.yml: upload coverage to Codecov
+        .github/workflows/codeql.yml: Analyze (actions)
+        .github/workflows/codeql.yml: Analyze (python)
+        .github/workflows/codeql.yml: Analyze (rust)
+        .github/workflows/aasb-fuzz.yml: lint the fuzz targets
+        .github/workflows/aasb-fuzz.yml: fuzz pages_line
+        .github/workflows/aasb-fuzz.yml: fuzz mcp_line
