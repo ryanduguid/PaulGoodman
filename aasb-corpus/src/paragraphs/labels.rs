@@ -160,10 +160,12 @@ pub(super) fn sentence_ends(text: &str) -> impl Iterator<Item = (usize, bool)> {
     })
 }
 
+pub(super) type SentenceLabel<'a> = (usize, &'a str, bool);
+
 /// Labels that start a sentence inside `text`, outside tables, with their byte offsets and
 /// whether a plain `. ` ends the sentence before them. A label followed by lower case is a
 /// cross-reference.
-pub(super) fn sentence_labels(text: &str) -> impl Iterator<Item = (usize, &str, bool)> {
+pub(super) fn sentence_labels(text: &str) -> impl Iterator<Item = SentenceLabel<'_>> {
     let table = text.trim_start().starts_with('|') || text.contains("<table");
     sentence_ends(text)
         .filter(move |_| !table)

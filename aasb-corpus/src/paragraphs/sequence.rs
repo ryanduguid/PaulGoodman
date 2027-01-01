@@ -4,6 +4,7 @@
 // Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
 // Move sequence logic into its own module.
 
+use super::labels::SentenceLabel;
 use super::{
     HashMap, Page, RECOVERY_WORDS, Starts, after_omission, can_precede_paragraph, continuation,
     deleted_range, first_words, follows, footer, footnote_at, front_matter, heading, label_at,
@@ -58,8 +59,9 @@ fn confirmed_following(
     occurrences: &HashMap<&str, Starts>,
     reading: Option<&str>,
     lines: &[&str],
-    (at, inner, plain): &(usize, &str, bool),
+    candidate: &SentenceLabel<'_>,
 ) -> bool {
+    let (at, inner, plain) = candidate;
     // An Australian framework paragraph can repeat the preceding
     // number. Require an independent start, even for a unique label.
     if inner.strip_prefix("AusCF") == Some(current) {
