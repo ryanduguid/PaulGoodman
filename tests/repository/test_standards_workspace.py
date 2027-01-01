@@ -7,8 +7,6 @@ import sys
 import tomllib
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[2]
 MEMBER = ROOT / "aasb-corpus"
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -19,8 +17,12 @@ def manifest(directory: Path, filename: str = "Cargo.toml") -> dict:
 
 
 def test_fadden_module_keeps_its_command_name(monkeypatch, capsys) -> None:
+    # Release checks discover this module with only the standard library installed.
+    from pytest import raises
+
+    monkeypatch.delitem(sys.modules, "fadden.__main__", raising=False)
     monkeypatch.setattr(sys, "argv", ["fadden", "--help"])
-    with pytest.raises(SystemExit) as result:
+    with raises(SystemExit) as result:
         runpy.run_module("fadden", run_name="__main__")
     assert result.value.code == 0
     assert "python -m fadden" in capsys.readouterr().out
@@ -28,6 +30,7 @@ def test_fadden_module_keeps_its_command_name(monkeypatch, capsys) -> None:
 
 def test_check_current_reads_a_tax_manifest_offline(tmp_path, monkeypatch, capsys) -> None:
     (tmp_path / "sources.json").write_text('{"acts": []}', encoding="utf-8")
+    monkeypatch.delitem(sys.modules, "fadden.check_current", raising=False)
     monkeypatch.setattr("fadden.corpus_paths.child", lambda _root, name: tmp_path / name)
     monkeypatch.setattr(sys, "argv", ["check_current.py", "Act"])
     runpy.run_module("fadden.check_current", run_name="__main__")
