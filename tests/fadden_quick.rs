@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use tax_radar_au::fadden::quick::{
-    OMISSION_REASONS, PRESET, Runner, SMOKE_QUERY, SUPPORT, build, check_windows,
-    main as quick_main, prepare, run_cli, validate_in_force_date,
+    PRESET, Runner, SMOKE_QUERY, SUPPORT, build, check_windows, main as quick_main, prepare,
+    run_cli, validate_in_force_date,
 };
 use tax_radar_au::fadden::{Exc, Run};
 use tax_radar_au::pypath::realpath;
@@ -587,6 +587,8 @@ fn report_validation_refuses_incomplete_or_bad_omissions() {
 #[cfg(feature = "fake-http")]
 #[test]
 fn cli_binary_builds_and_indexes_9_act_preset_with_probe13_and_dated_compilations() {
+    use tax_radar_au::fadden::quick::OMISSION_REASONS;
+
     let s = setup();
     let project = s.base.join("proj");
     let module = project.join("fadden");
