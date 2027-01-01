@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Ryan Duguid
 // See LICENSE and NOTICE.
+// Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
+// Separate quote validation from tool dispatch.
 
 //! `aasb-corpus mcp SNAPSHOT`: the read-only commands as MCP tools over stdio.
 //!
@@ -242,11 +244,8 @@ fn call_tool(
                 &["stem", "paragraphs"],
             )?;
             let mut options = options(&a)?;
-            options.stem = a.get("stem").and_then(Value::as_bool).unwrap_or(false);
-            options.paragraphs = a
-                .get("paragraphs")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
+            options.stem = a.get("stem") == Some(&Value::Bool(true));
+            options.paragraphs = a.get("paragraphs") == Some(&Value::Bool(true));
             search_with_cache(connection, required(&a, "query")?, &options, Some(cache))
         }
         "list_aasb_documents" => {
@@ -259,24 +258,26 @@ fn call_tool(
             super::browse::document(connection, &options(&a)?, references)
         }
         "read_aasb_paragraph" => read_paragraph(root, connection, call),
-        "verify_aasb_quote" => {
-            let a = arguments(call, &["document_sha256", "quote", "as_at"], &["page"], &[])?;
-            let page = match a.get("page").and_then(Value::as_u64) {
-                Some(page) => Some(u32::try_from(page).map_err(|_| "page is too large")?),
-                None => None,
-            };
-            let as_at = optional_as_at(&a)?;
-            verify_quote(
-                root,
-                connection,
-                required(&a, "document_sha256")?,
-                page,
-                required(&a, "quote")?,
-                as_at.as_deref(),
-            )
-        }
+        "verify_aasb_quote" => quote(root, connection, call),
         _ => other_tool(connection, name, call),
     }
+}
+
+fn quote(root: &Path, connection: &rusqlite::Connection, call: &Value) -> Result<Value> {
+    let a = arguments(call, &["document_sha256", "quote", "as_at"], &["page"], &[])?;
+    let page = match a.get("page").and_then(Value::as_u64) {
+        Some(page) => Some(u32::try_from(page).map_err(|_| "page is too large")?),
+        None => None,
+    };
+    let as_at = optional_as_at(&a)?;
+    verify_quote(
+        root,
+        connection,
+        required(&a, "document_sha256")?,
+        page,
+        required(&a, "quote")?,
+        as_at.as_deref(),
+    )
 }
 
 /// Calls the page, stats and AASB S2 tools.

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Ryan Duguid
 // See LICENSE and NOTICE.
+// Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
+// Use the snapshot reader for local gap analyses.
 
 //! An AASB S2 disclosure checklist derived from the stored paragraph table, and a check that a
 //! filled-in gap analysis answers every requirement in the agreed shape. Neither reads or
@@ -254,7 +256,7 @@ pub(crate) fn checklist(connection: &Connection, sha: &str) -> Result<Value> {
 
 /// Checks the filled-in gap analysis in the file at `path` against the checklist for `sha`.
 pub(crate) fn gap_check(connection: &Connection, sha: &str, path: &str) -> Result<Value> {
-    let result: Value = serde_json::from_str(&std::fs::read_to_string(path)?)?;
+    let result: Value = crate::read_json(path.as_ref())?;
     gap_check_value(connection, sha, &result)
 }
 
@@ -375,7 +377,7 @@ mod tests {
         );
 
         let connection = Connection::open_in_memory().unwrap();
-        crate::schema(&connection).unwrap();
+        crate::build::schema(&connection).unwrap();
         connection
             .execute_batch(
                 "INSERT INTO documents VALUES('sample',1,'[]','[]','sample');
@@ -405,7 +407,7 @@ mod tests {
     #[test]
     fn deleted_ifrs_text_is_not_listed_and_unlisted_pages_are_named() {
         let connection = Connection::open_in_memory().unwrap();
-        crate::schema(&connection).unwrap();
+        crate::build::schema(&connection).unwrap();
         let sha = "a".repeat(64);
         let metadata = json!([{"standard":"AASB S2","version_label":"Fabricated, 12/25"}]);
         connection
@@ -435,7 +437,7 @@ mod tests {
                 .unwrap();
         }
         let pages = crate::document_pages(&connection, &sha).unwrap();
-        crate::insert_paragraphs(&connection, &sha, &pages, None).unwrap();
+        crate::build::insert_paragraphs(&connection, &sha, &pages, None).unwrap();
         let found = checklist(&connection, &sha).unwrap();
         let labels: Vec<_> = found["requirements"]
             .as_array()

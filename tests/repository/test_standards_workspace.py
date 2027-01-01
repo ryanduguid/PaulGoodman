@@ -54,6 +54,8 @@ def test_archive_and_workspace_resolve_the_same_standards_dependencies() -> None
 def test_standards_preflight_and_publication_select_the_same_member() -> None:
     release = (WORKFLOWS / "aasb-release.yml").read_text(encoding="utf-8")
     preflight = (WORKFLOWS / "aasb-ci.yml").read_text(encoding="utf-8")
+    # From the member directory Git applies the member prefix twice and writes an empty tar.
+    assert 'git -C "$GITHUB_WORKSPACE" archive HEAD:aasb-corpus' in preflight
     assert 'tags: ["aasb-corpus/v*"]' in release
     assert '      - "v*"' in (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     for field in ("source-directory", "tag-prefix", "artifact-stem"):

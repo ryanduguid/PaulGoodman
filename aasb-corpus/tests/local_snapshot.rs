@@ -1,3 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Ryan Duguid
+// See LICENSE and NOTICE.
+// Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
+// Separate local ranking output from the snapshot checks.
+
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::process::Command;
@@ -277,6 +283,10 @@ fn reference_questions_on_the_local_snapshot() {
     println!(
         "reference questions: {total} questions; {located} located paragraph versions; statuses={statuses:?}"
     );
+    report_ranks(&modes, counts);
+}
+
+fn report_ranks(modes: &[(bool, bool)], counts: Vec<[usize; 2]>) {
     for ((stem, paragraphs), [top5, top20]) in modes.iter().zip(counts) {
         let mode = match (stem, paragraphs) {
             (false, false) => "exact",

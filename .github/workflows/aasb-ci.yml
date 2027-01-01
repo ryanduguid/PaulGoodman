@@ -126,7 +126,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/standalone"
-          git archive HEAD:aasb-corpus | tar -x -C "$RUNNER_TEMP/standalone"
+          git -C "$GITHUB_WORKSPACE" archive HEAD:aasb-corpus | tar -x -C "$RUNNER_TEMP/standalone"
           cd "$RUNNER_TEMP/standalone"
           cargo metadata --locked --all-features --format-version 1 > /dev/null
 

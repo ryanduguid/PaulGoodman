@@ -4,8 +4,8 @@
 # that tool.
 #
 # Lizard and Prospector measure function and file size and complexity. Tests
-# are long by design, one case per assertion block, and uv.lock files are
-# generated, so neither is measured; production code still is.
+# are long by design, one case per assertion block. The Python lockfiles
+# and the standalone AASB archive lockfile are generated data.
 engines:
   opengrep:
     exclude_paths:
@@ -19,6 +19,7 @@ engines:
       - "fuzz/**"
       - "uv.lock"
       - "**/uv.lock"
+      - "aasb-corpus/Cargo.lock"
   prospector:
     exclude_paths:
       - "tests/**"

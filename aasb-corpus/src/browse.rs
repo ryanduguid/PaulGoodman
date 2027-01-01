@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Ryan Duguid
 // See LICENSE and NOTICE.
+// Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
+// Separate row decoding from pagination.
 
 //! Navigate one captured version without sending its text to the caller.
 
@@ -56,15 +58,7 @@ pub(super) fn document(
     let (sql, boundary) = listing(connection, references)?;
     let mut statement = connection.prepare_cached(sql)?;
     let rows = statement.query_map(params![sha, options.limit + 1, options.offset], |row| {
-        let mut item = json!({"pdf_page":row.get::<_, u32>(0)?, "label":row.get::<_, String>(1)?,
-            "needs_review":row.get::<_, bool>(2)?});
-        if references {
-            item["line"] = json!(row.get::<_, u32>(3)?);
-            item["standard"] = json!(row.get::<_, String>(4)?);
-        } else {
-            item["ordinal"] = json!(row.get::<_, i64>(3)?);
-        }
-        Ok(item)
+        listing_item(row, references)
     })?;
     let mut items = rows.collect::<rusqlite::Result<Vec<_>>>()?;
     let more = items.len() > options.limit as usize;
@@ -77,4 +71,16 @@ pub(super) fn document(
     result["next_offset"] = json!(more.then_some(options.offset + i64::from(options.limit)));
     result["boundary"] = json!(boundary);
     Ok(result)
+}
+
+fn listing_item(row: &rusqlite::Row<'_>, references: bool) -> rusqlite::Result<Value> {
+    let mut item = json!({"pdf_page":row.get::<_, u32>(0)?, "label":row.get::<_, String>(1)?,
+            "needs_review":row.get::<_, bool>(2)?});
+    if references {
+        item["line"] = json!(row.get::<_, u32>(3)?);
+        item["standard"] = json!(row.get::<_, String>(4)?);
+    } else {
+        item["ordinal"] = json!(row.get::<_, i64>(3)?);
+    }
+    Ok(item)
 }
