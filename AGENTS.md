@@ -94,9 +94,9 @@ cargo test --locked -p aasb-corpus --target ${{ matrix.target }}
 rustup toolchain install && rustup component add llvm-tools-preview
 cargo llvm-cov --locked --no-report
 cargo llvm-cov --locked --no-report --features fake-http --test fadden_golden --test fadden_download --test fadden_retry13 --test fadden_quick
-cargo llvm-cov report --lcov --output-path coverage-rust.lcov
+cargo llvm-cov report --lcov --output-path coverage-tax.lcov
 cargo llvm-cov report --summary-only --fail-under-lines 98
-cat coverage-aasb-Linux.lcov coverage-aasb-Windows.lcov >> coverage-rust.lcov
+awk 1 coverage-tax.lcov coverage-aasb-Linux.lcov coverage-aasb-Windows.lcov > coverage-rust.lcov
 uv run --locked --extra dev ruff check .
 uv run --locked --extra dev mypy
 uv audit --locked --no-config --python-version 3.14
