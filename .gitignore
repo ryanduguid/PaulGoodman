@@ -51,6 +51,7 @@ dist/
 *.[pP][dD][fF]
 *.sqlite3
 *.sqlite3-*
+*.sqlite3.partial*
 catalogue.json
 **/source/manifest.json
 extracted/

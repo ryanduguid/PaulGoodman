@@ -39,6 +39,7 @@ jobs:
       server-version: ${{ steps.manifest.outputs.server-version }}
     steps:
       - name: Refuse any ref other than main
+        working-directory: .
         shell: bash
         run: |
           set -euo pipefail

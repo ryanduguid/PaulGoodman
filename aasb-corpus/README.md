@@ -197,6 +197,8 @@ Search locally:
 
 `verify` also prints `index_sha256`, the digest of `index.sqlite3` to retain with any citation.
 
+When you build an index, keep the SHA-256 digests of `catalogue.json` and `source/manifest.json` alongside the index digest outside the snapshot. Check all 3 before reusing it. `verify` can still succeed after a catalogue period changes or, without a second reader, after a PDF and its manifest entry both disappear. If any digest changes, keep the original snapshot and build a new one.
+
 `search` accepts SQLite FTS5 query syntax and matches the words as written; `--stem` also matches other forms of each word, so `leases` finds `leased`. It returns 20 ranked results by default. `--limit` accepts 1 to 100 and `--offset` starts at zero. Results include `has_more` and `next_offset`; continue with that offset and the same query, filters and unchanged snapshot. Ordering is by search rank, document hash and physical page.
 
 A stemmed search finds candidates; its results carry `stemmed` and `stem_boundary`, and any quotation still goes through `verify-quote`. `--stem` needs an index built with the stem table. An older index keeps working for exact search and stops `--stem` with an error. To add the table, move `index.sqlite3` out of the snapshot, run `build`, run `verify` and keep the new `index_sha256`: citations made against the old index keep the old digest, so keep that file too.

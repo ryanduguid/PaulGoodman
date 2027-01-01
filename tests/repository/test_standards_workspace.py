@@ -74,6 +74,12 @@ def test_archive_and_workspace_resolve_the_same_standards_dependencies() -> None
     }
 
 
+def test_interrupted_index_builds_stay_out_of_both_checkouts() -> None:
+    for directory in (ROOT, MEMBER):
+        rules = (directory / ".gitignore").read_text(encoding="utf-8").splitlines()
+        assert "*.sqlite3.partial*" in rules
+
+
 def test_standards_preflight_and_publication_select_the_same_member() -> None:
     release = (WORKFLOWS / "aasb-release.yml").read_text(encoding="utf-8")
     preflight = (WORKFLOWS / "aasb-ci.yml").read_text(encoding="utf-8")
@@ -87,6 +93,8 @@ def test_standards_preflight_and_publication_select_the_same_member() -> None:
     pin = re.search(r"release-binary.yml@([a-f0-9]{40})", release)
     assert pin and f"release-binary-preflight.yml@{pin[1]}" in preflight
     publisher = (WORKFLOWS / "aasb-publish-mcp.yml").read_text(encoding="utf-8")
+    before_checkout = publisher.split("steps:", 1)[1].split("uses: actions/checkout@", 1)[0]
+    assert "working-directory: ." in before_checkout
     assert "refs/tags/aasb-corpus/v${version}" in publisher
     assert "working-directory: aasb-corpus" in publisher
     assert "EXPECTED_SERVER_NAME: io.github.ryanduguid/aasb-corpus" in publisher
