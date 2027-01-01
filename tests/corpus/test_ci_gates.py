@@ -223,6 +223,8 @@ class ReleaseTargetsSelectionTests(unittest.TestCase):
                 "pyproject.toml",
                 ".cargo/config.toml",
                 "src/main.rs",
+                "aasb-corpus/src/mcp.rs",
+                "aasb-corpus/Cargo.toml",
                 "tests/fadden_cli.rs",
                 "tests/fixtures/sample.xml",
                 "tests/corpus/fixtures/manifest-md.json",

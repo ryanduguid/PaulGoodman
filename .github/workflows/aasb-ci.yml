@@ -1,0 +1,144 @@
+# Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
+# Run the AASB member in the shared tests workflow. The caller combines coverage.
+name: AASB tests
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    timeout-minutes: 30
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: aasb-corpus
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # rust-toolchain.toml pins the channel and its clippy, rustfmt and llvm-tools components.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Pull requests read main's cache and never write their own.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install the coverage tool
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
+        with:
+          tool: cargo-llvm-cov@0.9.2
+          fallback: none
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      # The release build leaves out the `extract` feature; both configurations are linted and tested.
+      - name: Lint the crate and its tests
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features extract -- -D warnings
+
+      # The extraction adapter test OCRs a page with the runtime the Python extractor used:
+      # PDFium native-v7988, ONNX Runtime 1.27.0 (NuGet's linux-x64 library is byte for byte
+      # the one in the release archive) and the PP-OCRv6 Small models at oar-ocr v0.7.0.
+      - name: Fetch the OCR runtime by digest (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ocr"
+          models="$dir/cache/pp-ocrv6-small/oar-ocr-v0.7.0"
+          mkdir -p "$dir/pdfium" "$models"
+          fetch() {
+            curl --fail --silent --show-error --location --retry 3 --output "$1" "$2"
+            echo "$3  $1" | sha256sum --check --strict
+          }
+          fetch "$dir/pdfium.tgz" https://github.com/firecrawl/pdfium-rs/releases/download/native-v7988/firecrawl-pdfium-linux-x64.tgz 6248189e07bbc33cdeb31976c539a88614307c8a19f3276dbd018efbe5b4a2a2
+          fetch "$dir/ort.nupkg" https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.27.0/microsoft.ml.onnxruntime.1.27.0.nupkg c725e8cefdfe4de08befb9f79b3f218c162439cdcdb97cbbb5192888d58ea669
+          base=https://github.com/GreatV/oar-ocr/releases/download/v0.7.0
+          fetch "$models/pp-ocrv6_small_det.onnx" "$base/pp-ocrv6_small_det.onnx" d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e
+          fetch "$models/pp-ocrv6_small_rec.onnx" "$base/pp-ocrv6_small_rec.onnx" 5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634
+          fetch "$models/ppocrv6_dict.txt" "$base/ppocrv6_dict.txt" b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d
+          tar -xzf "$dir/pdfium.tgz" -C "$dir/pdfium"
+          unzip -q -j "$dir/ort.nupkg" runtimes/linux-x64/native/libonnxruntime.so -d "$dir"
+          {
+            echo "PDFIUM_LIB_PATH=$dir/pdfium/lib/libpdfium.so"
+            echo "ORT_DYLIB_PATH=$dir/libonnxruntime.so"
+            echo "PDF_INSPECTOR_MODEL_CACHE=$dir/cache"
+          } >> "$GITHUB_ENV"
+
+      - name: Run tests with 100% line coverage
+        run: |
+          cargo llvm-cov clean --workspace
+          cargo llvm-cov --locked -p aasb-corpus --no-report
+          cargo llvm-cov --locked -p aasb-corpus --no-report --features extract
+          cargo llvm-cov report --lcov --output-path coverage-aasb-${{ runner.os }}.lcov
+          # Windows MSVC subprocess std::process::exit(1) drops profraw flushes for CLI error-exit lines; Linux enforces 0 uncovered lines.
+          if [ "${{ runner.os }}" = "Linux" ] && grep -E '^DA:[0-9]+,0$' coverage-aasb-${{ runner.os }}.lcov; then
+            echo "::error::Uncovered Rust lines remain"
+            exit 1
+          fi
+
+      - name: Use repository-relative coverage paths
+        shell: pwsh
+        run: |
+          $report = "coverage-aasb-$env:RUNNER_OS.lcov"
+          $prefix = $env:GITHUB_WORKSPACE.Replace([IO.Path]::DirectorySeparatorChar, '/').TrimEnd('/') + '/'
+          $lines = Get-Content -LiteralPath $report | ForEach-Object {
+            if ($_.StartsWith('SF:')) {
+              $path = $_.Substring(3).Replace([IO.Path]::DirectorySeparatorChar, '/')
+              if (-not $path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                throw 'Coverage source is outside the repository'
+              }
+              'SF:' + $path.Substring($prefix.Length)
+            } else { $_ }
+          }
+          if (-not ($lines -match '^SF:aasb-corpus/src/')) {
+            throw 'No AASB sources in the coverage report'
+          }
+          $lines | Set-Content -LiteralPath $report -Encoding utf8
+
+      - name: Keep the Rust coverage report for the Codecov upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-aasb-${{ runner.os }}
+          if-no-files-found: error
+          path: aasb-corpus/coverage-aasb-${{ runner.os }}.lcov
+          retention-days: 1
+
+      - name: Validate the separately downloadable source archive (Linux)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/standalone"
+          git archive HEAD:aasb-corpus | tar -x -C "$RUNNER_TEMP/standalone"
+          cd "$RUNNER_TEMP/standalone"
+          cargo metadata --locked --all-features --format-version 1 > /dev/null
+
+      - name: Build the release binary
+        if: github.event_name != 'pull_request'
+        run: cargo build --locked --release
+
+  release-preflight:
+    permissions:
+      contents: read
+    uses: ryanduguid/release-policy/.github/workflows/release-binary-preflight.yml@434f8fa18424aec114b7526a7e48ae410af82410
+    with:
+      artifact-stem: aasb-corpus
+      source-directory: aasb-corpus
+      tag-prefix: aasb-corpus

@@ -1,0 +1,45 @@
+# Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
+# Use the workspace release profile and keep the v0.5.0 download address.
+[package]
+name = "aasb-corpus"
+version = "0.5.0"
+edition = "2024"
+rust-version = "1.99"
+description = "Offline Rust CLI and SQLite FTS5 index for local Australian Accounting Standards (AASB) PDFs, with source hashes."
+publish = false
+license = "Apache-2.0"
+repository = "https://github.com/ryanduguid/PaulGoodman"
+
+# `cargo binstall` fetches the release archive for the running target.
+[package.metadata.binstall]
+pkg-url = "https://github.com/ryanduguid/aasb-corpus/releases/download/v{ version }/{ name }-{ version }-{ target }{ archive-suffix }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-fmt = "zip"
+
+[features]
+# `extract`, a maintainer step that loads PDFium and ONNX Runtime at run time; release builds
+# leave it out.
+extract = ["dep:pdf-inspector"]
+
+[dependencies]
+# The Python package pins the same release; `ocr` is the feature set its wheel builds.
+pdf-inspector = { version = "=1.27.2", default-features = false, features = ["ocr"], optional = true }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.1"
+unicode-normalization = "=0.1.26"
+ureq = { version = "3.5.2", default-features = false, features = ["native-tls-no-default", "vendored"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+ref_option = "warn"
+too_many_lines = "warn"
