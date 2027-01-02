@@ -6,7 +6,7 @@ Workspace release: `aasb-corpus/v0.5.1`
 Audience: Australian accountants, auditors and tool builders who need citable page and paragraph references into AASB standards.
 
 - Source in PaulGoodman: https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus
-- Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0). Updated build and source links.
+- Adapted from `ryanduguid/aasb-corpus` by Ryan Duguid (Apache-2.0). Updated build and source links. [Original Git history, releases and verification instructions](https://github.com/ryanduguid/PaulGoodman/releases/tag/aasb-history/v0.5.0).
 - Official MCP Registry: `io.github.ryanduguid/aasb-corpus` ([`server.json`](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/server.json), [`glama.json`](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/glama.json))
 - Install (prebuilt signed binaries for 6 targets, `SHA256SUMS`, SBOMs and provenance attestations): download with `gh release download` and verify with `gh attestation verify` from [Releases](https://github.com/ryanduguid/PaulGoodman/releases/tag/aasb-corpus/v0.5.1), install with `cargo binstall --git https://github.com/ryanduguid/PaulGoodman aasb-corpus` or build from source with `cargo install --git https://github.com/ryanduguid/PaulGoodman --locked aasb-corpus` (Rust 1.99+). Then connect an MCP client with `aasb-corpus mcp /path/to/snapshot`.
 

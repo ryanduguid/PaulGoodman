@@ -29,7 +29,7 @@
 
 </div>
 
-Adapted for the [PaulGoodman workspace](https://github.com/ryanduguid/PaulGoodman) from [Ryan Duguid’s aasb-corpus](https://github.com/ryanduguid/aasb-corpus/tree/80e7e21de8959ee4f0e9f48cab5cb04621bb6659) under Apache-2.0. Build paths and checks below use the workspace. Earlier releases and signatures belong to the original repository.
+Adapted for the [PaulGoodman workspace](https://github.com/ryanduguid/PaulGoodman) from Ryan Duguid’s `ryanduguid/aasb-corpus` at `80e7e21de8959ee4f0e9f48cab5cb04621bb6659` under Apache-2.0. Build paths and checks below use the workspace. The [public history kit](https://github.com/ryanduguid/PaulGoodman/releases/tag/aasb-history/v0.5.0) includes the original source, release files and offline verification instructions. Earlier signatures identify the original repository.
 
 > [!IMPORTANT]
 > **Licence and attribution:** Copyright 2026 Ryan Duguid (`https://github.com/ryanduguid`). Code in this repository is licensed under `Apache-2.0` (`LICENSE` and `NOTICE`, which preserves upstream `au-tax-legislation-corpus` attribution); source AASB standards keep their own copyright and are not licensed here. Redistributions of copies or derivative works are required under Apache-2.0 section 4 to include `LICENSE`, retain applicable copyright notices, `SPDX-License-Identifier` headers and a readable copy of `NOTICE` contents, and mark changed files. When citing or linking, please credit Ryan Duguid and link to `https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus` (see [`AGENTS.md#reusing-this-code`](AGENTS.md#reusing-this-code)).
