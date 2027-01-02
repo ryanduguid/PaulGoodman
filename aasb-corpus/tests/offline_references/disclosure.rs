@@ -262,11 +262,11 @@ fn mcp_manifests_match_the_package_version() {
     assert!(description.chars().count() <= 100);
     assert_eq!(
         server["websiteUrl"],
-        "https://github.com/ryanduguid/aasb-corpus#install-and-connect-an-mcp-client"
+        "https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus#install-and-connect-an-mcp-client"
     );
     assert_eq!(
         server["repository"],
-        json!({"url": "https://github.com/ryanduguid/aasb-corpus", "source": "github"})
+        json!({"url": "https://github.com/ryanduguid/PaulGoodman", "source": "github"})
     );
     assert!(server.get("packages").is_none());
     assert!(server.get("remotes").is_none());

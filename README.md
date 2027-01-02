@@ -50,7 +50,7 @@ Use [`aasb-corpus`](aasb-corpus/README.md) to search your own AASB PDFs, look up
 
 Keep the 2 collections in separate folders. `fadden` uses statutory compilation dates and the law held for each date. `aasb-corpus` reports the catalogue period for a specific PDF hash. The reader chooses the applicable standard and edition. A legislation snapshot contains no standards.
 
-Ryan Duguid wrote [aasb-corpus](https://github.com/ryanduguid/aasb-corpus). Its [Apache-2.0 licence](aasb-corpus/LICENSE) covers the code. Its [NOTICE](aasb-corpus/NOTICE) credits the earlier tax corpus. Source PDFs retain their own terms. See [release history and package checks](RELEASING.md#aasb-corpus).
+Ryan Duguid wrote [aasb-corpus](https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus). Its [Apache-2.0 licence](aasb-corpus/LICENSE) covers the code. Its [NOTICE](aasb-corpus/NOTICE) credits the earlier tax corpus. Source PDFs retain their own terms. See [release history and package checks](RELEASING.md#aasb-corpus).
 
 ## Install and try it
 

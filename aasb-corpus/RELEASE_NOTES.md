@@ -1,3 +1,7 @@
+# v0.5.1
+
+Build and install aasb-corpus from the PaulGoodman workspace. The executable name, snapshot formats, MCP server name and nine read-only tools are unchanged. Earlier signatures identify the original repository. Verify this release against PaulGoodman.
+
 # v0.5.0
 
 Use `browse` or the MCP tool `browse_aasb_document` to list paragraph labels in reading order for one edition. Choose the PDF hash from `catalogue`. Repeated labels stay separate, each with its page and review flag.

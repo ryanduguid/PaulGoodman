@@ -2,18 +2,18 @@
 
 > A Rust command line tool and local MCP server that indexes AASB PDFs you have obtained yourself and searches them offline. Results keep the source PDF hash, physical PDF page number, original URL and catalogue version metadata. It is a finding aid: choosing the applicable reporting framework or version stays a separate review.
 
-Latest release: `v0.5.0`
+Workspace release: `aasb-corpus/v0.5.1`
 Audience: Australian accountants, auditors and tool builders who need citable page and paragraph references into AASB standards.
 
 - Source in PaulGoodman: https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus
 - Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0). Updated build and source links.
 - Official MCP Registry: `io.github.ryanduguid/aasb-corpus` ([`server.json`](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/server.json), [`glama.json`](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/glama.json))
-- Install (prebuilt signed binaries for 6 targets, `SHA256SUMS`, SBOMs and provenance attestations): download with `gh release download` and verify with `gh attestation verify` from [Releases](https://github.com/ryanduguid/aasb-corpus/releases/latest), install with `cargo binstall --git https://github.com/ryanduguid/aasb-corpus aasb-corpus` or build from source with `cargo install --git https://github.com/ryanduguid/PaulGoodman --locked aasb-corpus` (Rust 1.99+). Then connect an MCP client with `aasb-corpus mcp /path/to/snapshot`.
+- Install (prebuilt signed binaries for 6 targets, `SHA256SUMS`, SBOMs and provenance attestations): download with `gh release download` and verify with `gh attestation verify` from [Releases](https://github.com/ryanduguid/PaulGoodman/releases/tag/aasb-corpus/v0.5.1), install with `cargo binstall --git https://github.com/ryanduguid/PaulGoodman aasb-corpus` or build from source with `cargo install --git https://github.com/ryanduguid/PaulGoodman --locked aasb-corpus` (Rust 1.99+). Then connect an MCP client with `aasb-corpus mcp /path/to/snapshot`.
 
 ## Mandatory licence and attribution
 
 - Copyright 2026 Ryan Duguid (`https://github.com/ryanduguid`). Licensed under Apache-2.0 ([`LICENSE`](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/LICENSE) and [`NOTICE`](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/NOTICE)). The licence covers code only, not source AASB standards.
-- Under Apache-2.0 section 4, redistributions of copies or derivative works are required to include `LICENSE`, retain applicable copyright notices, `SPDX-License-Identifier` headers and a readable copy of `NOTICE` contents, and mark modified files, unless Ryan Duguid grants separate written permission. Repository guidance also asks tools to credit Ryan Duguid and link to `https://github.com/ryanduguid/aasb-corpus` (see [`AGENTS.md`](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/AGENTS.md#reusing-this-code)).
+- Under Apache-2.0 section 4, redistributions of copies or derivative works are required to include `LICENSE`, retain applicable copyright notices, `SPDX-License-Identifier` headers and a readable copy of `NOTICE` contents, and mark modified files, unless Ryan Duguid grants separate written permission. Repository guidance also asks tools to credit Ryan Duguid and link to `https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus` (see [`AGENTS.md`](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/AGENTS.md#reusing-this-code)).
 
 ## What it does
 
@@ -34,7 +34,7 @@ Audience: Australian accountants, auditors and tool builders who need citable pa
 
 - [README](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/README.md): install, snapshot, search, quotation checks, the MCP tools and the checks the repository runs.
 - [Release notes](https://github.com/ryanduguid/PaulGoodman/blob/main/aasb-corpus/RELEASE_NOTES.md): the changelog, newest first.
-- [Releases](https://github.com/ryanduguid/aasb-corpus/releases): executables for Linux, macOS and Windows.
+- [Releases](https://github.com/ryanduguid/PaulGoodman/releases/tag/aasb-corpus/v0.5.1): executables for Linux, macOS and Windows.
 
 ## Reuse
 

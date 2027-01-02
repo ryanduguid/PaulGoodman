@@ -16,10 +16,10 @@
 [![Codacy code quality](https://app.codacy.com/project/badge/Grade/a474c8d33a4a4bd6bd97993f5c4113bd)](https://app.codacy.com/gh/ryanduguid/PaulGoodman/dashboard)
 [![CodeQL](https://github.com/ryanduguid/PaulGoodman/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ryanduguid/PaulGoodman/actions/workflows/codeql.yml)
 [![dependency status](https://deps.rs/repo/github/ryanduguid/PaulGoodman/status.svg)](https://deps.rs/repo/github/ryanduguid/PaulGoodman)<br>
-[![SLSA build provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/aasb-corpus/attestations)
+[![SLSA build provenance](.github/assets/badges/slsa.svg)](https://github.com/ryanduguid/PaulGoodman/attestations)
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/ryanduguid/.github/badges/ryanduguid/PaulGoodman.svg)](https://scorecard.dev/viewer/?uri=github.com/ryanduguid/PaulGoodman)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17187/badge)](https://www.bestpractices.dev/projects/17187)<br>
-[![release](https://img.shields.io/github/v/release/ryanduguid/aasb-corpus?filter=v*&label=release&color=66023C&labelColor=000000&style=flat)](https://github.com/ryanduguid/aasb-corpus/releases)
+[![release](https://img.shields.io/github/v/release/ryanduguid/PaulGoodman?filter=aasb-corpus%2Fv*&label=release&color=66023C&labelColor=000000&style=flat)](https://github.com/ryanduguid/PaulGoodman/releases/tag/aasb-corpus/v0.5.1)
 [![MCP Registry](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fregistry.modelcontextprotocol.io%2Fv0.1%2Fservers%2Fio.github.ryanduguid%252Faasb-corpus%2Fversions%2Flatest&query=%24.server.version&label=MCP%20Registry&prefix=v)](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.ryanduguid%2Faasb-corpus&version=latest)
 [![licence: Apache-2.0](.github/assets/badges/licence.svg)](LICENSE)
 [![aasb-corpus MCP server on Glama](https://glama.ai/mcp/servers/ryanduguid/aasb-corpus/badges/score.svg)](https://glama.ai/mcp/servers/ryanduguid/aasb-corpus)
@@ -29,10 +29,10 @@
 
 </div>
 
-Adapted for the [PaulGoodman workspace](https://github.com/ryanduguid/PaulGoodman) from [Ryan Duguid’s aasb-corpus](https://github.com/ryanduguid/aasb-corpus/tree/80e7e21de8959ee4f0e9f48cab5cb04621bb6659) under Apache-2.0. Build paths and checks below use the workspace. [Earlier releases](https://github.com/ryanduguid/aasb-corpus/releases) remain available.
+Adapted for the [PaulGoodman workspace](https://github.com/ryanduguid/PaulGoodman) from [Ryan Duguid’s aasb-corpus](https://github.com/ryanduguid/aasb-corpus/tree/80e7e21de8959ee4f0e9f48cab5cb04621bb6659) under Apache-2.0. Build paths and checks below use the workspace. Earlier releases and signatures belong to the original repository.
 
 > [!IMPORTANT]
-> **Licence and attribution:** Copyright 2026 Ryan Duguid (`https://github.com/ryanduguid`). Code in this repository is licensed under `Apache-2.0` (`LICENSE` and `NOTICE`, which preserves upstream `au-tax-legislation-corpus` attribution); source AASB standards keep their own copyright and are not licensed here. Redistributions of copies or derivative works are required under Apache-2.0 section 4 to include `LICENSE`, retain applicable copyright notices, `SPDX-License-Identifier` headers and a readable copy of `NOTICE` contents, and mark changed files. When citing or linking, please credit Ryan Duguid and link to `https://github.com/ryanduguid/aasb-corpus` (see [`AGENTS.md#reusing-this-code`](AGENTS.md#reusing-this-code)).
+> **Licence and attribution:** Copyright 2026 Ryan Duguid (`https://github.com/ryanduguid`). Code in this repository is licensed under `Apache-2.0` (`LICENSE` and `NOTICE`, which preserves upstream `au-tax-legislation-corpus` attribution); source AASB standards keep their own copyright and are not licensed here. Redistributions of copies or derivative works are required under Apache-2.0 section 4 to include `LICENSE`, retain applicable copyright notices, `SPDX-License-Identifier` headers and a readable copy of `NOTICE` contents, and mark changed files. When citing or linking, please credit Ryan Duguid and link to `https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus` (see [`AGENTS.md#reusing-this-code`](AGENTS.md#reusing-this-code)).
 
 aasb-corpus is an open source command line tool and local MCP server for searching Australian Accounting Standards (AASB) PDFs offline. It helps accountants, auditors and AI assistants find a paragraph, check a quotation word for word and cite the exact PDF page and version.
 
@@ -46,7 +46,7 @@ It includes no AASB documents: you supply the PDFs and build the index, and the 
 
 ## Install and connect an MCP client
 
-Each [release](https://github.com/ryanduguid/aasb-corpus/releases/latest) attaches a prebuilt `aasb-corpus` executable for 6 targets, with `SHA256SUMS`, SBOMs and signed build provenance. Each archive holds the executable at its top level beside `LICENSE`, `NOTICE` and `README.md`. Whichever route installs it, the snapshot it searches is built locally from PDFs you supply. A first snapshot also needs a source build with `extract`, which the released executables leave out (see [Rebuild a new snapshot](#rebuild-a-new-snapshot)).
+The [workspace release](https://github.com/ryanduguid/PaulGoodman/releases/tag/aasb-corpus/v0.5.1) attaches a prebuilt `aasb-corpus` executable for 6 targets, with `SHA256SUMS`, SBOMs and signed build provenance. Each archive holds the executable at its top level beside `LICENSE`, `NOTICE` and `README.md`. Whichever route installs it, the snapshot it searches is built locally from PDFs you supply. A first snapshot also needs a source build with `extract`, which the released executables leave out (see [Rebuild a new snapshot](#rebuild-a-new-snapshot)).
 
 | Platform | Archive |
 | --- | --- |
@@ -59,15 +59,16 @@ Each [release](https://github.com/ryanduguid/aasb-corpus/releases/latest) attach
 
 ### Download a release binary
 
-With the [GitHub CLI](https://cli.github.com/) in a shell with GNU `sha256sum` (Linux, WSL or Git Bash), download and verify the archive for your platform. These commands install v0.5.0 on Linux x86_64.
+With the [GitHub CLI](https://cli.github.com/) in a shell with GNU `sha256sum` (Linux, WSL or Git Bash), download and verify the archive for your platform. These commands install v0.5.1 on Linux x86_64.
 
 ```sh
-gh release download v0.5.0 --repo ryanduguid/aasb-corpus \
-  --pattern 'aasb-corpus-0.5.0-x86_64-unknown-linux-musl.tar.gz' --pattern SHA256SUMS
-sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify aasb-corpus-0.5.0-x86_64-unknown-linux-musl.tar.gz \
-  --repo ryanduguid/aasb-corpus --signer-repo ryanduguid/release-policy
-tar -xzf aasb-corpus-0.5.0-x86_64-unknown-linux-musl.tar.gz aasb-corpus
+mkdir aasb-0.5.1 && cd aasb-0.5.1 &&
+gh release download aasb-corpus/v0.5.1 --repo ryanduguid/PaulGoodman \
+  --pattern 'aasb-corpus-0.5.1-x86_64-unknown-linux-musl.tar.gz' --pattern SHA256SUMS &&
+sha256sum --check --ignore-missing SHA256SUMS &&
+gh attestation verify aasb-corpus-0.5.1-x86_64-unknown-linux-musl.tar.gz \
+  --repo ryanduguid/PaulGoodman --signer-repo ryanduguid/release-policy &&
+tar -xzf aasb-corpus-0.5.1-x86_64-unknown-linux-musl.tar.gz aasb-corpus
 ```
 
 The provenance is signed by a release workflow in `ryanduguid/release-policy`, so `--repo` alone fails; `--signer-repo` names it. Windows archives are `.zip` files holding `aasb-corpus.exe`. Move the executable to a directory on your `PATH`.
@@ -75,7 +76,7 @@ The provenance is signed by a release workflow in `ryanduguid/release-policy`, s
 ### Install with cargo-binstall
 
 ```sh
-cargo binstall --git https://github.com/ryanduguid/aasb-corpus aasb-corpus
+cargo binstall --git https://github.com/ryanduguid/PaulGoodman aasb-corpus
 ```
 
 [cargo-binstall](https://github.com/cargo-bins/cargo-binstall) reads the release metadata in `Cargo.toml` on `main` and installs the archive for the running target from the release of that version, without compiling. The crate is not on crates.io, hence `--git`.

@@ -1,8 +1,8 @@
 # Adapted from https://github.com/ryanduguid/aasb-corpus by Ryan Duguid (Apache-2.0).
-# Use the workspace release profile and keep the v0.5.0 download address.
+# Use the workspace release profile and namespaced download address.
 [package]
 name = "aasb-corpus"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 rust-version = "1.99"
 description = "Offline Rust CLI and SQLite FTS5 index for local Australian Accounting Standards (AASB) PDFs, with source hashes."
@@ -12,7 +12,7 @@ repository = "https://github.com/ryanduguid/PaulGoodman"
 
 # `cargo binstall` fetches the release archive for the running target.
 [package.metadata.binstall]
-pkg-url = "https://github.com/ryanduguid/aasb-corpus/releases/download/v{ version }/{ name }-{ version }-{ target }{ archive-suffix }"
+pkg-url = "{ repo }/releases/download/aasb-corpus/v{ version }/{ name }-{ version }-{ target }{ archive-suffix }"
 bin-dir = "{ bin }{ binary-ext }"
 pkg-fmt = "tgz"
 
