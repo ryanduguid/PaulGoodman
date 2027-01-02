@@ -3,10 +3,10 @@
   "name": "io.github.ryanduguid/aasb-corpus",
   "title": "AASB Corpus",
   "description": "Offline stdio MCP server to search, cite and verify quotes in local AASB PDF snapshots.",
-  "websiteUrl": "https://github.com/ryanduguid/aasb-corpus#install-and-connect-an-mcp-client",
+  "websiteUrl": "https://github.com/ryanduguid/PaulGoodman/tree/main/aasb-corpus#install-and-connect-an-mcp-client",
   "repository": {
-    "url": "https://github.com/ryanduguid/aasb-corpus",
+    "url": "https://github.com/ryanduguid/PaulGoodman",
     "source": "github"
   },
-  "version": "0.5.0"
+  "version": "0.5.1"
 }
